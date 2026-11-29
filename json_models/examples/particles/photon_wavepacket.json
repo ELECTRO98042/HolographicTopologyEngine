@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_photon_wavepacket_01",
+  "title": "Photon — Transverse E/B Wave Packet",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "gauge_boson",
+    "summary": "A massless spin-1 photon (gamma, PDG 22) with an elongated velocity envelope and orthogonal electric/magnetic wave ribbons.",
+    "what_to_observe": [
+      "Enable Sub-Models to see the orthogonal transverse wave ribbons oscillating along the propagation axis.",
+      "Note charge = 0, mass = 0, and spin = 1."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "gamma_1",
+      "label": "Photon (gamma)",
+      "species": "photon",
+      "pdg_id": 22,
+      "tier": "BULK_CORE",
+      "position": [0, 0, 0],
+      "momentum": [0, 0, 1.5],
+      "energy": 1.5,
+      "mass": 0,
+      "charge": 0,
+      "spin": 1,
+      "phase": 0.0,
+      "quantum": {
+        "color_charge": null,
+        "isospin": 0,
+        "hypercharge": 0,
+        "baryon_number": 0,
+        "lepton_number": 0,
+        "parity": -1
+      },
+      "extensions": {
+        "qftType": "PHOTON_BOSON"
+      }
+    }
+  ],
+  "edges": []
+}

@@ -2,7 +2,7 @@
  * Graviton & Metric Tensor Strain Render Module
  * Physics: Linearized Einstein field equations, spin-2 tensor quadupole tidal strain.
  */
-import * as THREE from 'three';
+import * as THREE from '../../js/vendor/graphics/three.js';
 
 export class GravitonRenderer {
     constructor(group) {
@@ -18,12 +18,11 @@ export class GravitonRenderer {
         this.group.add(this.mesh);
     }
 
-    update(time, delta, layerStates, nodeCol) {
-        if (nodeCol && this.mat) { // (or appropriate material reference)
+    update(time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
+        if (nodeCol && this.mat) {
             this.mat.color.copy(nodeCol);
         }
         if (layerStates.surfaceMesh) {
-            // Quadrupole tidal strain stretching (+ and x polarizations)
             const sx = 1.0 + 0.3 * Math.sin(time * 3.0);
             const sy = 1.0 - 0.3 * Math.sin(time * 3.0);
             this.mesh.scale.set(sx, sy, 1.0);

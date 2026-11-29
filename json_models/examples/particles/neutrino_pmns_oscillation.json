@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_neutrino_pmns_01",
+  "title": "Neutrino — Weak Isospin & PMNS Flavor Oscillation",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "neutrino_physics",
+    "summary": "Neutral spin-1/2 leptons with zero electric charge that oscillate between flavor eigenstates over propagation baseline and energy.",
+    "what_to_observe": [
+      "Check extensions.flavor, baselineKm, and energyGeV to see how oscillation probabilities shift across L/E.",
+      "Observe the ghostly wireframe shell and flavor-shift behavior in the viewport."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "nu_source_1",
+      "label": "nu_mu Beam Packet",
+      "species": "neutrino",
+      "pdg_id": 14,
+      "position": [0, 0, 0],
+      "momentum": [0.6, 0, 0],
+      "energy": 0.6,
+      "charge": 0,
+      "spin": 0.5,
+      "phase": 0.25,
+      "quantum": { "lepton_number": 1, "baryon_number": 0, "isospin": 0.5, "hypercharge": -1 },
+      "extensions": {
+        "qftType": "NEUTRINO_FLAVOR",
+        "flavor": "muon",
+        "isAntineutrino": false,
+        "baselineKm": 295,
+        "energyGeV": 0.6
+      }
+    }
+  ],
+  "edges": []
+}

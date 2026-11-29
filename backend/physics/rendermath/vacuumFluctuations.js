@@ -2,7 +2,7 @@
  * Vacuum Fluctuations & Zero-Point Foam Render Module
  * Physics: Heisenberg uncertainty delta E delta t >= hbar/2, virtual dipole loop creation/annihilation.
  */
-import * as THREE from 'three';
+import * as THREE from '../../js/vendor/graphics/three.js';
 
 export class VacuumFluctuationsRenderer {
     constructor(group) {

@@ -2,7 +2,7 @@
  * Quantum Entanglement & Non-Locality Render Module
  * Physics: Non-separable Bell state wavefunction, instantaneous correlation bridge.
  */
-import * as THREE from 'three';
+import * as THREE from '../../js/vendor/graphics/three.js';
 
 export class EntanglementRenderer {
     constructor(group) {

@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_gauge_carriers_wz_gluon_01",
+  "title": "Gauge Bosons — Gluon Octet & W+ / Z0 Weak Carriers",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "gauge_bosons",
+    "summary": "Compares the massless color-octet gluon (g) against the heavy charged (W+) and neutral (Z0) electroweak force carriers.",
+    "what_to_observe": [
+      "Note mass_gev: 0 for gluon vs. ~80.37 GeV/c^2 for W+ and ~91.19 GeV/c^2 for Z0.",
+      "Inspect basisIndex on the gluon node and coupling edges between coupled nodes."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "carrier_gluon_1",
+      "label": "Gluon (g, r_bbar)",
+      "species": "gluon",
+      "pdg_id": 21,
+      "position": [-2.4, 0, 0],
+      "mass": 0,
+      "charge": 0,
+      "spin": 1,
+      "phase": 0.0,
+      "quantum": { "color_charge": "r_bbar", "baryon_number": 0, "lepton_number": 0 },
+      "extensions": { "qftType": "GLUON_OCTET", "basisIndex": 0, "couplingAlphaS": 0.118 }
+    },
+    {
+      "id": "carrier_w_plus_1",
+      "label": "W+ Boson",
+      "species": "wBoson",
+      "pdg_id": 24,
+      "position": [0.0, 0, 0],
+      "mass": 80.3692,
+      "charge": 1,
+      "spin": 1,
+      "phase": 0.785,
+      "quantum": { "isospin": 1, "baryon_number": 0, "lepton_number": 0 },
+      "extensions": { "qftType": "W_BOSON", "chargeSign": 1 }
+    },
+    {
+      "id": "carrier_z0_1",
+      "label": "Z0 Boson",
+      "species": "zBoson",
+      "pdg_id": 23,
+      "position": [2.4, 0, 0],
+      "mass": 91.1876,
+      "charge": 0,
+      "spin": 1,
+      "phase": 1.5708,
+      "quantum": { "isospin": 0, "baryon_number": 0, "lepton_number": 0 },
+      "extensions": { "qftType": "Z_BOSON" }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ew_mixing_edge",
+      "source": "carrier_w_plus_1",
+      "target": "carrier_z0_1",
+      "interaction": "electroweak_coupling",
+      "weight": 0.65,
+      "phase": 0.785
+    }
+  ]
+}

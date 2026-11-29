@@ -47,14 +47,32 @@ export class ImportSanityNormalizer {
             let rawY = n.position?.y !== undefined ? n.position.y : (n.y !== undefined ? n.y : 0);
             let rawZ = n.position?.z !== undefined ? n.position.z : (n.z !== undefined ? n.z : 0);
 
-            // Fallback editing spread if collapsed at origin
-            /*if (rawX === 0 && rawY === 0 && rawZ === 0 && totalNodes > 1) {
-                const angle = (idx / totalNodes) * Math.PI * 2;
-                const radius = 90.0;
-                rawX = Math.cos(angle) * radius;
-                rawZ = Math.sin(angle) * radius;
-                rawY = 0.0;
-            }*/
+            function preserveSchemaFields(source = {}, target = {}) {
+                const out = { ...target };
+
+                if (source.species !== undefined) out.species = source.species;
+                else if (source.particle !== undefined) out.species = source.particle;
+
+                if (source.pdg_id !== undefined) out.pdg_id = source.pdg_id;
+                if (source.charge !== undefined) out.charge = source.charge;
+                if (source.spin !== undefined) out.spin = source.spin;
+                if (source.mass !== undefined) out.mass = source.mass;
+                if (source.energy !== undefined) out.energy = source.energy;
+                if (source.phase !== undefined) out.phase = source.phase;
+                if (source.momentum !== undefined) out.momentum = source.momentum;
+
+                if (source.quantum && typeof source.quantum === 'object') {
+                    out.quantum = { ...source.quantum };
+                } else if (source.attributes?.quantum && typeof source.attributes.quantum === 'object') {
+                    out.quantum = { ...source.attributes.quantum };
+                }
+
+                if (source.extensions && typeof source.extensions === 'object') {
+                    out.extensions = { ...source.extensions };
+                }
+
+                return out;
+            }
 
             return {
                 ...n,
@@ -88,12 +106,6 @@ export class ImportSanityNormalizer {
                 target: String(typeof tgtRaw === 'object' && tgtRaw !== null ? (tgtRaw.id || tgtRaw.name) : tgtRaw),
                 label: e.label || 'Tether'
             };
-        });
-
-        console.debug("[FHPP PIPELINE TEST] Sanitized Inbound Payload:", {
-            nodeCount: sanitizedNodes.length,
-            edgeCount: edges.length,
-            sampleAttrs: sanitizedNodes[0]?.attrs
         });
 
         return {
@@ -137,6 +149,33 @@ export class ImportSanityNormalizer {
             target: typeof e.target === 'object' ? (e.target.id || e.target.name) : e.target,
             label: e.label || 'Commit Tether'
         }));
+
+        function preserveSchemaFields(source = {}, target = {}) {
+            const out = { ...target };
+
+            if (source.species !== undefined) out.species = source.species;
+            else if (source.particle !== undefined) out.species = source.particle;
+
+            if (source.pdg_id !== undefined) out.pdg_id = source.pdg_id;
+            if (source.charge !== undefined) out.charge = source.charge;
+            if (source.spin !== undefined) out.spin = source.spin;
+            if (source.mass !== undefined) out.mass = source.mass;
+            if (source.energy !== undefined) out.energy = source.energy;
+            if (source.phase !== undefined) out.phase = source.phase;
+            if (source.momentum !== undefined) out.momentum = source.momentum;
+
+            if (source.quantum && typeof source.quantum === 'object') {
+                out.quantum = { ...source.quantum };
+            } else if (source.attributes?.quantum && typeof source.attributes.quantum === 'object') {
+                out.quantum = { ...source.attributes.quantum };
+            }
+
+            if (source.extensions && typeof source.extensions === 'object') {
+                out.extensions = { ...source.extensions };
+            }
+
+            return out;
+        }
 
         return {
             type: 'SYNC_FROM_BUILDER',

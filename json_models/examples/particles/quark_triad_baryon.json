@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_quark_triad_baryon_01",
+  "title": "Quark Triad — Color Confinement & Flux Tubes",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "qcd_confinement",
+    "summary": "Three color-charged quarks (R, G, B) orbiting inside a confining bag with pairwise color-exchange couplings.",
+    "what_to_observe": [
+      "Watch the three valence sub-models orbit with 2*pi/3 phase spacing while flux lines connect each pair.",
+      "Compare color_charge assignments in quantum metadata against color-neutrality concepts."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "triad_core",
+      "label": "Baryon Triad Bag",
+      "species": "quarkTriad",
+      "pdg_id": 2212,
+      "tier": "BULK_CORE",
+      "flags": { "is_core": true, "is_severed": false, "pinned": false },
+      "position": [0, 0, 0],
+      "momentum": [0, 0, 0],
+      "charge": 1,
+      "spin": 0.5,
+      "phase": 0.0,
+      "quantum": {
+        "color_charge": "neutral_rgb",
+        "isospin": 0.5,
+        "hypercharge": 1,
+        "baryon_number": 1,
+        "lepton_number": 0,
+        "parity": 1
+      },
+      "extensions": {
+        "qftType": "QUARK_TRIAD"
+      }
+    },
+    {
+      "id": "q_red",
+      "label": "u (Red)",
+      "species": "quark",
+      "pdg_id": 2,
+      "tier": "BULK_CORE",
+      "position": [-1.2, 0.6, 0.0],
+      "momentum": [0.0, -0.25, 0.15],
+      "mass": 0.00216,
+      "charge": 0.6667,
+      "spin": 0.5,
+      "phase": 0.0,
+      "quantum": {
+        "color_charge": "red",
+        "isospin": 0.5,
+        "hypercharge": 0.3333,
+        "baryon_number": 0.3333,
+        "lepton_number": 0,
+        "parity": 1
+      },
+      "extensions": {
+        "qftType": "QUARK_FLAVOR",
+        "flavor": "up",
+        "confinementRadiusFm": 1.0
+      }
+    },
+    {
+      "id": "q_green",
+      "label": "u (Green)",
+      "species": "quark",
+      "pdg_id": 2,
+      "tier": "BULK_CORE",
+      "position": [1.2, 0.6, 0.0],
+      "momentum": [-0.15, 0.2, -0.2],
+      "mass": 0.00216,
+      "charge": 0.6667,
+      "spin": 0.5,
+      "phase": 2.0944,
+      "quantum": {
+        "color_charge": "green",
+        "isospin": 0.5,
+        "hypercharge": 0.3333,
+        "baryon_number": 0.3333,
+        "lepton_number": 0,
+        "parity": 1
+      },
+      "extensions": {
+        "qftType": "QUARK_FLAVOR",
+        "flavor": "up",
+        "confinementRadiusFm": 1.0
+      }
+    },
+    {
+      "id": "q_blue",
+      "label": "d (Blue)",
+      "species": "quark",
+      "pdg_id": 1,
+      "tier": "BULK_CORE",
+      "position": [0.0, -1.2, 0.0],
+      "momentum": [0.15, 0.05, 0.05],
+      "mass": 0.00467,
+      "charge": -0.3333,
+      "spin": 0.5,
+      "phase": 4.1888,
+      "quantum": {
+        "color_charge": "blue",
+        "isospin": -0.5,
+        "hypercharge": 0.3333,
+        "baryon_number": 0.3333,
+        "lepton_number": 0,
+        "parity": 1
+      },
+      "extensions": {
+        "qftType": "QUARK_FLAVOR",
+        "flavor": "down",
+        "confinementRadiusFm": 1.0
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e_rg", "source": "q_red", "target": "q_green", "interaction": "gluon_exchange", "weight": 0.9, "phase": 0.0, "extensions": { "carrier": "gluon", "basisIndex": 0 } },
+    { "id": "e_gb", "source": "q_green", "target": "q_blue", "interaction": "gluon_exchange", "weight": 0.9, "phase": 2.0944, "extensions": { "carrier": "gluon", "basisIndex": 2 } },
+    { "id": "e_br", "source": "q_blue", "target": "q_red", "interaction": "gluon_exchange", "weight": 0.9, "phase": 4.1888, "extensions": { "carrier": "gluon", "basisIndex": 4 } }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_hadron_proton_pion_01",
+  "title": "Hadrons — Proton (Baryon) & Charged Pion (Meson)",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "hadrons",
+    "summary": "Contrasts a three-quark baryon (proton, uud, B = +1) with a quark-antiquark meson (pi+, u dbar, B = 0) linked by a strong-interaction exchange edge.",
+    "what_to_observe": [
+      "Compare baryon_number (1 for proton vs. 0 for pion_plus) and constituent quark makeup.",
+      "Inspect charge (+1e for both) and rest masses (~0.9383 GeV/c^2 vs. ~0.1396 GeV/c^2)."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "hadron_proton_1",
+      "label": "Proton (p, uud)",
+      "species": "hadron",
+      "pdg_id": 2212,
+      "position": [-1.8, 0, 0],
+      "momentum": [0.1, 0, 0],
+      "mass": 0.938272088,
+      "charge": 1,
+      "spin": 0.5,
+      "phase": 0.0,
+      "quantum": { "baryon_number": 1, "lepton_number": 0, "isospin": 0.5, "hypercharge": 1 },
+      "extensions": { "qftType": "HADRON_COMPOSITE", "hadron": "proton" }
+    },
+    {
+      "id": "hadron_pion_plus_1",
+      "label": "Pion+ (pi+, u dbar)",
+      "species": "hadron",
+      "pdg_id": 211,
+      "position": [1.8, 0, 0],
+      "momentum": [-0.1, 0, 0],
+      "mass": 0.13957039,
+      "charge": 1,
+      "spin": 0,
+      "phase": 1.5708,
+      "quantum": { "baryon_number": 0, "lepton_number": 0, "isospin": 1, "hypercharge": 0 },
+      "extensions": { "qftType": "HADRON_COMPOSITE", "hadron": "pion_plus" }
+    }
+  ],
+  "edges": [
+    {
+      "id": "meson_exchange_1",
+      "source": "hadron_proton_1",
+      "target": "hadron_pion_plus_1",
+      "interaction": "strong_exchange",
+      "weight": 0.8,
+      "phase": 0.0,
+      "extensions": { "carrier": "gluon", "basisIndex": 1 }
+    }
+  ]
+}

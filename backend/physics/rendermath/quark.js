@@ -9,6 +9,7 @@ export const QUARK_CATALOG = Object.freeze({
     baryon_number: 1 / 3,
     mass_gev: 0.00216, // PDG MS-bar scale reference (GeV/c^2)
     isospin_t3: 0.5,
+    is_antiquark: false,
   },
   down: {
     symbol: "d",
@@ -20,6 +21,7 @@ export const QUARK_CATALOG = Object.freeze({
     baryon_number: 1 / 3,
     mass_gev: 0.00467,
     isospin_t3: -0.5,
+    is_antiquark: false,
   },
   charm: {
     symbol: "c",
@@ -31,6 +33,7 @@ export const QUARK_CATALOG = Object.freeze({
     baryon_number: 1 / 3,
     mass_gev: 1.27,
     isospin_t3: 0.5,
+    is_antiquark: false,
   },
   strange: {
     symbol: "s",
@@ -42,6 +45,7 @@ export const QUARK_CATALOG = Object.freeze({
     baryon_number: 1 / 3,
     mass_gev: 0.0934,
     isospin_t3: -0.5,
+    is_antiquark: false,
   },
   top: {
     symbol: "t",
@@ -53,6 +57,7 @@ export const QUARK_CATALOG = Object.freeze({
     baryon_number: 1 / 3,
     mass_gev: 172.69,
     isospin_t3: 0.5,
+    is_antiquark: false,
   },
   bottom: {
     symbol: "b",
@@ -64,8 +69,27 @@ export const QUARK_CATALOG = Object.freeze({
     baryon_number: 1 / 3,
     mass_gev: 4.18,
     isospin_t3: -0.5,
+    is_antiquark: false,
   },
 });
+
+export const ANTIQUARK_CATALOG = Object.freeze(
+  Object.fromEntries(
+    Object.entries(QUARK_CATALOG).map(([flavor, q]) => [
+      `anti_${flavor}`,
+      Object.freeze({
+        ...q,
+        symbol: `${q.symbol}bar`,
+        name: `Anti-${q.name}`,
+        pdg_id: -q.pdg_id,
+        charge_e: -q.charge_e,
+        baryon_number: -q.baryon_number,
+        isospin_t3: -q.isospin_t3,
+        is_antiquark: true,
+      }),
+    ])
+  )
+);
 
 export const COLOR_STATES = Object.freeze(["red", "green", "blue"]);
 
@@ -79,6 +103,27 @@ export function resolveQuarkSpec(flavorOrSymbol = "up") {
   );
 }
 
+export function resolveAntiquarkSpec(flavorOrSymbol = "anti_up") {
+  const key = String(flavorOrSymbol).toLowerCase();
+  if (ANTIQUARK_CATALOG[key]) return ANTIQUARK_CATALOG[key];
+  return (
+    Object.values(ANTIQUARK_CATALOG).find(
+      (q) => q.symbol.toLowerCase() === key || String(q.pdg_id) === key
+    ) || ANTIQUARK_CATALOG.anti_up
+  );
+}
+
+export function resolveAnyQuarkSpec(flavorOrSymbol = "up") {
+  const key = String(flavorOrSymbol).toLowerCase();
+  if (ANTIQUARK_CATALOG[key]) return ANTIQUARK_CATALOG[key];
+  if (QUARK_CATALOG[key]) return QUARK_CATALOG[key];
+  return (
+    Object.values(ANTIQUARK_CATALOG).find(
+      (q) => q.symbol.toLowerCase() === key || String(q.pdg_id) === key
+    ) || resolveQuarkSpec(flavorOrSymbol)
+  );
+}
+
 export function evaluateQuarkField({
   flavor = "up",
   color = "red",
@@ -86,11 +131,10 @@ export function evaluateQuarkField({
   phase = 0,
   confinementRadiusFm = 1.0,
 } = {}) {
-  const spec = resolveQuarkSpec(flavor);
-  const [x, y, z] = position;
-  const r = Math.hypot(x, y, z);
+  const spec = resolveAnyQuarkSpec(flavor);
+  const [x, y, z] = Array.isArray(position) ? position : [0, 0, 0];
+  const r = Math.hypot(x ?? 0, y ?? 0, z ?? 0);
   const rNorm = r / Math.max(confinementRadiusFm, 1e-6);
-  // Cornell-style linear confinement + Coulombic short-range profile amplitude
   const profileAmplitude = Math.exp(-0.5 * rNorm * rNorm) * (1 + 0.5 * rNorm);
   const colorIndex = Math.max(0, COLOR_STATES.indexOf(String(color).toLowerCase()));
   const colorPhaseOffset = (colorIndex * 2 * Math.PI) / 3;

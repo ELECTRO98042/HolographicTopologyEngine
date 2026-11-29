@@ -2,7 +2,7 @@
  * Photon & Gauge Boson Render Module
  * Physics: Massless spin-1 transverse waves, Lorentz contraction, Doppler shifts.
  */
-import * as THREE from 'three';
+import * as THREE from '../../js/vendor/graphics/three.js';
 
 export class PhotonRenderer {
     constructor(group) {
@@ -33,9 +33,12 @@ export class PhotonRenderer {
         this.group.add(this.subGroup);
     }
 
-    update(time, delta, layerStates, nodeCol) {
-        if (nodeCol && this.mat) { // (or appropriate material reference)
+    update(time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
+        if (nodeCol && this.mat) {
             this.mat.color.copy(nodeCol);
+        }
+        if (nodeCol && this.eWave?.material) {
+            this.eWave.material.color.copy(nodeCol);
         }
         if (layerStates.surfaceMesh) {
             this.mesh.rotation.z = time * 3.0;
@@ -46,7 +49,7 @@ export class PhotonRenderer {
             const ePos = this.eWave.geometry.attributes.position;
             const bPos = this.bWave.geometry.attributes.position;
             const segments = 40;
-            for(let i=0; i<segments; i++) {
+            for (let i = 0; i < segments; i++) {
                 const z = (i / segments - 0.5) * 4.0;
                 const env = Math.exp(-Math.pow(z * 0.6, 2));
                 const amp = Math.sin(z * 5.0 - time * 15.0) * 1.2 * env;

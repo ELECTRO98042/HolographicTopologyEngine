@@ -2,7 +2,7 @@
  * Higgs Condensate & Yukawa Coupling Render Module
  * Physics: Non-zero VEV scalar field potential, refractive mass drag, chirality flipping.
  */
-import * as THREE from 'three';
+import * as THREE from '../../js/vendor/graphics/three.js';
 
 export class HiggsCondensateRenderer {
     constructor(group) {

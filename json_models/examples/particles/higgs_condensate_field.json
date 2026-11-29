@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_higgs_condensate_01",
+  "title": "Higgs Condensate & Scalar Excitation (H0)",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "higgs_sector",
+    "summary": "Background scalar condensate with a localized Higgs boson excitation above the electroweak vacuum expectation value.",
+    "what_to_observe": [
+      "Toggle Ghost Mesh to inspect the breathing scalar aura shell around the core.",
+      "Compare the background condensate node with the localized H0 excitation node (mass ~ 125.25 GeV/c^2)."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "higgs_vev_core",
+      "label": "Higgs Condensate (VEV)",
+      "species": "higgsCondensate",
+      "pdg_id": null,
+      "tier": "BULK_CORE",
+      "position": [0, 0, 0],
+      "momentum": [0, 0, 0],
+      "charge": 0,
+      "spin": 0,
+      "phase": 0.0,
+      "extensions": {
+        "qftType": "HIGGS_CONDENSATE",
+        "vev_gev": 246.22
+      }
+    },
+    {
+      "id": "higgs_h0_peak",
+      "label": "Higgs Boson (H0)",
+      "species": "higgsBoson",
+      "pdg_id": 25,
+      "tier": "BULK_CORE",
+      "position": [2.0, 0.5, 0.0],
+      "momentum": [0.2, 0.0, 0.0],
+      "mass": 125.25,
+      "charge": 0,
+      "spin": 0,
+      "phase": 0.4,
+      "extensions": {
+        "qftType": "HIGGS_BOSON",
+        "excitation": 1.25
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "yukawa_link_1",
+      "source": "higgs_vev_core",
+      "target": "higgs_h0_peak",
+      "interaction": "scalar_coupling",
+      "weight": 0.75,
+      "phase": 0.0
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_ads_cft_duality_01",
+  "title": "AdS/CFT Duality — Boundary Ring & Bulk Throat",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "hyperbolic",
+  "educational": {
+    "sector": "holographic_duality",
+    "summary": "Illustrates Anti-de Sitter bulk-to-boundary correspondence with a radial parameter u (0 at bulk center to 1 at boundary) and entanglement dome scale.",
+    "what_to_observe": [
+      "Inspect metric_spec and state_manifold_spec to see how bulk radius, throat depth, and angular separation are parameterized.",
+      "Compare this model in the hyperbolic reference frame or alongside holographic/AdS overlays."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "ads_boundary_node",
+      "label": "Boundary CFT State (u=0.85)",
+      "species": "ads_duality",
+      "position": [0, 1.5, 0],
+      "phase": 0.0,
+      "extensions": { "qftType": "ADS_DUALITY", "u": 0.85, "theta": 0.5 }
+    },
+    {
+      "id": "ads_bulk_node",
+      "label": "Bulk Throat State (u=0.25)",
+      "species": "ads_duality",
+      "position": [0, -1.5, 0],
+      "phase": 1.2,
+      "extensions": { "qftType": "ADS_DUALITY", "u": 0.25, "theta": 2.1 }
+    }
+  ],
+  "edges": [
+    {
+      "id": "rt_surface_link",
+      "source": "ads_boundary_node",
+      "target": "ads_bulk_node",
+      "interaction": "holographic_projection",
+      "weight": 1.0,
+      "phase": 0.0
+    }
+  ],
+  "metric_spec": {
+    "geometry": "AdS_bulk_throat",
+    "radius": 200.0,
+    "throat_depth": 120.0
+  },
+  "state_manifold_spec": {
+    "duality": "ads_cft",
+    "angular_separation": 1.5708
+  }
+}

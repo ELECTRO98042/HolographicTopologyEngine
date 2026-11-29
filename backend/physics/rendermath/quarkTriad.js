@@ -2,7 +2,7 @@
  * Quark Triad & Color Confinement Render Module
  * Physics: QCD non-Abelian gluon flux tubes, asymptotic freedom, 3-body orbit.
  */
-import * as THREE from 'three';
+import * as THREE from '../../js/vendor/graphics/three.js';
 
 export class QuarkTriadRenderer {
     constructor(group) {

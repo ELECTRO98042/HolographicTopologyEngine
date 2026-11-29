@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_muon_tau_leptons_01",
+  "title": "Muon & Tau — Higher-Generation Charged Leptons",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "charged_leptons",
+    "summary": "Compares a first-generation electron, second-generation muon (PDG 13), and third-generation tau lepton (PDG 15) with identical charge (-1e) and spin (1/2) but dramatically higher rest masses.",
+    "what_to_observe": [
+      "Compare mass_gev across e- (~0.000511), mu- (~0.1057), and tau- (~1.7769) GeV/c^2.",
+      "Notice how identical momentum produces a much higher Lorentz gamma on lighter leptons and much lower gamma on heavy tau leptons."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "lepton_e",
+      "label": "e- (Gen 1)",
+      "species": "electron",
+      "pdg_id": 11,
+      "position": [-2.5, 0, 0],
+      "momentum": [0.2, 0.0, 0.0],
+      "mass": 0.00051099895,
+      "charge": -1,
+      "spin": 0.5,
+      "phase": 0.0,
+      "quantum": { "lepton_number": 1, "baryon_number": 0, "isospin": -0.5, "hypercharge": -1 },
+      "extensions": { "qftType": "ELECTRON_DIRAC", "chargeSign": -1 }
+    },
+    {
+      "id": "lepton_mu",
+      "label": "mu- (Gen 2)",
+      "species": "muon",
+      "pdg_id": 13,
+      "position": [0.0, 0, 0],
+      "momentum": [0.2, 0.0, 0.0],
+      "mass": 0.1056583755,
+      "charge": -1,
+      "spin": 0.5,
+      "phase": 0.5,
+      "quantum": { "lepton_number": 1, "baryon_number": 0, "isospin": -0.5, "hypercharge": -1 },
+      "extensions": { "qftType": "MUON_LEPTON", "chargeSign": -1 }
+    },
+    {
+      "id": "lepton_tau",
+      "label": "tau- (Gen 3)",
+      "species": "tau",
+      "pdg_id": 15,
+      "position": [2.5, 0, 0],
+      "momentum": [0.2, 0.0, 0.0],
+      "mass": 1.77686,
+      "charge": -1,
+      "spin": 0.5,
+      "phase": 1.0,
+      "quantum": { "lepton_number": 1, "baryon_number": 0, "isospin": -0.5, "hypercharge": -1 },
+      "extensions": { "qftType": "TAU_LEPTON", "chargeSign": -1 }
+    }
+  ],
+  "edges": []
+}

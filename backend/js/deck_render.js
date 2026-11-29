@@ -6,6 +6,7 @@ import './physicsArbiter.js';
 import { ImportSanityNormalizer } from './importSanityNormalizer.js';
 import { LimboStateController } from './limboStateController.js';
 import { TetherAssistant } from './tetherAssistant.js';
+import { FreestyleDeckIntegration } from './freestyleDeckIntegration.js';
 
 window.THREE = THREE;
 window.OrbitControls = OrbitControls;
@@ -216,7 +217,7 @@ function initAuxiliaryColorKey() {
     auxViewport.className = "w-full flex-1 bg-slate-950/90 rounded border border-engine-border/60 p-2.5 overflow-y-auto font-mono text-[10px]";
     auxViewport.innerHTML = `
         <div id="limbo-staging-panel" class="subsystem-group mb-3 pb-3 border-b border-engine-border/40" style="display: none;">
-            <div class="subsystem-header text-amber-400">// STAGING LIMBO (UNCOMMITTED)</div>
+            <div class="subsystem-header text-amber-400">STAGING LIMBO (UNCOMMITTED)</div>
             <div class="p-2 rounded bg-amber-950/20 border border-amber-500/30 space-y-2">
                 <div id="limbo-status-text" class="text-amber-300 font-semibold">Model in Staging Limbo</div>
                 <div id="limbo-violations-list" class="text-slate-400 space-y-1 max-h-24 overflow-y-auto font-mono"></div>
@@ -295,18 +296,15 @@ function initAuxiliaryColorKey() {
                     if (window.selectedNode.position) {
                         window.selectedNode.position[axis] = val;
                     }
-
                     // 2. Update Three.js mesh position directly for instant visual feedback
                     if (window.selectedNode.mesh && window.selectedNode.mesh.position) {
                         window.selectedNode.mesh.position[axis] = val;
                         window.selectedNode.mesh.matrixWorldNeedsUpdate = true;
                     }
-
                     // 3. Update connecting lines/wires if your deck has a line update method
                     if (window.deckInstance && typeof window.deckInstance.updateConnectionLines === 'function') {
                         window.deckInstance.updateConnectionLines(window.selectedNode);
                     }
-
                     // 4. Notify physics arbiter to lock position and prevent drift
                     if (window.physicsArbiter && typeof window.physicsArbiter.updateNodePosition === 'function') {
                         window.physicsArbiter.updateNodePosition(
@@ -318,6 +316,13 @@ function initAuxiliaryColorKey() {
                     if (window.deckViewPort && typeof window.deckViewPort.syncToMainHUD === 'function') {
                         window.deckViewPort.syncToMainHUD();
                     }
+                    // Inside DOMContentLoaded, right after window.deckViewPort is created:
+                    if (!window.freestyleDeckIntegration) {
+                        window.freestyleDeckIntegration = new FreestyleDeckIntegration(window.deckViewPort);
+                    } else {
+                        window.freestyleDeckIntegration.deck = window.deckViewPort;
+                    }
+                    window.freestyleDeckIntegration.mountUI();
                 }
             });
         }
@@ -720,8 +725,9 @@ class DeckViewport {
         this.scene.add(gridHelper);
 
         // 2. Pull back default camera depth for a wider field of view
-        this.camera.position.set(0, 600, 1800); // Increased distance from (0,0,800) to (0, 1200, 3600)
-        this.camera.lookAt(0, 600, 1800);
+        this.camera.position.set(0, 600, 1800);
+        this.controls.target.set(0, 0, 0);
+        this.camera.lookAt(this.controls.target);
 
         const ringGeo = new THREE.RingGeometry(4, 4.2, 64);
         const ringMat = new THREE.MeshBasicMaterial({
@@ -926,7 +932,7 @@ class DeckViewport {
             // -------------------------------------------------------------
 
             // Otherwise, handle standard single pantry template drop...
-            const nodeData = parsedData;
+            const nodeData = { ...parsedData };
 
             // --- PHYSICS ARBITER GATEKEEPER INTERCEPTION ---
             if (window.physicsArbiter && typeof window.physicsArbiter.validateDrop === 'function') {
@@ -961,6 +967,14 @@ class DeckViewport {
                 if (!this.nodes.includes(newNode)) {
                     this.nodes.push(newNode);
                 }
+                // Auto-tether to currently selected or nearest compatible node if not already linked
+                const anchorNode = (this.selectedNode && this.selectedNode !== newNode)
+                    ? this.selectedNode
+                    : this.nodes.find(n => n !== newNode);
+
+                if (anchorNode && checkBondValidity(anchorNode.data.type, newNode.data.type)) {
+                    this.createConnectionLine(anchorNode, newNode);
+                }
 
                 window.activeDeckNodes = this.nodes;
                 this.selectNode(newNode);
@@ -989,7 +1003,7 @@ class DeckViewport {
             z: position ? position.z : 0
         };
 
-        const geometry = new THREE.SphereGeometry(0.6, 24, 24);
+        const geometry = new THREE.SphereGeometry(2.0, 24, 24);//Adjust node size here
         const material = new THREE.MeshBasicMaterial({ color: NODE_COLORS.DEFAULT, wireframe: true });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.userData = { nodeId: nextId };
@@ -1997,6 +2011,13 @@ window.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('deck-canvas-container');
     if (container) {
         window.deckViewPort = new DeckViewport('deck-canvas-container');
+
+        if (!window.freestyleDeckIntegration) {
+            window.freestyleDeckIntegration = new FreestyleDeckIntegration(window.deckViewPort);
+        } else {
+            window.freestyleDeckIntegration.deck = window.deckViewPort;
+        }
+        window.freestyleDeckIntegration.mountUI();
 
         // Initialize Limbo & Tether Assistant controllers
         window.limboController = new LimboStateController(window.deckViewPort);

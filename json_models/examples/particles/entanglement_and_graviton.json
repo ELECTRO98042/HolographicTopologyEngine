@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_entanglement_graviton_01",
+  "title": "Entanglement Bridge, Graviton & Vacuum Foam",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "quantum_gravity_and_info",
+    "summary": "Contrasts non-local entanglement correlation rings, spin-2 quadrupole tidal strain, and zero-point vacuum fluctuations.",
+    "what_to_observe": [
+      "Observe the anti-phase interlocking rings on the entanglement node.",
+      "Watch the quadrupole stretching on the graviton node and radial bursts on the vacuum fluctuation node."
+    ]
+  },
+  "nodes": [
+    {
+      "id": "bell_pair_a",
+      "label": "Entangled State A",
+      "species": "entanglement",
+      "pdg_id": null,
+      "position": [-2.5, 0, 0],
+      "charge": 0,
+      "spin": 0.5,
+      "phase": 0.0,
+      "extensions": { "qftType": "ENTANGLEMENT_PAIR" }
+    },
+    {
+      "id": "bell_pair_b",
+      "label": "Entangled State B",
+      "species": "entanglement",
+      "pdg_id": null,
+      "position": [2.5, 0, 0],
+      "charge": 0,
+      "spin": 0.5,
+      "phase": 3.14159,
+      "extensions": { "qftType": "ENTANGLEMENT_PAIR" }
+    },
+    {
+      "id": "grav_tensor_1",
+      "label": "Graviton (Spin-2)",
+      "species": "graviton",
+      "pdg_id": 39,
+      "position": [0, 2.5, 0],
+      "mass": 0,
+      "charge": 0,
+      "spin": 2,
+      "phase": 0.0,
+      "extensions": { "qftType": "GRAVITON_TENSOR" }
+    },
+    {
+      "id": "vac_foam_1",
+      "label": "Zero-Point Foam",
+      "species": "vacuumFluctuations",
+      "pdg_id": null,
+      "position": [0, -2.5, 0],
+      "charge": 0,
+      "spin": 0,
+      "phase": 1.2,
+      "extensions": { "qftType": "VACUUM_FOAM" }
+    }
+  ],
+  "edges": [
+    {
+      "id": "epr_bridge",
+      "source": "bell_pair_a",
+      "target": "bell_pair_b",
+      "interaction": "bell_correlation",
+      "weight": 1.0,
+      "phase": 3.14159
+    }
+  ]
+}

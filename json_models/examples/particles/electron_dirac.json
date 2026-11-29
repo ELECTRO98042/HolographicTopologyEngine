@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "model_id": "ref_electron_dirac_01",
+  "title": "Electron — Dirac Spinor & Zitterbewegung",
+  "mode": "benchmark/synthetic",
+  "reference_frame": "lab_inertial",
+  "educational": {
+    "sector": "charged_lepton",
+    "summary": "A spin-1/2 electron (e-, PDG 11) with relativistic momentum, showing Dirac probability cloud behavior and electromagnetic field axes.",
+    "what_to_observe": [
+      "Toggle Surface Mesh, Sub-Models, Ghost Mesh, and Tensors in the layer controls.",
+      "Move the camera closer (< 5 units) to see the Ghost Mesh wavefunction collapse response.",
+      "Inspect mass_gev (0.000511 GeV/c^2), charge (-1e), and derived Lorentz gamma."
+    ]
+  },
+  "units": {
+    "length": "fm",
+    "energy": "GeV",
+    "momentum": "GeV/c",
+    "mass": "GeV/c^2",
+    "charge": "e",
+    "time": "fm/c",
+    "phase": "rad"
+  },
+  "domain_bounds": {
+    "x": [-10, 10],
+    "y": [-10, 10],
+    "z": [-10, 10]
+  },
+  "nodes": [
+    {
+      "id": "e_minus_1",
+      "label": "e- (Relativistic)",
+      "species": "electron",
+      "pdg_id": 11,
+      "tier": "BULK_CORE",
+      "flags": { "is_core": true, "is_severed": false, "pinned": false },
+      "position": [0, 0, 0],
+      "momentum": [0.0012, 0.0004, 0.0],
+      "energy": 0.00136,
+      "mass": 0.00051099895,
+      "charge": -1,
+      "spin": 0.5,
+      "phase": 0.785,
+      "quantum": {
+        "color_charge": null,
+        "isospin": -0.5,
+        "hypercharge": -1,
+        "baryon_number": 0,
+        "lepton_number": 1,
+        "parity": 1
+      },
+      "extensions": {
+        "qftType": "ELECTRON_DIRAC",
+        "chargeSign": -1
+      }
+    }
+  ],
+  "edges": []
+}
