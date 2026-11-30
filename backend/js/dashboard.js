@@ -144,7 +144,7 @@ export class TelemetryStreamApp {
         const titleEl = this.container.querySelector('#channelTitle');
 
         if (activeView) {
-            activeView.style.display = 'block';
+            activeView.style.display = channelId === 'CH-02' ? 'flex' : 'block';
 
             // 4. Update top banner title and initialize respective channel module
             switch (channelId) {
@@ -223,9 +223,11 @@ export class TelemetryStreamApp {
                 this.meshViewer.connect('/ws/telemetry');
             }
 
-            if (typeof this.meshViewer.resize === 'function') {
-                this.meshViewer.resize();
-            }
+            requestAnimationFrame(() => {
+                if (this.meshViewer && typeof this.meshViewer.resize === 'function') {
+                    this.meshViewer.resize();
+                }
+            });
 
             this.activeViewer = this.meshViewer;
         }

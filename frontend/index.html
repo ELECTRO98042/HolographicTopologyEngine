@@ -264,12 +264,12 @@
     </style>
     <link rel="stylesheet" href="css/testingSuite.css">
     <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-            }
+    {
+        "imports": {
+            "three": "/js/vendor/graphics/three.js",
+            "three/addons/": "/js/vendor/graphics/addons/"
         }
+    }
     </script>
 </head>
 
@@ -516,16 +516,50 @@
         import { initHUDRenderer, setRenderMode, resetRenderCamera, releaseImportedConfigToPhysics } from '/js/hud_render.js';
         window.releaseImportedConfigToPhysics = releaseImportedConfigToPhysics;
 
+        const VALID_REF_FRAMES = new Set(['open', 'spheroid', 'cubed', 'toroidal', 'hyperbolic']);
+
+            function sanitizeReferenceFrame(rawMode) {
+                if (typeof rawMode !== 'string') return 'open';
+                const normalized = rawMode.trim().toLowerCase();
+                if (normalized === 'cubic') return 'cubed';
+                return VALID_REF_FRAMES.has(normalized) ? normalized : 'open';
+            }
+
+            function syncReferenceFrameSelect(targetMode) {
+                const selectEl = document.getElementById('ref-frame-select');
+                if (!selectEl) return 'open';
+                const safeMode = sanitizeReferenceFrame(targetMode);
+                selectEl.value = safeMode;
+                if (selectEl.selectedIndex < 0) {
+                    selectEl.value = 'open';
+                    if (selectEl.selectedIndex < 0 && selectEl.options.length > 0) {
+                        selectEl.selectedIndex = 0;
+                    }
+                }
+                return selectEl.value || 'open';
+            }
+
         const refSelect = document.getElementById('ref-frame-select');
             if (refSelect) {
                 refSelect.addEventListener('change', (e) => {
                     e.stopImmediatePropagation();
-                    window.setTopologyMode(e.target.value);
+                    const safeMode = syncReferenceFrameSelect(e.target.value);
+                    userSelectedMode = safeMode;
+                    if (typeof window.setTopologyMode === 'function') {
+                        window.setTopologyMode(safeMode);
+                    }
                 }, true); // Capture phase intercepts before controlDeck.js
             }
 
-        const frameManager = new ReferenceFrameManager();
-        let userSelectedMode = 'open';
+            const frameManager = new ReferenceFrameManager();
+            let userSelectedMode = 'open';
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    const recoveredMode = syncReferenceFrameSelect(userSelectedMode || window.hudMode || 'open');
+                    userSelectedMode = recoveredMode;
+                }
+            });
 
         window.hudConfig = window.hudConfig || {
             worldScale: parseFloat(document.getElementById('slider-world-scale')?.value || 1.0),
@@ -1000,9 +1034,8 @@
                         window.edges = rawEdges;
 
                         if (parsed.mode) {
-                            window.setTopologyMode(parsed.mode);
-                            const refSel = document.getElementById('ref-frame-select');
-                            if (refSel) refSel.value = parsed.mode;
+                            const safeMode = syncReferenceFrameSelect(parsed.mode);
+                            window.setTopologyMode(safeMode);
                         }
                         window.publishModelToTelemetryStream('MAIN_HUD_IMPORT', true)
                         window.broadcastHUDStateToBuilder(window.nodes);
@@ -1059,7 +1092,7 @@
 
         window.setTopologyMode = function (mode) {
             if (!mode) return;
-            const normalizedMode = (mode === 'cubic') ? 'cubed' : mode;
+            const normalizedMode = syncReferenceFrameSelect(mode);
             userSelectedMode = normalizedMode;
             window.hudMode = normalizedMode;
             console.log(`[TopologyMode] Setting mode to: "${normalizedMode}"`);

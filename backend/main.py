@@ -508,13 +508,14 @@ class PipelineAuthority:
 
         field_grid = np.nan_to_num(field_grid, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
 
-        # Canonical 32x32 matrix for CH-03 derived from edges, phases, and step
+        # Canonical 32x32 coupling matrix for CH-03: real edge couplings first, subtle phase carrier on uncoupled cells
         matrix_size = 32
         matrix_32 = np.zeros((matrix_size, matrix_size), dtype=np.float32)
+        coupled_mask = np.zeros((matrix_size, matrix_size), dtype=np.uint8)
         id_to_idx = {n["id"]: idx for idx, n in enumerate(nodes)}
         limit = min(n_nodes, matrix_size)
         step_val = int(model.get("step", 0))
-        step_phase = 0.15 * float(step_val)
+        step_phase = 0.12 * float(step_val)
 
         for e in edges:
             i = id_to_idx.get(e["source"])
@@ -525,13 +526,16 @@ class PipelineAuthority:
                 val = np.float32(w * math.cos(e_phase + 0.1 * float(step_val)))
                 matrix_32[i, j] += val
                 matrix_32[j, i] += val
+                coupled_mask[i, j] = 1
+                coupled_mask[j, i] = 1
 
+        # Subtle low-amplitude carrier for uncoupled/padding indices so true edge structure stays dominant
         for r in range(matrix_size):
             r_phase = _finite_float(nodes[r % n_nodes].get("phase"), 0.0) if n_nodes > 0 else 0.0
             for c in range(matrix_size):
-                if r >= limit or c >= limit or matrix_32[r, c] == 0.0:
-                    wave = 0.25 * math.sin(step_phase + (r * 0.25) - (c * 0.2)) * math.cos(r_phase + (c * 0.12))
-                    matrix_32[r, c] = np.float32(wave)
+                if coupled_mask[r, c] == 0:
+                    carrier = 0.04 * math.sin(step_phase + 0.2 * (r - c) + r_phase)
+                    matrix_32[r, c] = np.float32(carrier)
 
         matrix_32 = np.nan_to_num(matrix_32, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
 
@@ -612,13 +616,15 @@ class PipelineAuthority:
                     "step": model["step"],
                     "mode": model["mode"],
                     "shape": [matrix_size, matrix_size],
+                    "active_nodes": limit,
                     "axes": ["matrix_row_i", "matrix_col_j"],
                     "dtype": "float32",
                     "matrix": matrix_32.tolist(),
+                    "coupled_mask": coupled_mask.tolist(),
                     "provenance": make_provenance(
                         "exact",
                         "canonical_model.edges.weight",
-                        notes="32x32 coupling and phase-stepped matrix derived directly from canonical model.",
+                        notes="32x32 symmetric edge-coupling matrix with low-amplitude background carrier.",
                     ),
                 },
                 "CH-04": {
@@ -953,6 +959,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
+@app.get("/v1/models")
+async def list_v1_models():
+    return {
+        "object": "list",
+        "data": [
+            {
+                "id": "holographic-topology-engine",
+                "object": "model",
+                "created": 0,
+                "owned_by": "Steven E. Jones - Independent Researcher - Holographic Topology Engine Project - Contact:sjones87@comcast.net",
+            }
+        ],
+    }
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

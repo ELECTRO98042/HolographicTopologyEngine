@@ -421,8 +421,23 @@ export function resetRenderCamera() {
     cameraState.distance = 800;
 }
 
+const ALLOWED_REFERENCE_FRAMES = new Set([
+    'open',
+    'spheroid',
+    'cubed',
+    'toroidal',
+    'hyperbolic',
+]);
+
+function normalizeRenderFrameMode(mode) {
+    if (typeof mode !== 'string') return 'open';
+    const normalized = mode.trim().toLowerCase();
+    if (normalized === 'cubic') return 'cubed';
+    return ALLOWED_REFERENCE_FRAMES.has(normalized) ? normalized : 'open';
+}
+
 export function setRenderMode(mode) {
-    const nextMode = mode || 'open';
+    const nextMode = normalizeRenderFrameMode(mode);
     window.hudMode = nextMode;
 
     const nodes = getVisibleNodes();
