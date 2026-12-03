@@ -16,17 +16,23 @@ export class OscilloscopeViewer {
         this.state = {
             ch1Enabled: true,
             ch2Enabled: true,
+            ch3Enabled: true,
+            ch4Enabled: true,
             digitalEnabled: true,
-            ch1VoltsPerDiv: 0.5,    // Volts / div
+            ch1VoltsPerDiv: 0.5,
             ch2VoltsPerDiv: 0.5,
+            ch3VoltsPerDiv: 0.5,
+            ch4VoltsPerDiv: 0.5,
             ch1Offset: 0.0,
-            ch2Offset: -1.5,
-            timePerDiv: 1.0,        // ns / div
-            triggerLevel: 0.0,      // Volts
-            triggerMode: 'auto',    // 'auto', 'normal', 'single'
-            sampleRateGS: 200,      // 200 GS/s
-            bandwidthGHz: 100,      // 100 GHz
-            persistence: 0.85,      // Phosphor decay persistence (0.0 to 0.98)
+            ch2Offset: -1.0,
+            ch3Offset: 1.0,
+            ch4Offset: -2.0,
+            timePerDiv: 1.0,
+            triggerLevel: 0.0,
+            triggerMode: 'auto',
+            sampleRateGS: 200,
+            bandwidthGHz: 100,
+            persistence: 0.85,
             fftMode: false,
             protocolDecode: true,
             jitterVis: true,
@@ -34,16 +40,21 @@ export class OscilloscopeViewer {
             gridDivsY: 8,
             couplingCh1: 'DC',
             couplingCh2: 'DC',
-            ch1Metric: 'mean_phase_rad',
-            ch2Metric: 'phase_spread_rad',
+            ch1Metric: 'ch1_trace_a',
+            ch2Metric: 'ch2_trace_a',
+            ch3Metric: 'ch3_trace_a',
+            ch4Metric: 'ch4_trace_a',
             trigSource: 'ch1',
-            unwrapPhase: false
+            unwrapPhase: false,
+            ch3XyMode: false
         };
 
-        // Buffer caches (ch1Buffer / ch2Buffer remain stationary guide buffers)
+        // Trace buffers for all 4 channels
         this.numPoints = 5000;
         this.ch1Buffer = new Float32Array(this.numPoints);
         this.ch2Buffer = new Float32Array(this.numPoints);
+        this.ch3Buffer = new Float32Array(this.numPoints);
+        this.ch4Buffer = new Float32Array(this.numPoints);
         this.digitalBuffer = new Uint8Array(this.numPoints);
         this.fftBuffer = new Float32Array(512);
         this._lastPayload = null;
@@ -51,19 +62,18 @@ export class OscilloscopeViewer {
         this._contextModelId = null;
         this._ch1ValidMask = null;
         this._ch2ValidMask = null;
+        this._ch3ValidMask = null;
+        this._ch4ValidMask = null;
 
-        // Layout creation
         this.initDOM();
         this.initCanvas();
         this.bindEvents();
 
-        // Start render loop
         this.lastFrameTime = performance.now();
         this.animate = this.animate.bind(this);
         requestAnimationFrame(this.animate);
 
         console.log("[CH-01] Mixed-Signal Real-Time Oscilloscope Engine v2.7.3 Online.");
-        // Ingest live physics nodes from Main HUD broadcast channel
         const telemetryChannel = new BroadcastChannel('holographic_telemetry_channel');
         telemetryChannel.onmessage = (event) => {
             const data = event.data;
@@ -85,7 +95,6 @@ export class OscilloscopeViewer {
         this.container.style.overflow = 'hidden';
         this.container.style.boxSizing = 'border-box';
 
-        // Left / Main Viewport for Display Canvas
         this.viewport = document.createElement('div');
         this.viewport.className = 'scope-viewport';
         this.viewport.style.position = 'relative';
@@ -95,7 +104,6 @@ export class OscilloscopeViewer {
         this.viewport.style.display = 'flex';
         this.viewport.style.flexDirection = 'column';
 
-        // Oscilloscope Screen Header Overlay
         const headerHTML = `
             <div style="position: absolute; top: 12px; left: 16px; z-index: 10; pointer-events: none; display: flex; gap: 16px; align-items: center; background: rgba(3, 7, 18, 0.75); padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(6, 182, 212, 0.3); backdrop-filter: blur(4px);">
                 <div style="display: flex; align-items: center; gap: 6px;">
@@ -111,7 +119,6 @@ export class OscilloscopeViewer {
         `;
         this.viewport.innerHTML = headerHTML;
 
-        // Canvases container (Phosphor Trace + Grid Overlay)
         this.canvasContainer = document.createElement('div');
         this.canvasContainer.style.position = 'relative';
         this.canvasContainer.style.width = '100%';
@@ -136,18 +143,17 @@ export class OscilloscopeViewer {
         this.canvasContainer.appendChild(this.gridCanvas);
         this.viewport.appendChild(this.canvasContainer);
 
-        // Right Side Control Deck Panel
         this.controlPanel = document.createElement('div');
         this.controlPanel.className = 'scope-control-panel';
-        this.controlPanel.style.width = '310px';
+        this.controlPanel.style.width = '330px';
         this.controlPanel.style.height = '100%';
         this.controlPanel.style.backgroundColor = '#0b0f19';
         this.controlPanel.style.borderLeft = '1px solid rgba(6, 182, 212, 0.2)';
         this.controlPanel.style.boxSizing = 'border-box';
         this.controlPanel.style.display = 'flex';
         this.controlPanel.style.flexDirection = 'column';
-        this.controlPanel.style.padding = '14px';
-        this.controlPanel.style.gap = '12px';
+        this.controlPanel.style.padding = '8px 10px';
+        this.controlPanel.style.gap = '7px';
         this.controlPanel.style.overflowY = 'auto';
         this.controlPanel.style.color = '#e2e8f0';
         this.controlPanel.style.zIndex = '20';
@@ -158,8 +164,16 @@ export class OscilloscopeViewer {
         this.container.appendChild(this.controlPanel);
     }
 
-    renderControlsHTML() {
+    renderChannelBlock(num, colorHex, accentHex, checkedAttr, offsetVal) {
         const metricOptions = `
+            <option value="ch1_trace_a">CH1 A: Norm Drift Δ⟨ψ|ψ⟩</option>
+            <option value="ch1_trace_b">CH1 B: Flux T00 - T0i</option>
+            <option value="ch2_trace_a">CH2 A: Surface Aγ / SA</option>
+            <option value="ch2_trace_b">CH2 B: Curvature δR</option>
+            <option value="ch3_trace_a">CH3 A: Integrated Info Φmax</option>
+            <option value="ch3_trace_b">CH3 B: Divergence D_KL</option>
+            <option value="ch4_trace_a">CH4 A: Tick Jitter Δt_wall/Δt_sim</option>
+            <option value="ch4_trace_b">CH4 B: Complexity Rate dC/dt</option>
             <option value="mean_phase_rad">Mean Phase (rad)</option>
             <option value="unwrapped_phase_rad">Unwrapped Phase (rad)</option>
             <option value="phase_velocity">Phase Velocity (rad/s)</option>
@@ -172,113 +186,105 @@ export class OscilloscopeViewer {
             <option value="fubini_study_trace">Fubini-Study Trace</option>
         `;
 
+        const borderStyle = num < 4 ? 'padding-bottom: 4px; border-bottom: 1px solid rgba(51, 65, 85, 0.35);' : '';
+
         return `
-            <div style="font-size: 12px; font-weight: bold; color: #22d3ee; border-bottom: 1px solid rgba(6,182,212,0.3); padding-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; flex-direction: column; gap: 2px; ${borderStyle}">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
+                    <label style="color: ${colorHex}; font-size: 10px; font-weight: bold; display: flex; align-items: center; gap: 4px;">
+                        <input type="checkbox" id="chk-ch${num}" ${checkedAttr} style="accent-color: ${colorHex};"> CH${num}
+                    </label>
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                        <span id="txt-vdiv-ch${num}" style="font-size: 9px; color: #94a3b8;">0.50 /div</span>
+                        <button type="button" id="btn-fit-ch${num}" title="One-shot scale & center to current buffer" style="background: rgba(30, 41, 59, 0.65); border: 1px solid ${accentHex}; color: ${accentHex}; padding: 0px 4px; border-radius: 3px; font-size: 8px; cursor: pointer;">FIT</button>
+                    </div>
+                </div>
+                <select id="sel-metric-ch${num}" style="width: 100%; background: #090e1a; color: #e2e8f0; border: 1px solid #334155; border-radius: 3px; padding: 1px 4px; font-size: 9px; font-family: monospace;">
+                    ${metricOptions}
+                </select>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-items: center;">
+                    <input type="range" id="rng-vdiv-ch${num}" min="0.02" max="5.0" step="0.02" value="0.5" title="CH${num} Scale / div" style="width: 100%; height: 12px; accent-color: ${colorHex};">
+                    <input type="range" id="rng-off-ch${num}" min="-4.0" max="4.0" step="0.1" value="${offsetVal}" title="CH${num} Vertical Offset (div)" style="width: 100%; height: 12px; accent-color: ${accentHex};">
+                </div>
+                <div id="stat-ch${num}" style="font-size: 8.5px; color: #94a3b8; display: flex; justify-content: space-between; gap: 4px;">
+                    <span>--</span><span id="val-ch${num}">--</span>
+                </div>
+            </div>
+        `;
+    }
+
+    renderControlsHTML() {
+        return `
+            <div style="font-size: 11px; font-weight: bold; color: #22d3ee; border-bottom: 1px solid rgba(6,182,212,0.3); padding-bottom: 3px; display: flex; justify-content: space-between; align-items: center;">
                 <span>INSTRUMENT CONTROL</span>
-                <span id="txt-run-meta" style="font-size: 9px; color: #94a3b8; max-width: 145px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">step --</span>
+                <span id="txt-run-meta" style="font-size: 9px; color: #94a3b8; max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">step --</span>
             </div>
 
-            <!-- ANALOG CHANNELS & METRICS -->
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 7px 8px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 7px;">
-                <div style="font-size: 10px; font-weight: bold; color: #38bdf8; letter-spacing: 0.04em;">ANALOG CHANNELS & METRICS</div>
-
-                <!-- CH1 -->
-                <div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid rgba(51, 65, 85, 0.35);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-                        <label style="color: #06b6d4; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 4px;">
-                            <input type="checkbox" id="chk-ch1" checked style="accent-color: #06b6d4;"> CH1
-                        </label>
-                        <div style="display: flex; align-items: center; gap: 5px;">
-                            <span id="txt-vdiv-ch1" style="font-size: 10px; color: #94a3b8;">0.50 /div</span>
-                            <button type="button" id="btn-fit-ch1" title="One-shot scale & center to current buffer" style="background: rgba(6, 182, 212, 0.15); border: 1px solid rgba(6, 182, 212, 0.5); color: #22d3ee; padding: 1px 5px; border-radius: 3px; font-size: 9px; cursor: pointer;">FIT</button>
-                        </div>
-                    </div>
-                    <select id="sel-metric-ch1" style="width: 100%; background: #090e1a; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 3px 5px; font-size: 11px; font-family: monospace;">
-                        ${metricOptions}
-                    </select>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center;">
-                        <input type="range" id="rng-vdiv-ch1" min="0.02" max="5.0" step="0.02" value="0.5" title="CH1 Scale / div" style="width: 100%; accent-color: #06b6d4;">
-                        <input type="range" id="rng-off-ch1" min="-4.0" max="4.0" step="0.1" value="0.0" title="CH1 Vertical Offset (div)" style="width: 100%; accent-color: #22d3ee;">
-                    </div>
-                    <div id="stat-ch1" style="font-size: 9px; color: #94a3b8; display: flex; justify-content: space-between; gap: 4px;">
-                        <span>--</span><span id="val-ch1">--</span>
-                    </div>
+            <!-- 4 TRACE CHANNELS & PER-TRACE READOUTS -->
+            <div style="background: rgba(15, 23, 42, 0.6); padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 9px; font-weight: bold; color: #38bdf8; letter-spacing: 0.04em;">TRACE CHANNELS (CH1–CH4)</span>
+                    <button type="button" id="btn-ch3-xy" style="background: rgba(30, 41, 59, 0.8); border: 1px solid #64748b; color: #cbd5e1; padding: 0px 5px; border-radius: 3px; font-size: 8.5px; cursor: pointer;">CH3 X-Y: OFF</button>
                 </div>
-
-                <!-- CH2 -->
-                <div style="display: flex; flex-direction: column; gap: 4px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
-                        <label style="color: #ec4899; font-size: 11px; font-weight: bold; display: flex; align-items: center; gap: 4px;">
-                            <input type="checkbox" id="chk-ch2" checked style="accent-color: #ec4899;"> CH2
-                        </label>
-                        <div style="display: flex; align-items: center; gap: 5px;">
-                            <span id="txt-vdiv-ch2" style="font-size: 10px; color: #94a3b8;">0.50 /div</span>
-                            <button type="button" id="btn-fit-ch2" title="One-shot scale & center to current buffer" style="background: rgba(236, 72, 153, 0.15); border: 1px solid rgba(236, 72, 153, 0.5); color: #f472b6; padding: 1px 5px; border-radius: 3px; font-size: 9px; cursor: pointer;">FIT</button>
-                        </div>
-                    </div>
-                    <select id="sel-metric-ch2" style="width: 100%; background: #090e1a; color: #e2e8f0; border: 1px solid #334155; border-radius: 4px; padding: 3px 5px; font-size: 11px; font-family: monospace;">
-                        ${metricOptions}
-                    </select>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center;">
-                        <input type="range" id="rng-vdiv-ch2" min="0.02" max="5.0" step="0.02" value="0.5" title="CH2 Scale / div" style="width: 100%; accent-color: #ec4899;">
-                        <input type="range" id="rng-off-ch2" min="-4.0" max="4.0" step="0.1" value="-1.5" title="CH2 Vertical Offset (div)" style="width: 100%; accent-color: #f472b6;">
-                    </div>
-                    <div id="stat-ch2" style="font-size: 9px; color: #94a3b8; display: flex; justify-content: space-between; gap: 4px;">
-                        <span>--</span><span id="val-ch2">--</span>
-                    </div>
-                </div>
+                ${this.renderChannelBlock(1, '#06b6d4', '#22d3ee', 'checked', '0.0')}
+                ${this.renderChannelBlock(2, '#ec4899', '#f472b6', 'checked', '-1.0')}
+                ${this.renderChannelBlock(3, '#a855f7', '#c084fc', 'checked', '1.0')}
+                ${this.renderChannelBlock(4, '#10b981', '#34d399', 'checked', '-2.0')}
             </div>
 
             <!-- TIMEBASE & TRIGGER -->
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 7px 8px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 6px;">
-                <div style="font-size: 10px; font-weight: bold; color: #f59e0b;">TIMEBASE & TRIGGER</div>
+            <div style="background: rgba(15, 23, 42, 0.6); padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 4px;">
+                <div style="font-size: 9px; font-weight: bold; color: #f59e0b;">TIMEBASE & TRIGGER</div>
 
-                <div style="display: flex; flex-direction: column; gap: 2px;">
+                <div style="display: flex; flex-direction: column; gap: 1px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; color: #cbd5e1;">Time / Div</span>
-                        <span id="txt-tdiv" style="font-size: 10px; color: #f59e0b;">1.00 div</span>
+                        <span style="font-size: 9px; color: #cbd5e1;">Time / Div</span>
+                        <span id="txt-tdiv" style="font-size: 9px; color: #f59e0b;">1.00 div</span>
                     </div>
-                    <input type="range" id="rng-tdiv" min="0.1" max="10.0" step="0.1" value="1.0" style="width: 100%; accent-color: #f59e0b;">
+                    <input type="range" id="rng-tdiv" min="0.1" max="10.0" step="0.1" value="1.0" style="width: 100%; height: 12px; accent-color: #f59e0b;">
                 </div>
 
-                <div style="display: flex; flex-direction: column; gap: 2px;">
+                <div style="display: flex; flex-direction: column; gap: 1px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 4px;">
-                        <span style="font-size: 10px; color: #cbd5e1;">Trig <span id="txt-trig" style="color: #10b981;">0.00</span></span>
-                        <select id="sel-trig-src" style="background: #090e1a; color: #cbd5e1; border: 1px solid #334155; border-radius: 3px; padding: 1px 4px; font-size: 9px; font-family: monospace;">
+                        <span style="font-size: 9px; color: #cbd5e1;">Trig <span id="txt-trig" style="color: #10b981;">0.00</span></span>
+                        <select id="sel-trig-src" style="background: #090e1a; color: #cbd5e1; border: 1px solid #334155; border-radius: 3px; padding: 0px 4px; font-size: 8.5px; font-family: monospace;">
                             <option value="ch1">SRC: CH1</option>
                             <option value="ch2">SRC: CH2</option>
+                            <option value="ch3">SRC: CH3</option>
+                            <option value="ch4">SRC: CH4</option>
                         </select>
                     </div>
-                    <input type="range" id="rng-trig" min="-2.0" max="2.0" step="0.05" value="0.0" style="width: 100%; accent-color: #10b981;">
+                    <input type="range" id="rng-trig" min="-2.0" max="2.0" step="0.05" value="0.0" style="width: 100%; height: 12px; accent-color: #10b981;">
                 </div>
             </div>
 
             <!-- DSP & PHOSPHOR EFFECTS -->
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 7px 8px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 6px;">
-                <div style="font-size: 10px; font-weight: bold; color: #a855f7;">DSP & PHOSPHOR EFFECTS</div>
+            <div style="background: rgba(15, 23, 42, 0.6); padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 4px;">
+                <div style="font-size: 9px; font-weight: bold; color: #a855f7;">DSP & PHOSPHOR EFFECTS</div>
 
-                <div style="display: flex; flex-direction: column; gap: 2px;">
+                <div style="display: flex; flex-direction: column; gap: 1px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <span style="font-size: 10px; color: #cbd5e1;">Persistence</span>
-                        <span id="txt-pers" style="font-size: 10px; color: #a855f7;">85%</span>
+                        <span style="font-size: 9px; color: #cbd5e1;">Persistence</span>
+                        <span id="txt-pers" style="font-size: 9px; color: #a855f7;">85%</span>
                     </div>
-                    <input type="range" id="rng-pers" min="0.0" max="0.95" step="0.05" value="0.85" style="width: 100%; accent-color: #a855f7;">
+                    <input type="range" id="rng-pers" min="0.0" max="0.95" step="0.05" value="0.85" style="width: 100%; height: 12px; accent-color: #a855f7;">
                 </div>
 
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;">
-                    <button type="button" id="btn-fft" style="background: rgba(30, 41, 59, 0.8); border: 1px solid #64748b; color: #cbd5e1; padding: 5px 2px; border-radius: 4px; font-size: 9px; font-weight: bold; cursor: pointer;">FFT</button>
-                    <button type="button" id="btn-decode" style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; padding: 5px 2px; border-radius: 4px; font-size: 9px; font-weight: bold; cursor: pointer;">DECODE</button>
-                    <button type="button" id="btn-unwrap" style="background: rgba(30, 41, 59, 0.8); border: 1px solid #64748b; color: #cbd5e1; padding: 5px 2px; border-radius: 4px; font-size: 9px; font-weight: bold; cursor: pointer;">UNWRAP</button>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 4px;">
+                    <button type="button" id="btn-fft" style="background: rgba(30, 41, 59, 0.8); border: 1px solid #64748b; color: #cbd5e1; padding: 3px 2px; border-radius: 4px; font-size: 8.5px; font-weight: bold; cursor: pointer;">FFT</button>
+                    <button type="button" id="btn-decode" style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #34d399; padding: 3px 2px; border-radius: 4px; font-size: 8.5px; font-weight: bold; cursor: pointer;">DECODE</button>
+                    <button type="button" id="btn-unwrap" style="background: rgba(30, 41, 59, 0.8); border: 1px solid #64748b; color: #cbd5e1; padding: 3px 2px; border-radius: 4px; font-size: 8.5px; font-weight: bold; cursor: pointer;">UNWRAP</button>
+                    <button type="button" id="btn-diag" style="background: rgba(6, 182, 212, 0.15); border: 1px solid #22d3ee; color: #67e8f9; padding: 3px 2px; border-radius: 4px; font-size: 8.5px; font-weight: bold; cursor: pointer;">DIAG</button>
                 </div>
             </div>
 
             <!-- DIGITAL MSO BUS -->
-            <div style="background: rgba(15, 23, 42, 0.6); padding: 7px 8px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5);">
-                <div style="font-size: 10px; font-weight: bold; color: #10b981; margin-bottom: 4px;">DIGITAL MSO BUS</div>
-                <label style="color: #cbd5e1; font-size: 10px; display: flex; align-items: center; gap: 5px;">
+            <div style="background: rgba(15, 23, 42, 0.6); padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(51, 65, 85, 0.5);">
+                <div style="font-size: 9px; font-weight: bold; color: #10b981; margin-bottom: 2px;">DIGITAL MSO BUS</div>
+                <label style="color: #cbd5e1; font-size: 9.5px; display: flex; align-items: center; gap: 5px;">
                     <input type="checkbox" id="chk-digital" checked style="accent-color: #10b981;"> Enable 8-Bit Logic Pod
                 </label>
-                <div style="font-size: 9px; color: #64748b; margin-top: 3px;">Bus: SPI, I2C, PCIe Gen5, CXL</div>
+                <div style="font-size: 8.5px; color: #64748b; margin-top: 2px;">Bus: SPI, I2C, PCIe Gen5, CXL</div>
             </div>
         `;
     }
@@ -305,26 +311,45 @@ export class OscilloscopeViewer {
     bindEvents() {
         window.addEventListener('resize', () => this.resize());
 
-        // Channel Controls
-        const chkCh1 = this.controlPanel.querySelector('#chk-ch1');
-        if (chkCh1) chkCh1.addEventListener('change', (e) => this.state.ch1Enabled = e.target.checked);
+        const metricKeys = ['ch1Metric', 'ch2Metric', 'ch3Metric', 'ch4Metric'];
+        const vdivKeys = ['ch1VoltsPerDiv', 'ch2VoltsPerDiv', 'ch3VoltsPerDiv', 'ch4VoltsPerDiv'];
+        const offKeys = ['ch1Offset', 'ch2Offset', 'ch3Offset', 'ch4Offset'];
+        const enKeys = ['ch1Enabled', 'ch2Enabled', 'ch3Enabled', 'ch4Enabled'];
 
-        const chkCh2 = this.controlPanel.querySelector('#chk-ch2');
-        if (chkCh2) chkCh2.addEventListener('change', (e) => this.state.ch2Enabled = e.target.checked);
+        [1, 2, 3, 4].forEach((num, idx) => {
+            const chk = this.controlPanel.querySelector(`#chk-ch${num}`);
+            if (chk) chk.addEventListener('change', (e) => { this.state[enKeys[idx]] = e.target.checked; });
 
-        const rngVCh1 = this.controlPanel.querySelector('#rng-vdiv-ch1');
-        if (rngVCh1) rngVCh1.addEventListener('input', (e) => {
-            this.state.ch1VoltsPerDiv = parseFloat(e.target.value);
-            this.controlPanel.querySelector('#txt-vdiv-ch1').textContent = `${(this.state.ch1VoltsPerDiv * 1000).toFixed(0)} mV/div`;
+            const sel = this.controlPanel.querySelector(`#sel-metric-ch${num}`);
+            if (sel) {
+                sel.value = this.state[metricKeys[idx]];
+                sel.addEventListener('change', (e) => {
+                    this.state[metricKeys[idx]] = e.target.value;
+                    if (this._lastHistory) this.applyHistoryMetrics(this._lastHistory);
+                });
+            }
+
+            const rngV = this.controlPanel.querySelector(`#rng-vdiv-ch${num}`);
+            if (rngV) {
+                rngV.addEventListener('input', (e) => {
+                    this.state[vdivKeys[idx]] = parseFloat(e.target.value);
+                    const lbl = this.controlPanel.querySelector(`#txt-vdiv-ch${num}`);
+                    if (lbl) lbl.textContent = `${this.state[vdivKeys[idx]].toFixed(2)} /div`;
+                });
+            }
+
+            const rngO = this.controlPanel.querySelector(`#rng-off-ch${num}`);
+            if (rngO) {
+                rngO.value = String(this.state[offKeys[idx]]);
+                rngO.addEventListener('input', (e) => {
+                    this.state[offKeys[idx]] = parseFloat(e.target.value);
+                });
+            }
+
+            const btnFit = this.controlPanel.querySelector(`#btn-fit-ch${num}`);
+            if (btnFit) btnFit.addEventListener('click', () => this.fitChannelScale(num));
         });
 
-        const rngVCh2 = this.controlPanel.querySelector('#rng-vdiv-ch2');
-        if (rngVCh2) rngVCh2.addEventListener('input', (e) => {
-            this.state.ch2VoltsPerDiv = parseFloat(e.target.value);
-            this.controlPanel.querySelector('#txt-vdiv-ch2').textContent = `${(this.state.ch2VoltsPerDiv * 1000).toFixed(0)} mV/div`;
-        });
-
-        // Timebase Controls
         const rngTDiv = this.controlPanel.querySelector('#rng-tdiv');
         if (rngTDiv) rngTDiv.addEventListener('input', (e) => {
             this.state.timePerDiv = parseFloat(e.target.value);
@@ -341,14 +366,21 @@ export class OscilloscopeViewer {
             this.renderGrid();
         });
 
-        // Persistence Control
+        const selTrigSrc = this.controlPanel.querySelector('#sel-trig-src');
+        if (selTrigSrc) {
+            selTrigSrc.value = this.state.trigSource;
+            selTrigSrc.addEventListener('change', (e) => {
+                this.state.trigSource = e.target.value;
+                this.refreshDigitalBuffer();
+            });
+        }
+
         const rngPers = this.controlPanel.querySelector('#rng-pers');
         if (rngPers) rngPers.addEventListener('input', (e) => {
             this.state.persistence = parseFloat(e.target.value);
             this.controlPanel.querySelector('#txt-pers').textContent = `${Math.round(this.state.persistence * 100)}%`;
         });
 
-        // FFT & Protocol
         const btnFFT = this.controlPanel.querySelector('#btn-fft');
         if (btnFFT) btnFFT.addEventListener('click', () => {
             this.state.fftMode = !this.state.fftMode;
@@ -363,54 +395,7 @@ export class OscilloscopeViewer {
             btnDecode.style.borderColor = this.state.protocolDecode ? '#10b981' : '#64748b';
         });
 
-        const chkDigital = this.controlPanel.querySelector('#chk-digital');
-        if (chkDigital) chkDigital.addEventListener('change', (e) => this.state.digitalEnabled = e.target.checked);
-
-        const selCh1 = this.controlPanel.querySelector('#sel-metric-ch1');
-        const selCh2 = this.controlPanel.querySelector('#sel-metric-ch2');
-        const btnFit1 = this.controlPanel.querySelector('#btn-fit-ch1');
-        const btnFit2 = this.controlPanel.querySelector('#btn-fit-ch2');
-        const rngOff1 = this.controlPanel.querySelector('#rng-off-ch1');
-        const rngOff2 = this.controlPanel.querySelector('#rng-off-ch2');
-        const selTrigSrc = this.controlPanel.querySelector('#sel-trig-src');
         const btnUnwrap = this.controlPanel.querySelector('#btn-unwrap');
-
-        if (selCh1) {
-            selCh1.value = this.state.ch1Metric;
-            selCh1.addEventListener('change', (e) => {
-                this.state.ch1Metric = e.target.value;
-                if (this._lastHistory) this.applyHistoryMetrics(this._lastHistory);
-            });
-        }
-        if (selCh2) {
-            selCh2.value = this.state.ch2Metric;
-            selCh2.addEventListener('change', (e) => {
-                this.state.ch2Metric = e.target.value;
-                if (this._lastHistory) this.applyHistoryMetrics(this._lastHistory);
-            });
-        }
-        if (btnFit1) btnFit1.addEventListener('click', () => this.fitChannelScale(1));
-        if (btnFit2) btnFit2.addEventListener('click', () => this.fitChannelScale(2));
-
-        if (rngOff1) {
-            rngOff1.value = String(this.state.ch1Offset);
-            rngOff1.addEventListener('input', (e) => {
-                this.state.ch1Offset = parseFloat(e.target.value);
-            });
-        }
-        if (rngOff2) {
-            rngOff2.value = String(this.state.ch2Offset);
-            rngOff2.addEventListener('input', (e) => {
-                this.state.ch2Offset = parseFloat(e.target.value);
-            });
-        }
-        if (selTrigSrc) {
-            selTrigSrc.value = this.state.trigSource;
-            selTrigSrc.addEventListener('change', (e) => {
-                this.state.trigSource = e.target.value;
-                this.refreshDigitalBuffer();
-            });
-        }
         if (btnUnwrap) {
             btnUnwrap.addEventListener('click', () => {
                 this.state.unwrapPhase = !this.state.unwrapPhase;
@@ -420,28 +405,57 @@ export class OscilloscopeViewer {
                 if (this._lastHistory) this.applyHistoryMetrics(this._lastHistory);
             });
         }
+
+        const btnCh3Xy = this.controlPanel.querySelector('#btn-ch3-xy');
+        if (btnCh3Xy) {
+            btnCh3Xy.addEventListener('click', () => {
+                this.state.ch3XyMode = !this.state.ch3XyMode;
+                btnCh3Xy.textContent = this.state.ch3XyMode ? 'CH3 X-Y: ON' : 'CH3 X-Y: OFF';
+                btnCh3Xy.style.background = this.state.ch3XyMode ? 'rgba(6, 182, 212, 0.25)' : 'rgba(30, 41, 59, 0.8)';
+                btnCh3Xy.style.borderColor = this.state.ch3XyMode ? '#22d3ee' : '#64748b';
+                btnCh3Xy.style.color = this.state.ch3XyMode ? '#67e8f9' : '#cbd5e1';
+            });
+        }
+
+        const chkDigital = this.controlPanel.querySelector('#chk-digital');
+        if (chkDigital) chkDigital.addEventListener('change', (e) => this.state.digitalEnabled = e.target.checked);
+
+        const btnDiag = this.controlPanel.querySelector('#btn-diag');
+        if (btnDiag) {
+            btnDiag.addEventListener('click', () => this.openDiagnosticPopup());
+        }
     }
 
     updateWaveform(input) {
         if (!input) return;
 
-        // Handle broadcasted nodes array from Main HUD
+        if (typeof window !== 'undefined') {
+            window.__ch01LastInput = input;
+            window.__ch01LastHistory = this._lastHistory;
+            window.__ch01LastPayload = this._lastPayload;
+        }
+
         if (Array.isArray(input)) {
             const points = Math.min(this.numPoints, input.length);
             this._ch1ValidMask = new Array(this.numPoints).fill(false);
             this._ch2ValidMask = new Array(this.numPoints).fill(false);
+            this._ch3ValidMask = new Array(this.numPoints).fill(false);
+            this._ch4ValidMask = new Array(this.numPoints).fill(false);
             for (let i = 0; i < points; i++) {
                 const node = input[i];
                 this.ch1Buffer[i] = (node.x || 0) * 0.05;
                 this.ch2Buffer[i] = (node.y || 0) * 0.05;
+                this.ch3Buffer[i] = (node.z || 0) * 0.05;
+                this.ch4Buffer[i] = Number.isFinite(node.phase) ? node.phase * 0.1 : 0;
                 this._ch1ValidMask[i] = true;
                 this._ch2ValidMask[i] = true;
+                this._ch3ValidMask[i] = true;
+                this._ch4ValidMask[i] = true;
             }
             this.refreshDigitalBuffer();
             return;
         }
 
-        // Handle parsed JSON projection payload from /ws/oscilloscope
         if (input && typeof input === 'object' && !ArrayBuffer.isView(input)) {
             this._lastPayload = input;
             const proj = input.projection || input;
@@ -464,7 +478,6 @@ export class OscilloscopeViewer {
             return;
         }
 
-        // Unpack interleaved CH1 & CH2 signal array
         const points = Math.min(this.numPoints, Math.floor(floatData.length / 2));
         this._ch1ValidMask = new Array(this.numPoints).fill(false);
         this._ch2ValidMask = new Array(this.numPoints).fill(false);
@@ -476,9 +489,6 @@ export class OscilloscopeViewer {
         }
         this.refreshDigitalBuffer();
     }
-
-
-    
 
     setContextModel(modelId) {
         this._contextModelId = modelId || null;
@@ -537,6 +547,45 @@ export class OscilloscopeViewer {
     computeMetricSeries(metricKey, history) {
         if (!Array.isArray(history) || history.length === 0) {
             return { values: [], validMask: [], status: 'NO DATA', unit: '', latestVal: null, minVal: null, maxVal: null };
+        }
+
+        const channelTraceMatch = metricKey.match(/^(ch[1-4])_(trace_[ab])$/);
+        if (channelTraceMatch) {
+            const [, chKey, trKey] = channelTraceMatch;
+            const validFlags = history.map(entry => {
+                const v = entry?.channels?.[chKey]?.[trKey]?.value;
+                return typeof v === 'number' && Number.isFinite(v);
+            });
+            const anyValid = validFlags.some(Boolean);
+            const sampleTrace = history[history.length - 1]?.channels?.[chKey]?.[trKey]
+                || history.find(h => h?.channels?.[chKey]?.[trKey])?.channels?.[chKey]?.[trKey];
+            const unit = sampleTrace?.unit || '';
+            const provStatus = sampleTrace?.provenance?.status || (anyValid ? 'exact' : 'unpopulated');
+
+            if (!anyValid) {
+                return {
+                    values: new Array(history.length).fill(null),
+                    validMask: new Array(history.length).fill(false),
+                    status: provStatus.toUpperCase(),
+                    unit,
+                    latestVal: null,
+                    minVal: null,
+                    maxVal: null
+                };
+            }
+
+            const values = history.map((entry, idx) => validFlags[idx] ? entry.channels[chKey][trKey].value : null);
+            const finiteVals = values.filter(v => typeof v === 'number' && Number.isFinite(v));
+            const lastRaw = history[history.length - 1]?.channels?.[chKey]?.[trKey]?.value;
+            return {
+                values,
+                validMask: validFlags,
+                status: provStatus.toUpperCase(),
+                unit,
+                latestVal: (typeof lastRaw === 'number' && Number.isFinite(lastRaw)) ? lastRaw : null,
+                minVal: finiteVals.length ? Math.min(...finiteVals) : null,
+                maxVal: finiteVals.length ? Math.max(...finiteVals) : null
+            };
         }
 
         const getTraceObj = (entry, name) => entry?.traces?.[name] ?? null;
@@ -676,53 +725,81 @@ export class OscilloscopeViewer {
         return { values: new Array(history.length).fill(null), validMask: new Array(history.length).fill(false), status: 'UNKNOWN', unit: '', latestVal: null, minVal: null, maxVal: null };
     }
 
-    applyHistoryMetrics(hist) {
-        if (!Array.isArray(hist) || hist.length === 0) return;
-
-        const m1 = this.computeMetricSeries(this.state.ch1Metric, hist);
-        const m2 = this.computeMetricSeries(this.state.ch2Metric, hist);
-
-        const s1 = (this.state.unwrapPhase && this.state.ch1Metric !== 'unwrapped_phase_rad' && m1.status !== 'UNPOPULATED')
-            ? this.unwrapSeries(m1.values.map(v => Number.isFinite(v) ? v : 0))
-            : m1.values;
-        const s2 = (this.state.unwrapPhase && this.state.ch2Metric !== 'unwrapped_phase_rad' && m2.status !== 'UNPOPULATED')
-            ? this.unwrapSeries(m2.values.map(v => Number.isFinite(v) ? v : 0))
-            : m2.values;
-
-        this._ch1ValidMask = new Array(this.numPoints).fill(false);
-        this._ch2ValidMask = new Array(this.numPoints).fill(false);
-
-        const len = s1.length;
+    resampleIntoBuffer(metricResult, targetBuffer, targetMask) {
+        const vals = metricResult.values || [];
+        const len = vals.length;
         for (let i = 0; i < this.numPoints; i++) {
+            if (len === 0) {
+                targetBuffer[i] = NaN;
+                targetMask[i] = false;
+                continue;
+            }
             const pos = len === 1 ? 0 : (i / Math.max(1, this.numPoints - 1)) * (len - 1);
             const idx0 = Math.floor(pos);
             const idx1 = Math.min(idx0 + 1, len - 1);
             const frac = pos - idx0;
 
-            const v1a = s1[idx0], v1b = s1[idx1];
-            if (typeof v1a === 'number' && Number.isFinite(v1a) && typeof v1b === 'number' && Number.isFinite(v1b)) {
-                this.ch1Buffer[i] = v1a + (v1b - v1a) * frac;
-                this._ch1ValidMask[i] = true;
+            const va = vals[idx0];
+            const vb = vals[idx1];
+            if (typeof va === 'number' && Number.isFinite(va) && typeof vb === 'number' && Number.isFinite(vb)) {
+                targetBuffer[i] = va + (vb - va) * frac;
+                targetMask[i] = true;
             } else {
-                this.ch1Buffer[i] = NaN;
+                targetBuffer[i] = NaN;
+                targetMask[i] = false;
             }
+        }
+    }
 
-            const v2a = s2[idx0], v2b = s2[idx1];
-            if (typeof v2a === 'number' && Number.isFinite(v2a) && typeof v2b === 'number' && Number.isFinite(v2b)) {
-                this.ch2Buffer[i] = v2a + (v2b - v2a) * frac;
-                this._ch2ValidMask[i] = true;
-            } else {
-                this.ch2Buffer[i] = NaN;
-            }
+    applyHistoryMetrics(hist) {
+        if (!Array.isArray(hist) || hist.length === 0) return;
+
+        const metricKeys = [this.state.ch1Metric, this.state.ch2Metric, this.state.ch3Metric, this.state.ch4Metric];
+        const buffers = [this.ch1Buffer, this.ch2Buffer, this.ch3Buffer, this.ch4Buffer];
+        const masks = [
+            new Array(this.numPoints).fill(false),
+            new Array(this.numPoints).fill(false),
+            new Array(this.numPoints).fill(false),
+            new Array(this.numPoints).fill(false),
+        ];
+
+        const results = metricKeys.map((key, idx) => {
+            const m = this.computeMetricSeries(key, hist);
+            const series = (this.state.unwrapPhase && key !== 'unwrapped_phase_rad' && m.status !== 'UNPOPULATED')
+                ? { ...m, values: this.unwrapSeries(m.values.map(v => Number.isFinite(v) ? v : 0)) }
+                : m;
+            this.resampleIntoBuffer(series, buffers[idx], masks[idx]);
+            return series;
+        });
+
+        this._ch1ValidMask = masks[0];
+        this._ch2ValidMask = masks[1];
+        this._ch3ValidMask = masks[2];
+        this._ch4ValidMask = masks[3];
+
+        if (typeof window !== 'undefined') {
+            window.__ch01Snapshot = {
+                capturedAt: new Date().toISOString(),
+                modelId: this._contextModelId || this._lastPayload?.model_id || null,
+                lastPayload: this._lastPayload,
+                historyTail: Array.isArray(hist) ? hist.slice(-12) : null,
+                state: { ...this.state },
+            };
         }
 
         this.refreshDigitalBuffer();
-        this.updateChannelReadouts(m1, m2);
+        this.updateChannelReadouts(results[0], results[1], results[2], results[3]);
         this.updateRunMetadata(this._lastPayload, hist);
     }
 
     refreshDigitalBuffer() {
-        const trigBuf = this.state.trigSource === 'ch2' ? this.ch2Buffer : this.ch1Buffer;
+        const map = {
+            ch1: this.ch1Buffer,
+            ch2: this.ch2Buffer,
+            ch3: this.ch3Buffer,
+            ch4: this.ch4Buffer,
+        };
+        const trigBuf = map[this.state.trigSource] || this.ch1Buffer;
         for (let i = 0; i < this.numPoints; i++) {
             const v = trigBuf[i];
             this.digitalBuffer[i] = (Number.isFinite(v) && v > this.state.triggerLevel) ? 1 : 0;
@@ -737,7 +814,7 @@ export class OscilloscopeViewer {
         return val.toFixed(4);
     }
 
-    updateChannelReadouts(m1, m2) {
+    updateChannelReadouts(m1, m2, m3, m4) {
         const formatChannelSummary = (m) => {
             if (!m || m.status === 'UNPOPULATED' || m.latestVal === null || !Number.isFinite(m.latestVal)) {
                 return 'null';
@@ -749,22 +826,24 @@ export class OscilloscopeViewer {
             return `${latestStr}${unitStr} [${minStr}..${maxStr}]`;
         };
 
-        const stat1 = this.controlPanel?.querySelector('#stat-ch1');
-        const stat2 = this.controlPanel?.querySelector('#stat-ch2');
-        const vdiv1 = this.controlPanel?.querySelector('#txt-vdiv-ch1');
-        const vdiv2 = this.controlPanel?.querySelector('#txt-vdiv-ch2');
+        const items = [
+            { m: m1, vdivKey: 'ch1VoltsPerDiv', color: '#38bdf8' },
+            { m: m2, vdivKey: 'ch2VoltsPerDiv', color: '#f472b6' },
+            { m: m3, vdivKey: 'ch3VoltsPerDiv', color: '#c084fc' },
+            { m: m4, vdivKey: 'ch4VoltsPerDiv', color: '#34d399' },
+        ];
 
-        if (vdiv1) vdiv1.textContent = `${this.state.ch1VoltsPerDiv.toFixed(2)} ${m1.unit || 'u'}/div`;
-        if (vdiv2) vdiv2.textContent = `${this.state.ch2VoltsPerDiv.toFixed(2)} ${m2.unit || 'u'}/div`;
-
-        if (stat1) {
-            const color1 = m1.status === 'UNPOPULATED' ? '#f59e0b' : '#38bdf8';
-            stat1.innerHTML = `<span style="color:${color1}">${m1.status}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${formatChannelSummary(m1)}</span>`;
-        }
-        if (stat2) {
-            const color2 = m2.status === 'UNPOPULATED' ? '#f59e0b' : '#f472b6';
-            stat2.innerHTML = `<span style="color:${color2}">${m2.status}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${formatChannelSummary(m2)}</span>`;
-        }
+        items.forEach(({ m, vdivKey, color }, i) => {
+            const num = i + 1;
+            const statEl = this.controlPanel?.querySelector(`#stat-ch${num}`);
+            const vdivEl = this.controlPanel?.querySelector(`#txt-vdiv-ch${num}`);
+            if (vdivEl) vdivEl.textContent = `${this.state[vdivKey].toFixed(2)} ${m?.unit || 'u'}/div`;
+            if (statEl) {
+                const status = m?.status || 'NO DATA';
+                const statusColor = (status === 'UNPOPULATED' || status === 'NO DATA') ? '#f59e0b' : color;
+                statEl.innerHTML = `<span style="color:${statusColor}">${status}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${formatChannelSummary(m)}</span>`;
+            }
+        });
     }
 
     updateRunMetadata(payload, hist) {
@@ -785,7 +864,26 @@ export class OscilloscopeViewer {
     }
 
     fitChannelScale(chNum) {
-        const buf = chNum === 1 ? this.ch1Buffer : this.ch2Buffer;
+        const buffers = {
+            1: this.ch1Buffer,
+            2: this.ch2Buffer,
+            3: this.ch3Buffer,
+            4: this.ch4Buffer,
+        };
+        const vdivKeys = {
+            1: 'ch1VoltsPerDiv',
+            2: 'ch2VoltsPerDiv',
+            3: 'ch3VoltsPerDiv',
+            4: 'ch4VoltsPerDiv',
+        };
+        const offKeys = {
+            1: 'ch1Offset',
+            2: 'ch2Offset',
+            3: 'ch3Offset',
+            4: 'ch4Offset',
+        };
+
+        const buf = buffers[chNum];
         if (!buf || buf.length === 0) return;
 
         let minV = Infinity;
@@ -804,21 +902,13 @@ export class OscilloscopeViewer {
         const idealDiv = Math.min(5.0, Math.max(0.02, span / 6));
         const clampedOffset = Math.min(4.0, Math.max(-4.0, -mid / idealDiv));
 
-        if (chNum === 1) {
-            this.state.ch1VoltsPerDiv = idealDiv;
-            this.state.ch1Offset = clampedOffset;
-            const rngV = this.controlPanel?.querySelector('#rng-vdiv-ch1');
-            const rngO = this.controlPanel?.querySelector('#rng-off-ch1');
-            if (rngV) rngV.value = idealDiv.toFixed(2);
-            if (rngO) rngO.value = clampedOffset.toFixed(1);
-        } else {
-            this.state.ch2VoltsPerDiv = idealDiv;
-            this.state.ch2Offset = clampedOffset;
-            const rngV = this.controlPanel?.querySelector('#rng-vdiv-ch2');
-            const rngO = this.controlPanel?.querySelector('#rng-off-ch2');
-            if (rngV) rngV.value = idealDiv.toFixed(2);
-            if (rngO) rngO.value = clampedOffset.toFixed(1);
-        }
+        this.state[vdivKeys[chNum]] = idealDiv;
+        this.state[offKeys[chNum]] = clampedOffset;
+
+        const rngV = this.controlPanel?.querySelector(`#rng-vdiv-ch${chNum}`);
+        const rngO = this.controlPanel?.querySelector(`#rng-off-ch${chNum}`);
+        if (rngV) rngV.value = idealDiv.toFixed(2);
+        if (rngO) rngO.value = clampedOffset.toFixed(1);
 
         if (this._lastHistory) this.applyHistoryMetrics(this._lastHistory);
     }
@@ -832,11 +922,9 @@ export class OscilloscopeViewer {
         const stepX = this.width / divsX;
         const stepY = this.height / divsY;
 
-        // Dark Background Grid Line Styling
         ctx.strokeStyle = 'rgba(30, 58, 138, 0.25)';
         ctx.lineWidth = 1;
 
-        // Draw Minor Grid Reticle
         ctx.beginPath();
         for (let x = 0; x <= this.width; x += stepX / 5) {
             ctx.moveTo(x, 0);
@@ -848,7 +936,6 @@ export class OscilloscopeViewer {
         }
         ctx.stroke();
 
-        // Draw Major Divisions Grid
         ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
@@ -862,7 +949,6 @@ export class OscilloscopeViewer {
         }
         ctx.stroke();
 
-        // Draw Center Zero Axes
         ctx.strokeStyle = 'rgba(34, 211, 238, 0.6)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -872,7 +958,6 @@ export class OscilloscopeViewer {
         ctx.lineTo(this.width / 2, this.height);
         ctx.stroke();
 
-        // Draw Trigger Level Marker Line
         const trigY = (this.height / 2) - (this.state.triggerLevel / this.state.ch1VoltsPerDiv) * stepY;
         ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
         ctx.setLineDash([4, 4]);
@@ -882,10 +967,39 @@ export class OscilloscopeViewer {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Trigger Marker Icon
         ctx.fillStyle = '#10b981';
         ctx.font = '10px monospace';
         ctx.fillText('T', 6, trigY - 4);
+    }
+
+    drawAnalogTrace(ctx, buffer, enabled, offset, voltsPerDiv, stepY, centerY, stepX, color, lineWidth = 1.8) {
+        if (!enabled) return;
+        ctx.strokeStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 6;
+        ctx.lineWidth = lineWidth;
+        ctx.beginPath();
+
+        let hasStarted = false;
+        for (let i = 0; i < this.numPoints; i++) {
+            const raw = buffer[i];
+            if (!Number.isFinite(raw)) {
+                hasStarted = false;
+                continue;
+            }
+            const val = raw + offset;
+            const x = i * stepX;
+            const y = centerY - (val / voltsPerDiv) * stepY;
+
+            if (!hasStarted) {
+                ctx.moveTo(x, y);
+                hasStarted = true;
+            } else {
+                ctx.lineTo(x, y);
+            }
+        }
+        ctx.stroke();
+        ctx.shadowBlur = 0;
     }
 
     animate() {
@@ -893,7 +1007,6 @@ export class OscilloscopeViewer {
 
         const ctx = this.ctxTrace;
 
-        // Phosphor decay overlay effect
         ctx.fillStyle = `rgba(3, 7, 18, ${1.0 - this.state.persistence})`;
         ctx.fillRect(0, 0, this.width, this.height);
 
@@ -901,71 +1014,52 @@ export class OscilloscopeViewer {
         const stepY = this.height / divsY;
         const centerY = this.height / 2;
 
-        // Dynamic horizontal step scaling based on Time / Div slider
         const timeScale = 1.0 / Math.max(0.1, this.state.timePerDiv);
         const stepX = (this.width / this.numPoints) * timeScale;
 
-        // 1. Draw CH1 Analog Trace (Cyan)
-        if (this.state.ch1Enabled) {
-            ctx.strokeStyle = '#06b6d4';
-            ctx.shadowColor = '#06b6d4';
-            ctx.shadowBlur = 8;
-            ctx.lineWidth = 2.0;
-            ctx.beginPath();
+        this.drawAnalogTrace(
+            ctx, this.ch1Buffer, this.state.ch1Enabled, this.state.ch1Offset,
+            this.state.ch1VoltsPerDiv, stepY, centerY, stepX, '#06b6d4', 2.0
+        );
+        this.drawAnalogTrace(
+            ctx, this.ch2Buffer, this.state.ch2Enabled, this.state.ch2Offset,
+            this.state.ch2VoltsPerDiv, stepY, centerY, stepX, '#ec4899', 1.8
+        );
+        this.drawAnalogTrace(
+            ctx, this.ch3Buffer, this.state.ch3Enabled, this.state.ch3Offset,
+            this.state.ch3VoltsPerDiv, stepY, centerY, stepX, '#a855f7', 1.8
+        );
+        this.drawAnalogTrace(
+            ctx, this.ch4Buffer, this.state.ch4Enabled, this.state.ch4Offset,
+            this.state.ch4VoltsPerDiv, stepY, centerY, stepX, '#10b981', 1.8
+        );
 
-            let hasStarted1 = false;
-            for (let i = 0; i < this.numPoints; i++) {
-                const raw1 = this.ch1Buffer[i];
-                if (!Number.isFinite(raw1)) {
-                    hasStarted1 = false;
-                    continue;
-                }
-                const val = raw1 + this.state.ch1Offset;
-                const x = i * stepX;
-                const y = centerY - (val / this.state.ch1VoltsPerDiv) * stepY;
+        if (this.state.ch3XyMode && Array.isArray(this._lastHistory) && this._lastHistory.length > 1) {
+            const pts = this._lastHistory
+                .map(h => h?.channels?.ch3?.xy_point)
+                .filter(p => p && typeof p.x === 'number' && Number.isFinite(p.x) && typeof p.y === 'number' && Number.isFinite(p.y));
+            if (pts.length > 1) {
+                const xs = pts.map(p => p.x);
+                const ys = pts.map(p => p.y);
+                const minX = Math.min(...xs), maxX = Math.max(...xs);
+                const minY = Math.min(...ys), maxY = Math.max(...ys);
+                const spanX = Math.max(maxX - minX, 1e-6);
+                const spanY = Math.max(maxY - minY, 1e-6);
+                const pad = 48;
 
-                if (!hasStarted1) {
-                    ctx.moveTo(x, y);
-                    hasStarted1 = true;
-                } else {
-                    ctx.lineTo(x, y);
-                }
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                pts.forEach((p, idx) => {
+                    const px = pad + ((p.x - minX) / spanX) * Math.max(40, this.width - pad * 2);
+                    const py = (this.height - pad) - ((p.y - minY) / spanY) * Math.max(40, this.height - pad * 2);
+                    if (idx === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                });
+                ctx.stroke();
             }
-            ctx.stroke();
-            ctx.shadowBlur = 0;
         }
 
-        // 2. Draw CH2 Analog Trace (Magenta)
-        if (this.state.ch2Enabled) {
-            ctx.strokeStyle = '#ec4899';
-            ctx.shadowColor = '#ec4899';
-            ctx.shadowBlur = 8;
-            ctx.lineWidth = 2.0;
-            ctx.beginPath();
-
-            let hasStarted2 = false;
-            for (let i = 0; i < this.numPoints; i++) {
-                const raw2 = this.ch2Buffer[i];
-                if (!Number.isFinite(raw2)) {
-                    hasStarted2 = false;
-                    continue;
-                }
-                const val = raw2 + this.state.ch2Offset;
-                const x = i * stepX;
-                const y = centerY - (val / this.state.ch2VoltsPerDiv) * stepY;
-
-                if (!hasStarted2) {
-                    ctx.moveTo(x, y);
-                    hasStarted2 = true;
-                } else {
-                    ctx.lineTo(x, y);
-                }
-            }
-            ctx.stroke();
-            ctx.shadowBlur = 0;
-        }
-
-        // 3. Draw Digital Pod Channels (Green Logic Lanes)
         if (this.state.digitalEnabled) {
             ctx.strokeStyle = '#10b981';
             ctx.lineWidth = 1.2;
@@ -983,7 +1077,6 @@ export class OscilloscopeViewer {
             }
             ctx.stroke();
 
-            // Protocol Overlay Decoder Annotation
             if (this.state.protocolDecode) {
                 ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
                 ctx.fillRect(this.width * 0.15, digYBase - 22, 120, 26);
@@ -996,7 +1089,6 @@ export class OscilloscopeViewer {
             }
         }
 
-        // 4. Draw FFT Spectrum Overlay (Purple Bars)
         if (this.state.fftMode) {
             ctx.fillStyle = 'rgba(168, 85, 247, 0.35)';
             const barWidth = this.width / 128;
@@ -1005,6 +1097,201 @@ export class OscilloscopeViewer {
                 ctx.fillRect(i * barWidth, this.height - mag, barWidth - 1, mag);
             }
         }
+    }
+
+    openDiagnosticPopup() {
+        const win = window.open(
+            '',
+            'HTEPipelineOverview',
+            'width=1240,height=780,resizable=yes,scrollbars=yes'
+        );
+        if (!win) {
+            console.warn('[CH-01] Pop-up blocked by browser.');
+            return;
+        }
+
+        win.document.title = 'HTE // Full Pipeline Classification Overview';
+        win.document.body.style.cssText =
+            'margin:0;padding:14px;background:#040711;color:#e2e8f0;font-family:monospace;font-size:11px;';
+
+        win.document.body.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:8px;margin-bottom:10px;">
+            <div>
+                <strong style="color:#22d3ee;font-size:13px;">HOLOGRAPHIC TOPOLOGY ENGINE // PIPELINE CLASSIFICATION OVERVIEW</strong>
+                <div id="diag-meta" style="color:#94a3b8;margin-top:2px;">connecting to unified frame...</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+                <button id="diag-copy-json" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;padding:4px 8px;cursor:pointer;font-family:monospace;">Copy Unified Snapshot</button>
+                <button id="diag-pause" style="background:#0f172a;color:#fbbf24;border:1px solid #fbbf24;padding:4px 8px;cursor:pointer;font-family:monospace;">Pause</button>
+            </div>
+        </div>
+        <div style="display:grid;grid-template-columns:380px 1fr;gap:12px;align-items:start;">
+            <div id="diag-classes" style="display:flex;flex-direction:column;gap:8px;"></div>
+            <div id="diag-traces" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+    `;
+
+        let paused = false;
+        let latestFullFrame = null;
+
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const fullWs = new WebSocket(`${proto}//${window.location.host}/ws/telemetry`);
+        fullWs.onmessage = (ev) => {
+            if (paused || typeof ev.data !== 'string') return;
+            try { latestFullFrame = JSON.parse(ev.data); } catch (_) { }
+        };
+
+        win.document.getElementById('diag-pause')?.addEventListener('click', (e) => {
+            paused = !paused;
+            e.target.textContent = paused ? 'Resume' : 'Pause';
+        });
+
+        win.document.getElementById('diag-copy-json')?.addEventListener('click', async () => {
+            const dump = JSON.stringify({
+                capturedAt: new Date().toISOString(),
+                unifiedFrame: latestFullFrame,
+                ch01HistoryTail: (this._lastHistory || []).slice(-12),
+            }, null, 2);
+            try { await win.navigator?.clipboard?.writeText(dump); } catch (_) { }
+        });
+
+        const badge = (status) => {
+            const s = String(status || 'UNPOPULATED').toUpperCase();
+            const color = s === 'EXACT' || s === 'DERIVED' ? '#34d399'
+                : (s === 'REDUCED_ORDER' ? '#38bdf8' : '#f59e0b');
+            return `<span style="color:${color};border:1px solid ${color}55;padding:0 4px;border-radius:3px;font-size:9px;">${s}</span>`;
+        };
+
+        const kvRow = (label, val, provStatus = null) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 0;border-bottom:1px solid #0f172a;">
+            <span style="color:#94a3b8;">${label}</span>
+            <span style="color:#f8fafc;font-weight:bold;">${val} ${provStatus ? badge(provStatus) : ''}</span>
+        </div>
+    `;
+
+        const card = (title, accent, bodyHtml) => `
+        <div style="background:#090e1c;border:1px solid #1e293b;border-left:3px solid ${accent};border-radius:4px;padding:8px 10px;">
+            <div style="color:${accent};font-weight:bold;font-size:10px;letter-spacing:0.06em;margin-bottom:6px;">${title}</div>
+            ${bodyHtml}
+        </div>
+    `;
+
+        const traceGroups = [
+            {
+                title: 'CLASS V-A // CONSERVATION & FLUX (CH1)',
+                accent: '#06b6d4',
+                keys: ['ch1_trace_a', 'ch1_trace_b']
+            },
+            {
+                title: 'CLASS V-B // GEOMETRY & CURVATURE PERTURBATIONS (CH2)',
+                accent: '#ec4899',
+                keys: ['ch2_trace_a', 'ch2_trace_b', 'ricci_scalar', 'fubini_study_trace']
+            },
+            {
+                title: 'CLASS V-C // INFORMATION & ENTANGLEMENT (CH3)',
+                accent: '#a855f7',
+                keys: ['ch3_trace_a', 'ch3_trace_b', 'total_coupling_weight', 'mean_energy']
+            },
+            {
+                title: 'CLASS V-D // PHASE SYNCHRONIZATION & TIMING JITTER (CH4)',
+                accent: '#10b981',
+                keys: ['ch4_trace_a', 'ch4_trace_b', 'mean_phase_rad', 'unwrapped_phase_rad', 'phase_velocity', 'phase_spread_rad', 'phase_coherence_r', 'coherence_deficit']
+            }
+        ];
+
+        const intervalId = setInterval(() => {
+            if (win.closed) {
+                clearInterval(intervalId);
+                try { fullWs.close(); } catch (_) { }
+                return;
+            }
+            if (paused) return;
+
+            const hist = this._lastHistory || [];
+            const latestOsc = hist[hist.length - 1] || {};
+            const frame = latestFullFrame || {};
+            const obs = frame.observables || {};
+            const projs = frame.projections || {};
+
+            const metaEl = win.document.getElementById('diag-meta');
+            if (metaEl) {
+                metaEl.textContent =
+                    `model=${frame.model_id || this._contextModelId || '--'} | mode=${frame.mode || '--'} | ` +
+                    `seq=${frame.seq ?? '--'} | step=${frame.step ?? latestOsc.step ?? '--'} | ` +
+                    `wall=${typeof obs.step_wall_s === 'number' ? (obs.step_wall_s * 1000).toFixed(2) + ' ms' : '--'}`;
+            }
+
+            const classesEl = win.document.getElementById('diag-classes');
+            if (classesEl) {
+                const mc = obs.metric_curvature || {};
+                const ig = obs.information_geometry || {};
+                const ch2 = projs['CH-02'] || {};
+                const ch3 = projs['CH-03'] || {};
+                const ch4 = projs['CH-04'] || {};
+                const ch5 = projs['CH-05'] || {};
+
+                classesEl.innerHTML = [
+                    card('CLASS I // AUTHORITY & EXECUTION CONTRACT', '#22d3ee',
+                        kvRow('Contract / Schema', `${frame.frame_contract_version || '--'} / ${frame.schema_version || '--'}`) +
+                        kvRow('Reference Frame', frame.reference_frame || '--') +
+                        kvRow('Grid Resolution', obs.grid_resolution ? `${obs.grid_resolution}×${obs.grid_resolution}` : '--') +
+                        kvRow('Step Compute Wall', typeof obs.step_wall_s === 'number' ? `${(obs.step_wall_s * 1000).toFixed(2)} ms` : '--')
+                    ),
+                    card('CLASS II // GRAPH TOPOLOGY & KINEMATICS', '#38bdf8',
+                        kvRow('Nodes / Edges', `${obs.node_count ?? '--'} / ${obs.edge_count ?? '--'}`) +
+                        kvRow('Mean Degree', this.formatScientificNumber(obs.mean_degree)) +
+                        kvRow('Coupling Weight Σ|w|', this.formatScientificNumber(obs.total_coupling_weight)) +
+                        kvRow('Momentum Norm ‖p‖', this.formatScientificNumber(obs.kinetic_or_momentum_norm), obs.momentum_provenance?.status) +
+                        kvRow('Coherence r / Phase', `${this.formatScientificNumber(obs.phase_coherence_r)} / ${this.formatScientificNumber(obs.mean_phase_rad)} rad`)
+                    ),
+                    card('CLASS III // DIFFERENTIAL & INFORMATION GEOMETRY', '#f472b6',
+                        kvRow('Metric Type', mc.metric_type || 'none') +
+                        kvRow('Ricci Scalar R', this.formatScientificNumber(mc.ricci_scalar), mc.provenance?.status) +
+                        kvRow('Manifold Type', ig.manifold_type || 'none') +
+                        kvRow('Fubini-Study Trace', this.formatScientificNumber(ig.fubini_study_trace), ig.provenance?.status)
+                    ),
+                    card('CLASS IV // MULTI-CHANNEL PROJECTION PIPELINE', '#fbbf24',
+                        kvRow('CH-01 Oscilloscope', `hist=${hist.length} samples`, hist.length ? 'EXACT' : 'UNPOPULATED') +
+                        kvRow('CH-02 Lattice Field', ch2.grid_shape ? `[${ch2.grid_shape.join('×')}] ${ch2.dtype}` : '--', ch2.provenance?.status) +
+                        kvRow('CH-03 Coupling Matrix', ch3.shape ? `[${ch3.shape.join('×')}] active=${ch3.active_nodes}` : '--', ch3.provenance?.status) +
+                        kvRow('CH-04 Phase Space', ch4.count !== undefined ? `${ch4.count} vectors` : '--', ch4.provenance?.status) +
+                        kvRow('CH-05 6D Topology', ch5.shape ? `[${ch5.shape.join('×')}]` : '--', ch5.provenance?.status)
+                    )
+                ].join('');
+            }
+
+            const tracesEl = win.document.getElementById('diag-traces');
+            if (tracesEl) {
+                tracesEl.innerHTML = traceGroups.map((grp) => {
+                    const rows = grp.keys.map((key) => {
+                        const series = this.computeMetricSeries(key, hist);
+                        const vals = (series.values || []).filter((v) => typeof v === 'number' && Number.isFinite(v));
+                        const tail = vals.slice(-48);
+                        const min = vals.length ? Math.min(...vals) : null;
+                        const max = vals.length ? Math.max(...vals) : null;
+                        const span = min !== null && max !== null && max - min > 1e-12 ? max - min : 1;
+
+                        const bars = tail.map((v) => {
+                            const norm = Math.max(0, Math.min(1, (v - (min ?? 0)) / span));
+                            const h = Math.max(2, Math.round(norm * 14));
+                            return `<span style="display:inline-block;flex:1;height:${h}px;background:${grp.accent};align-self:flex-end;opacity:0.85;"></span>`;
+                        }).join('');
+
+                        return `
+                        <div style="display:grid;grid-template-columns:165px 85px 150px 1fr;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid #0f172a;">
+                            <span style="color:#f8fafc;">${key}</span>
+                            <span>${badge(series.status)}</span>
+                            <span style="color:#cbd5e1;">${this.formatScientificNumber(series.latestVal)} ${series.unit || ''}</span>
+                            <div style="height:16px;display:flex;align-items:flex-end;gap:1px;background:#030712;padding:1px 3px;border-radius:2px;">
+                                ${bars || '<span style="color:#475569;font-size:9px;">unpopulated</span>'}
+                            </div>
+                        </div>
+                    `;
+                    }).join('');
+                    return card(grp.title, grp.accent, rows);
+                }).join('');
+            }
+        }, 180);
     }
 
     connect(url = '/ws/oscilloscope') {
@@ -1044,7 +1331,7 @@ export class OscilloscopeViewer {
         };
     }
 }
-// Export for global loading
+
 if (typeof window !== 'undefined') {
     window.OscilloscopeViewer = OscilloscopeViewer;
 }
