@@ -1,0 +1,32 @@
+{
+  "model_id": "coupled_manifold_probe_v1",
+  "title": "Coupled Manifold & Geometry Probe",
+  "mode": "live",
+  "replace_graph": true,
+  "metric_spec": {
+    "type": "conformal_spherical",
+    "dim": 3,
+    "scale_param": 0.65,
+    "r0": 1.2
+  },
+  "state_manifold_spec": {
+    "type": "coupled_oscillator_2d",
+    "theta": [0.75, 1.35]
+  },
+  "nodes": [
+    {"id": "n0", "position": [3.0, 0.0, 0.0], "momentum": [0.0, 1.4, 0.25], "energy": 1.65, "phase": 0.0},
+    {"id": "n1", "position": [1.5, 2.598, 0.0], "momentum": [-1.2, 0.7, -0.15], "energy": 0.85, "phase": 0.8},
+    {"id": "n2", "position": [-1.5, 2.598, 0.0], "momentum": [-1.3, -0.6, 0.2], "energy": 2.10, "phase": 1.7},
+    {"id": "n3", "position": [-3.0, 0.0, 0.0], "momentum": [0.0, -1.5, -0.25], "energy": 0.65, "phase": 2.6},
+    {"id": "n4", "position": [-1.5, -2.598, 0.0], "momentum": [1.2, -0.8, 0.15], "energy": 1.80, "phase": 3.5},
+    {"id": "n5", "position": [1.5, -2.598, 0.0], "momentum": [1.3, 0.6, -0.2], "energy": 1.15, "phase": 4.4}
+  ],
+  "edges": [
+    {"id": "e0", "source": "n0", "target": "n1", "weight": 2.1, "phase": 0.25},
+    {"id": "e1", "source": "n1", "target": "n2", "weight": 1.3, "phase": 0.55},
+    {"id": "e2", "source": "n2", "target": "n3", "weight": 2.6, "phase": 0.15},
+    {"id": "e3", "source": "n3", "target": "n4", "weight": 1.1, "phase": 0.45},
+    {"id": "e4", "source": "n4", "target": "n5", "weight": 2.4, "phase": 0.30},
+    {"id": "e5", "source": "n5", "target": "n0", "weight": 1.6, "phase": 0.65}
+  ]
+}

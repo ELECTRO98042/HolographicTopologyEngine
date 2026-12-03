@@ -14,17 +14,17 @@ import importlib
 import json
 import math
 import os
+from pathlib import Path
 import struct
 import threading
 import time
-import numpy as np
 from typing import Any, Dict, List, Optional, Tuple
 
-from pathlib import Path
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+import numpy as np
 from pydantic import BaseModel, Field
 
 from backend.compute_engine import (
@@ -360,7 +360,7 @@ class PipelineAuthority:
     def __init__(self, max_workers: int = 2) -> None:
         self._lock = threading.RLock()
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="hte_compute")
-        self._model: Dict[str, Any] = build_default_canonical_model()
+        self._model: Dict[str, Any] = _sanitize_json_tree(build_default_canonical_model())
         self._history: deque[Dict[str, Any]] = deque(maxlen=512)
         self._latest_frame: Dict[str, Any] = self._assemble_frame(self._model, grid_size=32, dt=0.05)
         self._subscribers: set[asyncio.Queue[Dict[str, Any]]] = set()
@@ -399,7 +399,12 @@ class PipelineAuthority:
 
             loop.call_soon_threadsafe(_push)
 
-    def _compute_canonical_observables(self, model: Dict[str, Any], grid_size: int = 32) -> Dict[str, Any]:
+    def _compute_canonical_observables(
+        self,
+        model: Dict[str, Any],
+        grid_size: int = 32,
+        step_wall_s: Optional[float] = None,
+    ) -> Dict[str, Any]:
         """
         Compute deterministic observables directly from canonical nodes, edges, and
         JAX differential/information geometry kernels.
@@ -429,6 +434,7 @@ class PipelineAuthority:
                 "metric_curvature": geometry["metric_curvature"],
                 "information_geometry": geometry["information_geometry"],
                 "grid_resolution": grid_size,
+                "step_wall_s": step_wall_s,
             }
 
         id_to_idx = {n["id"]: idx for idx, n in enumerate(nodes)}
@@ -476,19 +482,31 @@ class PipelineAuthority:
             "metric_curvature": geometry["metric_curvature"],
             "information_geometry": geometry["information_geometry"],
             "grid_resolution": grid_size,
+            "step_wall_s": step_wall_s,
         }
 
-    def _assemble_frame(self, model: Dict[str, Any], grid_size: int = 32, dt: float = 0.05) -> Dict[str, Any]:
+    def _assemble_frame(
+        self,
+        model: Dict[str, Any],
+        grid_size: int = 32,
+        dt: float = 0.05,
+        step_wall_s: Optional[float] = None,
+    ) -> Dict[str, Any]:
         """Build one self-describing authoritative frame snapshot across HUD and CH-01..CH-05."""
-        observables = self._compute_canonical_observables(model, grid_size=grid_size)
+        observables = self._compute_canonical_observables(
+            model, grid_size=grid_size, step_wall_s=step_wall_s
+        )
         nodes = model["nodes"]
         edges = model["edges"]
         n_nodes = len(nodes)
 
-        osc_sample = build_oscilloscope_sample(model, observables, dt=dt)
+        prev_sample = self._history[-1] if len(self._history) > 0 else None
+        osc_sample = build_oscilloscope_sample(
+            model, observables, dt=dt, prev_sample=prev_sample, step_wall_s=step_wall_s
+        )
         self._history.append(osc_sample)
         ch01_projection = assemble_oscilloscope_projection(
-            model, observables, list(self._history), dt=dt
+            model, observables, list(self._history), dt=dt, step_wall_s=step_wall_s
         )
 
         # Bounded 2D topological field grid over explicit domain bounds
@@ -672,11 +690,11 @@ class PipelineAuthority:
 
     def get_model(self) -> Dict[str, Any]:
         with self._lock:
-            return _sanitize_json_tree(self._model)
+            return self._model
 
     def get_latest_frame(self) -> Dict[str, Any]:
         with self._lock:
-            return _sanitize_json_tree(self._latest_frame)
+            return self._latest_frame
 
     def get_channel_envelope(self, channel: str) -> Dict[str, Any]:
         with self._lock:
@@ -695,7 +713,7 @@ class PipelineAuthority:
                 "model_id": frame["model_id"],
                 "units": frame["units"],
                 "domain_bounds": frame["domain_bounds"],
-                "projection": _sanitize_json_tree(proj),
+                "projection": proj,
             }
 
     def get_channel_binary(self, channel: str) -> Tuple[bytes, Dict[str, Any]]:
@@ -718,7 +736,6 @@ class PipelineAuthority:
                 ]
                 blob, meta = pack_typed_tensor_binary(pts, dtype_str="float32")
             else:
-                # Default N x 3 node positions for HUD / CH-01 binary fallback
                 pos_list = [n.get("position", [0.0, 0.0, 0.0]) for n in self._model.get("nodes", [])]
                 blob, meta = pack_typed_tensor_binary(pos_list, dtype_str="float32")
 
@@ -791,43 +808,47 @@ class PipelineAuthority:
                 ),
             }
 
-            updated_model = {
-                "schema_version": SCHEMA_VERSION,
-                "model_id": str(req.model_id) if req.model_id else current["model_id"],
-                "title": str(req.title) if req.title else current["title"],
-                "mode": mode,
-                "seq": next_seq,
-                "step": int(step),
-                "timestamp": now,
-                "reference_frame": (
-                    str(req.reference_frame) if req.reference_frame else current["reference_frame"]
-                ),
-                "units": units,
-                "domain_bounds": bounds,
-                "nodes": nodes,
-                "edges": edges,
-                "metric_spec": (
-                    _sanitize_json_tree(req.metric_spec)
-                    if req.metric_spec is not None
-                    else current.get("metric_spec")
-                ),
-                "state_manifold_spec": (
-                    _sanitize_json_tree(req.state_manifold_spec)
-                    if req.state_manifold_spec is not None
-                    else current.get("state_manifold_spec")
-                ),
-                "extensions": (
-                    _sanitize_json_tree(req.extensions)
-                    if req.extensions is not None
-                    else current.get("extensions", {})
-                ),
-            }
-
+            updated_model = _sanitize_json_tree(
+                {
+                    "schema_version": SCHEMA_VERSION,
+                    "model_id": str(req.model_id) if req.model_id else current["model_id"],
+                    "title": str(req.title) if req.title else current["title"],
+                    "mode": mode,
+                    "seq": next_seq,
+                    "step": int(step),
+                    "timestamp": now,
+                    "reference_frame": (
+                        str(req.reference_frame) if req.reference_frame else current["reference_frame"]
+                    ),
+                    "units": units,
+                    "domain_bounds": bounds,
+                    "nodes": nodes,
+                    "edges": edges,
+                    "metric_spec": (
+                        _sanitize_json_tree(req.metric_spec)
+                        if req.metric_spec is not None
+                        else current.get("metric_spec")
+                    ),
+                    "state_manifold_spec": (
+                        _sanitize_json_tree(req.state_manifold_spec)
+                        if req.state_manifold_spec is not None
+                        else current.get("state_manifold_spec")
+                    ),
+                    "extensions": (
+                        _sanitize_json_tree(req.extensions)
+                        if req.extensions is not None
+                        else current.get("extensions", {})
+                    ),
+                }
+            )
+            t0 = time.perf_counter()
             self._model = updated_model
             frame = self._assemble_frame(updated_model, grid_size=grid_size, dt=0.05)
+            elapsed_s = max(0.0, time.perf_counter() - t0)
+            frame["observables"]["step_wall_s"] = elapsed_s
             self._latest_frame = frame
             self._publish_frame_unlocked(frame)
-            return _sanitize_json_tree(frame)
+            return frame
 
     def _run_step_sync(
         self,
@@ -837,6 +858,7 @@ class PipelineAuthority:
         grid_size: int,
     ) -> Dict[str, Any]:
         with self._lock:
+            t0 = time.perf_counter()
             current = self._model
             next_seq = current["seq"] + 1
             next_step = current["step"] + int(advance_steps)
@@ -879,11 +901,14 @@ class PipelineAuthority:
             updated_model["mode"] = mode
             updated_model["nodes"] = updated_nodes
 
+            elapsed_s = max(0.0, time.perf_counter() - t0)
             self._model = updated_model
-            frame = self._assemble_frame(updated_model, grid_size=grid_size, dt=dt)
+            frame = self._assemble_frame(
+                updated_model, grid_size=grid_size, dt=dt, step_wall_s=elapsed_s
+            )
             self._latest_frame = frame
             self._publish_frame_unlocked(frame)
-            return _sanitize_json_tree(frame)
+            return frame
 
     async def step_async(
         self,
@@ -927,7 +952,7 @@ def _try_include_router(app: FastAPI, module_path: str, attr_name: str = "router
         pass
 
 
-async def _pipeline_ticker(interval_s: float = 0.1, dt: float = 0.05) -> None:
+async def _pipeline_ticker(interval_s: float = 0.5, dt: float = 0.05) -> None:
     while True:
         await asyncio.sleep(interval_s)
         try:
@@ -959,9 +984,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
 @app.get("/health")
 async def health_check():
     return {"status": "ok"}
+
 
 @app.get("/v1/models")
 async def list_v1_models():
@@ -976,6 +1003,8 @@ async def list_v1_models():
             }
         ],
     }
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -993,15 +1022,19 @@ if (BACKEND_DIR / "js").exists():
 if (BACKEND_DIR / "physics").exists():
     app.mount("/physics", StaticFiles(directory=str(BACKEND_DIR / "physics")), name="physics")
 
+
 @app.get("/favicon.ico")
 async def serve_favicon():
     ico_path = FRONTEND_DIR / "favicon.ico"
     return FileResponse(ico_path)
 
+
 async def serve_index():
     return FileResponse(FRONTEND_DIR / "index.html")
 
+
 _try_include_router(app, "backend.routes.test_suite_routes", "router")
+
 
 @app.get("/api/health")
 async def health():
@@ -1168,6 +1201,7 @@ async def ws_phasespace(websocket: WebSocket):
 @app.websocket("/ws/topology6d")
 async def ws_topology6d(websocket: WebSocket):
     await _stream_channel(websocket, channel_key="CH-05")
+
 
 if FRONTEND_DIR.exists():
     app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")

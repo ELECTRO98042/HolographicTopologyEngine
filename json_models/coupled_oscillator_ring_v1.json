@@ -1,0 +1,22 @@
+{
+  "model_id": "coupled_oscillator_ring_v1",
+  "title": "Detuned Coupled Ring",
+  "mode": "live",
+  "replace_graph": true,
+  "nodes": [
+    {"id": "n0", "position": [4.0, 0.0, 0.0], "momentum": [0.0, 1.2, 0.2], "energy": 1.4, "phase": 0.0},
+    {"id": "n1", "position": [2.0, 3.464, 0.0], "momentum": [-1.0, 0.6, -0.1], "energy": 0.8, "phase": 0.7},
+    {"id": "n2", "position": [-2.0, 3.464, 0.0], "momentum": [-1.1, -0.5, 0.15], "energy": 1.9, "phase": 1.5},
+    {"id": "n3", "position": [-4.0, 0.0, 0.0], "momentum": [0.0, -1.3, -0.2], "energy": 0.6, "phase": 2.4},
+    {"id": "n4", "position": [-2.0, -3.464, 0.0], "momentum": [1.0, -0.7, 0.1], "energy": 1.6, "phase": 3.3},
+    {"id": "n5", "position": [2.0, -3.464, 0.0], "momentum": [1.1, 0.5, -0.15], "energy": 1.1, "phase": 4.2}
+  ],
+  "edges": [
+    {"id": "e0", "source": "n0", "target": "n1", "weight": 1.8, "phase": 0.2},
+    {"id": "e1", "source": "n1", "target": "n2", "weight": 2.4, "phase": 0.4},
+    {"id": "e2", "source": "n2", "target": "n3", "weight": 1.5, "phase": 0.1},
+    {"id": "e3", "source": "n3", "target": "n4", "weight": 2.2, "phase": 0.3},
+    {"id": "e4", "source": "n4", "target": "n5", "weight": 1.7, "phase": 0.2},
+    {"id": "e5", "source": "n5", "target": "n0", "weight": 2.0, "phase": 0.5}
+  ]
+}

@@ -450,6 +450,33 @@
             🧪 Test & Validate
         </button>
     </div>
+    <!-- Read-Only Pipeline at a Glance Strip (Main HUD) -->
+    <div id="pipeline-glance-strip" style="
+        position: fixed;
+        bottom: 16px;
+        left: 336px;
+        max-width: calc(100vw - 630px);
+        z-index: 900;
+        pointer-events: none;
+        background: rgba(5, 5, 10, 0.92);
+        border: 1px solid rgba(0, 255, 204, 0.5);
+        border-radius: 4px;
+        padding: 6px 10px;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 10px;
+        color: #cbd5e1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    ">
+        <div id="glance-line-1"
+            style="color: #00ffcc; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            PIPELINE: awaiting frame...
+        </div>
+        <div id="glance-line-2" style="color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            GEO: -- | CH-01..05: --
+        </div>
+    </div>
     <!-- Dynamic Diagnostic Drawer anchored above #gimbal-hud -->
     <div id="gimbal-diagnostic-drawer"
         style="display:none; position:fixed; right:20px; width:260px; max-height:240px; overflow-y:auto; z-index:950; flex-direction:column; gap:6px; pointer-events:auto;">
@@ -656,6 +683,8 @@
             const phiEl = document.querySelector('.hud-phi');
             const telemEl = document.querySelector('.hud-telemetry');
 
+            if (typeof updatePipelineGlanceStrip === 'function' && window._latestTelemetryFrame) { updatePipelineGlanceStrip(window._latestTelemetryFrame); }
+            
             const nodes = Array.isArray(window.nodes) ? window.nodes : [];
             const totalNodes = nodes.length;
             let finiteNodes = 0;
@@ -708,6 +737,34 @@
             }
         }
 
+        window.updatePipelineGlanceStrip = updatePipelineGlanceStrip;
+
+        function updatePipelineGlanceStrip(frame) {
+                const l1 = document.getElementById('glance-line-1');
+                const l2 = document.getElementById('glance-line-2');
+                if (!l1 || !l2 || !frame) return;
+
+                const obs = frame.observables || {};
+                const projs = frame.projections || {};
+                const modelId = frame.model_id || '--';
+                const step = frame.step ?? '--';
+                const seq = frame.seq ?? '--';
+                const mode = frame.mode || '--';
+                const wallMs = typeof obs.step_wall_s === 'number' ? `${(obs.step_wall_s * 1000).toFixed(2)}ms` : '--';
+
+                l1.textContent = `MODEL ${modelId} · ${mode} · step=${step} (seq=${seq}) · wall=${wallMs}`;
+
+                const rVal = typeof obs.metric_curvature?.ricci_scalar === 'number'
+                    ? obs.metric_curvature.ricci_scalar.toFixed(3) : 'UNPOP';
+                const fsVal = typeof obs.information_geometry?.fubini_study_trace === 'number'
+                    ? obs.information_geometry.fubini_study_trace.toFixed(3) : 'UNPOP';
+                const chStatus = ['CH-01', 'CH-02', 'CH-03', 'CH-04', 'CH-05']
+                    .map((ch) => `${ch}:${projs[ch] ? 'OK' : '--'}`)
+                    .join(' ');
+
+                l2.textContent = `R=${rVal} · FS=${fsVal} · ${chStatus}`;
+            }      
+        
         function statsLoop() {
             updateHUDStats();
             requestAnimationFrame(statsLoop);
@@ -975,34 +1032,70 @@
             mainHUDChannel.postMessage(payload);
         };
 
-        window.syncModelToTelemetryStream = function (nodes = window.nodes, edges = window.edges) {
-            const safeNodes = Array.isArray(nodes) ? nodes.map((n, idx) => ({
-                id: String(n.id || `N-00${idx + 1}`),
-                x: Number(n.x ?? n.position?.x ?? 0),
-                y: Number(n.y ?? n.position?.y ?? 0),
-                z: Number(n.z ?? n.position?.z ?? 0),
-                isCore: Boolean(n.isCore || n.tier === 'BULK_CORE'),
-                isSevered: Boolean(n.isSevered),
-                health: Number.isFinite(n.health) ? n.health : 100
-            })) : [];
+        let activeMetricSpec = null;
+            let activeManifoldSpec = null;
 
-            const safeEdges = Array.isArray(edges) ? edges.map((e) => ({
-                source: typeof e.source === 'object' && e.source !== null ? (e.source.id || e.source.name) : e.source,
-                target: typeof e.target === 'object' && e.target !== null ? (e.target.id || e.target.name) : e.target
-            })) : [];
+            window.syncModelToTelemetryStream = function (nodes = window.nodes, edges = window.edges, options = {}) {
+                const replaceGraph = Boolean(options.replaceGraph);
+                const safeNodes = Array.isArray(nodes) ? nodes.map((n, idx) => {
+                    const srcData = (n && typeof n.data === 'object' && n.data !== null) ? n.data : {};
+                    const rawMom = Array.isArray(n?.momentum)
+                        ? n.momentum
+                        : (Array.isArray(srcData.momentum) ? srcData.momentum : null);
+                    const velMom = (
+                        Number.isFinite(n?.vx) || Number.isFinite(n?.vy) || Number.isFinite(n?.vz)
+                    ) ? [Number(n.vx || 0), Number(n.vy || 0), Number(n.vz || 0)] : null;
 
-            fetch('/api/telemetry/model', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+                    const rawEnergy = n?.energy ?? srcData.energy;
+                    const energyVal = (typeof rawEnergy === 'number' && Number.isFinite(rawEnergy)) ? rawEnergy : undefined;
+                    const rawPhase = n?.phase ?? srcData.phase;
+                    const phaseVal = (typeof rawPhase === 'number' && Number.isFinite(rawPhase)) ? rawPhase : undefined;
+
+                    const out = {
+                        id: String(n?.id || `N-00${idx + 1}`),
+                        label: String(n?.name || n?.label || srcData.label || n?.id || `Node-${idx + 1}`),
+                        tier: String(n?.tier || srcData.tier || 'BOUNDARY'),
+                        x: Number(n?.x ?? n?.position?.x ?? 0),
+                        y: Number(n?.y ?? n?.position?.y ?? 0),
+                        z: Number(n?.z ?? n?.position?.z ?? 0),
+                        isCore: Boolean(n?.isCore || n?.tier === 'BULK_CORE'),
+                        isSevered: Boolean(n?.isSevered),
+                        health: Number.isFinite(n?.health) ? n.health : 100
+                    };
+                    if (rawMom && rawMom.length >= 3) out.momentum = rawMom.slice(0, 3);
+                    else if (velMom) out.momentum = velMom;
+                    if (energyVal !== undefined) out.energy = energyVal;
+                    if (phaseVal !== undefined) out.phase = phaseVal;
+                    return out;
+                }) : [];
+
+                const safeEdges = Array.isArray(edges) ? edges.map((e, idx) => ({
+                    id: String(e?.id || `edge_${idx}`),
+                    source: typeof e?.source === 'object' && e?.source !== null ? (e.source.id || e.source.name) : e?.source,
+                    target: typeof e?.target === 'object' && e?.target !== null ? (e.target.id || e.target.name) : e?.target,
+                    weight: Number.isFinite(e?.weight) ? e.weight : 1.0,
+                    phase: Number.isFinite(e?.phase) ? e.phase : 0.0
+                })) : [];
+
+                const payload = {
                     origin: 'MAIN_HUD',
+                    replace_graph: replaceGraph,
                     nodes: safeNodes,
                     edges: safeEdges
-                })
-            }).catch((err) => {
-                console.warn('[TelemetryModelSync] Failed to push Main HUD model:', err);
-            });
-        };
+                };
+                if (options.modelId) payload.model_id = options.modelId;
+                if (options.title) payload.title = options.title;
+                if (activeMetricSpec) payload.metric_spec = activeMetricSpec;
+                if (activeManifoldSpec) payload.state_manifold_spec = activeManifoldSpec;
+
+                fetch('/api/telemetry/model', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).catch((err) => {
+                    console.warn('[TelemetryModelSync] Failed to push Main HUD model:', err);
+                });
+            };
 
         // JSON Import Handler (1:1 ingest into Main HUD & broadcast to Builder Deck)
         const importBtn = document.getElementById('import-json-btn');
@@ -1037,10 +1130,12 @@
                             const safeMode = syncReferenceFrameSelect(parsed.mode);
                             window.setTopologyMode(safeMode);
                         }
+                        activeMetricSpec = (parsed.metric_spec && typeof parsed.metric_spec === 'object') ? parsed.metric_spec : null;
+                        activeManifoldSpec = (parsed.state_manifold_spec && typeof parsed.state_manifold_spec === 'object') ? parsed.state_manifold_spec : null;
                         window.publishModelToTelemetryStream('MAIN_HUD_IMPORT', true)
                         window.broadcastHUDStateToBuilder(window.nodes);
                         if (typeof window.syncModelToTelemetryStream === 'function') {
-                            window.syncModelToTelemetryStream(window.nodes, window.edges);
+                            window.syncModelToTelemetryStream(window.nodes, window.edges, { replaceGraph: true, modelId: parsed.model_id, title: parsed.title });
                         }
                     } catch (err) {
                         console.error('[JSON Import] Invalid topology JSON:', err);
