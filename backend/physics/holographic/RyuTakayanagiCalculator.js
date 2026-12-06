@@ -41,4 +41,9 @@ class RyuTakayanagiCalculator {
     }
 }
 
-module.exports = RyuTakayanagiCalculator;
+export { RyuTakayanagiCalculator };
+export default RyuTakayanagiCalculator;
+
+if (typeof module !== 'undefined' && module && module.exports) {
+    module.exports = RyuTakayanagiCalculator;
+}

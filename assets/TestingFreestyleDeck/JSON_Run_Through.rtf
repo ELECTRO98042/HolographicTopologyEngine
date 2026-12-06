@@ -1,0 +1,70 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2821
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;\f1\fswiss\fcharset0 Helvetica-Bold;\f2\fswiss\fcharset0 Helvetica-Oblique;
+}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\deftab720
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f0\fs24 \cf0 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 Here is a step-by-step verification procedure for testing JSON export and import round-trip fidelity across 
+\f1\b Pantry items
+\f0\b0 , 
+\f1\b Particle Library
+\f0\b0  states, and 
+\f1\b Holographic Boundary Suite
+\f0\b0  settings in the Freestyle Deck and Main HUD handoff.\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b \cf0 1.Stage a Mixed Reference Scene:
+\f0\b0 3-5 min.\
+\pard\pardeftab720\sa240\partightenfactor0
+\cf0 Load a baseline model in the Freestyle Deck, spawn representative Pantry items (including items with custom properties or emitters), activate Particle Library emissions, and set non-default values in the Holographic Boundary Suite.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f2\i \cf0 Verification:
+\f0\i0  All Pantry objects, active particle emitters, and boundary slider offsets are visible in the viewport with zero console or WebSocket errors.\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b \cf0 2.Export and Inspect Raw JSON Payload:
+\f0\b0 2 min.\
+\pard\pardeftab720\sa240\partightenfactor0
+\cf0 Trigger the JSON state export and open the serialized output to verify structure, key presence, and numeric validity before re-importing.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f2\i \cf0 Verification:
+\f0\i0  The JSON parses cleanly with no syntax errors, no NaN or undefined values, and explicit blocks/fields for Pantry items, particle configurations, and boundary dictionary settings.\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b \cf0 3.Mutate or Clear Active Deck State:
+\f0\b0 1-2 min.\
+\pard\pardeftab720\sa240\partightenfactor0
+\cf0 Clear the deck, reset boundary sliders to defaults, or swap in a different test state so the re-import is forced to reconstruct state from the JSON payload rather than relying on leftover memory.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f2\i \cf0 Verification:
+\f0\i0  Active Pantry items, custom boundary values, and particle emitters are cleared or visibly altered from the exported snapshot.\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b \cf0 4.Re-Import Snapshot and Compare Fidelity:
+\f0\b0 3-5 min.\
+\pard\pardeftab720\sa240\partightenfactor0
+\cf0 Import the saved JSON snapshot back into the Freestyle Deck (and/or test a Main HUD commit/handoff path) and compare every category side by side against the pre-export scene.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f2\i \cf0 Verification:
+\f0\i0  Pantry items restore with matching positions, scale, and metadata; particle emitters resume with matching rates/bindings; and Holographic Boundary Suite menus and sliders reflect the exported values without snapping back or flattening nodes to a 2D plane.\
+\pard\pardeftab720\partightenfactor0
+
+\f1\b \cf0 5.Test Malformed or Partial Payload Fallbacks:
+\f0\b0 2-3 min.\
+\pard\pardeftab720\sa240\partightenfactor0
+\cf0 Test importing a snapshot with a missing particle preset, an unknown Pantry ID, or an out-of-range boundary value to verify defensive parsing.\
+\pard\pardeftab720\sa240\partightenfactor0
+
+\f2\i \cf0 Verification:
+\f0\i0  The importer logs a clear warning or applies safe defaults without throwing an uncaught exception or locking the UI/render loop.\
+\pard\pardeftab720\partightenfactor0
+\cf0 \
+}

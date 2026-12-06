@@ -101,6 +101,16 @@ export class TelemetryStreamClient {
     this.lastSeq = seq;
     this.latestFrame = rawFrame;
 
+    if (
+      typeof window !== "undefined" &&
+      window.phiHelper &&
+      typeof window.phiHelper.updateFromFrame === "function"
+    ) {
+      try {
+        window.phiHelper.updateFromFrame(rawFrame);
+      } catch (_) { }
+    }
+
     if (!fromBroadcast && this.broadcast) {
       try {
         this.broadcast.postMessage(rawFrame);

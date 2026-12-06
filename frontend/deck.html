@@ -182,7 +182,7 @@
     <!-- 3D WebGL Canvas Layer (Background Canvas Spanning Entire Deck Space) -->
     <div id="deck-viewport" class="absolute inset-0 z-0">
       <div id="deck-canvas-container" ondragover="event.preventDefault()"
-        ondrop="if(window.deckViewport) window.deckViewport.handleDrop(event)" class="absolute inset-0"></div>
+        ondrop="if(window.deckViewPort) window.deckViewPort.handleDrop(event)" class="absolute inset-0"></div>
     </div>
 
     <!-- SYS.TELEMETRY HUD Overlay (Anchored Bottom Right) -->
@@ -515,6 +515,7 @@
     
     </aside>
   </main>
+  <script type="module" src="js/sessionPropertyStore.js"></script>
   <script>
     // --- LIVE UTC TIMESTAMP CLOCK ---
       function initUTCClock() {
@@ -562,13 +563,14 @@
 
     function resetWholeDeck() {
       if (window.deckViewPort) {
+        window.sessionPropertyStore?.reset('default_deck')
         window.deckViewPort.clearDeck();
       }
     }
 
     function exportDeckState() {
-      if (window.deckViewport) {
-        window.deckViewport.exportState();
+      if (window.deckViewPort) {
+        window.deckViewPort.exportState();
       }
     }
 

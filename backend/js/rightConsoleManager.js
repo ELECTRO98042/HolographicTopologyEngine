@@ -36,6 +36,32 @@ class RightConsoleManager {
         }
     }
 
+    syncLimboControls({ isLimbo = false, canTether = false, canCommit = false, showReload = false } = {}) {
+        const tetherBtn =
+            document.getElementById('btn-tether-assistant') ||
+            document.getElementById('btn-launch-wizard');
+        const commitBtn = document.getElementById('btn-commit-model');
+        const reloadBtn = document.getElementById('btn-reload-hud-model');
+
+        if (tetherBtn) {
+            tetherBtn.hidden = !isLimbo;
+            tetherBtn.style.display = isLimbo ? '' : 'none';
+            tetherBtn.disabled = !(isLimbo && canTether);
+        }
+
+        if (commitBtn) {
+            commitBtn.hidden = !isLimbo;
+            commitBtn.style.display = isLimbo ? '' : 'none';
+            commitBtn.disabled = !(isLimbo && canCommit);
+        }
+
+        if (reloadBtn) {
+            reloadBtn.hidden = !showReload;
+            reloadBtn.style.display = showReload ? '' : 'none';
+            reloadBtn.disabled = !showReload;
+        }
+    }
+
     setView(viewName) {
         this.activeView = viewName;
         this.render();
@@ -44,6 +70,22 @@ class RightConsoleManager {
     updateModuleState(moduleKey, subKey, value) {
         if (this.state[moduleKey]) {
             this.state[moduleKey][subKey] = value;
+        }
+
+        if (window.sessionPropertyStore) {
+            window.sessionPropertyStore.setBoundaryState(this.state);
+            clearTimeout(this._boundaryCheckpointTimer);
+            this._boundaryCheckpointTimer = setTimeout(() => {
+                window.sessionPropertyStore?.recordCheckpoint(
+                    `boundary_${moduleKey}:${subKey}`,
+                    window.deckViewPort || null,
+                    this
+                );
+            }, 350);
+        }
+
+        if (window.deckViewPort && typeof window.deckViewPort.applyBoundaryState === 'function') {
+            window.deckViewPort.applyBoundaryState(this.state);
         }
     }
 
@@ -383,6 +425,7 @@ class RightConsoleManager {
 
 // Global Singleton Instance
 const consoleManager = new RightConsoleManager();
+window.consoleManager = consoleManager;
 
 function switchRightView(viewName) {
     consoleManager.setView(viewName);

@@ -4,7 +4,7 @@ import '../../physics/holographic/SpacetimeMetricEngine.js';
 import '../../physics/dynamics/PhaseSpaceHamiltonianEngine.js';
 import './physicsArbiter.js';
 import { ImportSanityNormalizer } from './importSanityNormalizer.js';
-import { LimboStateController } from './limboStateController.js';
+import { LimboStateController } from './limboStateController.js?v=20261205_2';
 import { TetherAssistant } from './tetherAssistant.js';
 import { FreestyleDeckIntegration } from './freestyleDeckIntegration.js';
 
@@ -312,21 +312,22 @@ function initAuxiliaryColorKey() {
                             window.selectedNode.position || window.selectedNode.mesh.position
                         );
                     }
-                    // --- v.2.8.4: Trigger sync to Main HUD on manual coordinate edit ---
-                    if (window.deckViewPort && typeof window.deckViewPort.syncToMainHUD === 'function') {
-                        window.deckViewPort.syncToMainHUD();
+                    // 5. Mark post-commit edit & record step-back checkpoint (commit happens only via COMMIT MODEL)
+                    if (window.deckViewPort && typeof window.deckViewPort.notifyDeckEdited === 'function') {
+                        window.deckViewPort.notifyDeckEdited(`coord_edit:${axis}`, { tetherSkipped: false });
                     }
-                    // Inside DOMContentLoaded, right after window.deckViewPort is created:
-                    if (!window.freestyleDeckIntegration) {
-                        window.freestyleDeckIntegration = new FreestyleDeckIntegration(window.deckViewPort);
-                    } else {
-                        window.freestyleDeckIntegration.deck = window.deckViewPort;
-                    }
-                    window.freestyleDeckIntegration.mountUI();
                 }
             });
         }
     });
+    if (window.deckViewPort) {
+        if (!window.freestyleDeckIntegration) {
+            window.freestyleDeckIntegration = new FreestyleDeckIntegration(window.deckViewPort);
+        } else {
+            window.freestyleDeckIntegration.deck = window.deckViewPort;
+        }
+        window.freestyleDeckIntegration.mountUI();
+    }
 }
 
 if (document.readyState === 'loading') {
@@ -465,7 +466,14 @@ class DeckViewport {
             }
         }, 500);
     }
-    
+
+    notifyDeckEdited(reason = 'deck_edit', options = {}) {
+        if (window.limboController && typeof window.limboController.markPostCommitDirty === 'function') {
+            window.limboController.markPostCommitDirty(reason, options);
+        } else if (window.sessionPropertyStore && typeof window.sessionPropertyStore.recordCheckpoint === 'function') {
+            window.sessionPropertyStore.recordCheckpoint(reason, this, window.consoleManager);
+        }
+    }
     
     // 1. Add this method inside your DeckViewport class:
     initSyncListener() {
@@ -529,7 +537,7 @@ class DeckViewport {
         // --- 1. LIMBO INTERCEPTION GATE ---
         if (!isExternalSync && window.limboController && !window.limboController.isLimbo) {
             console.log("[LIMBO] Model import intercepted in applySyncedNodes. Routing to Staging Limbo.");
-
+            window.sessionPropertyStore.reset('synced_model')
             const rawModel = {
                 nodes: nodesArray,
                 edges: edgesArray
@@ -625,8 +633,9 @@ class DeckViewport {
     }
 
     // 2. Wrap your outgoing broadcast method with the guard check:
-    syncToMainHUD() {
+    syncToMainHUD(forceCommitSync = false) {
         if (isExternalSync) return;
+        if (!forceCommitSync && !this._allowCommitSync) return;
         if (!this.nodes || !Array.isArray(this.nodes)) return;
 
         const rawStagedModel = {
@@ -769,6 +778,7 @@ class DeckViewport {
 
     initDefaultModel() {
         // --- CHECK FOR IMPORTED MODEL STAGED FROM MAIN HUD / TESTING SUITE ---
+        window.sessionPropertyStore.reset('default_model')
         const pendingImport = localStorage.getItem('holographic_pending_builder_import');
         if (pendingImport) {
             try {
@@ -786,6 +796,7 @@ class DeckViewport {
             } catch (err) {
                 console.error("[BUILDER INGEST] Error parsing pending import:", err);
             }
+            
         }
         // --------------------------------------------------------------------
 
@@ -821,6 +832,8 @@ class DeckViewport {
         window.nodes = this.nodes.map(n => n.data);
         this.updateNodeCountBadge();
     }
+    
+    
 
     initListeners() {
         const canvas = this.renderer.domElement;
@@ -878,11 +891,6 @@ class DeckViewport {
                 // Update Inspector inputs live
                 if (window.updateSelectedNodeInspector) {
                     window.updateSelectedNodeInspector(this.draggedNode);
-                }
-
-                // Broadcast updated positions to Main HUD
-                if (typeof this.syncToMainHUD === 'function') {
-                    this.syncToMainHUD();
                 }
             }
         });
@@ -978,10 +986,6 @@ class DeckViewport {
 
                 window.activeDeckNodes = this.nodes;
                 this.selectNode(newNode);
-
-                if (typeof this.syncToMainHUD === 'function') {
-                    this.syncToMainHUD();
-                }
             }
             console.log("[Deck Drop Success] Spawned and dispatched node:", nodeData.name);
         } catch (err) {
@@ -1541,6 +1545,44 @@ class DeckViewport {
                     const scaleFactor = 0.5 + (delta * 0.25);
                     node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
                 }
+                const activeParams = {};
+                document.querySelectorAll('#inspector-body input[id^="eval-param-"]').forEach((inp) => {
+                    const key = inp.id.replace('eval-param-', '');
+                    const num = parseFloat(inp.value);
+                    activeParams[key] = Number.isFinite(num) ? num : inp.value;
+                });
+
+                node.data.evaluatorParams = {
+                    ...(node.data.evaluatorParams || {}),
+                    ...activeParams
+                };
+                node.data.computedMetric = resultText;
+                node.data.scale = {
+                    x: node.mesh.scale.x,
+                    y: node.mesh.scale.y,
+                    z: node.mesh.scale.z
+                };
+
+                if (window.sessionPropertyStore && node.data.id) {
+                    window.sessionPropertyStore.patchNodeProperties(node.data.id, {
+                        evaluatorParams: node.data.evaluatorParams,
+                        computedMetric: resultText,
+                        scale: node.data.scale,
+                        position: {
+                            x: node.mesh.position.x,
+                            y: node.mesh.position.y,
+                            z: node.mesh.position.z
+                        }
+                    });
+                    clearTimeout(this._inspectorCheckpointTimer);
+                    this._inspectorCheckpointTimer = setTimeout(() => {
+                        window.sessionPropertyStore?.recordCheckpoint(
+                            `inspector_edit:${node.data.name || node.data.id}`,
+                            this,
+                            window.consoleManager
+                        );
+                    }, 350);
+                }
                 outputEl.textContent = resultText;
             };
         }
@@ -1577,6 +1619,7 @@ class DeckViewport {
 
         this.nodes = [];
         this.connections = [];
+        window.sessionPropertyStore.reset('cleared')
         this.selectedNode = null;
         window.activeDeckNodes = this.nodes;
 
@@ -1734,22 +1777,55 @@ class DeckViewport {
     } 
 
     exportState() {
+        const boundaryState =
+            window.sessionPropertyStore?.getSnapshot?.().boundaryState ||
+            (window.consoleManager?.state ? structuredClone(window.consoleManager.state) : null);
+
         const state = {
             version: "v2.5",
             timestamp: new Date().toISOString(),
-            nodes: this.nodes.map(n => ({
-                name: n.data.name,
-                type: n.data.type,
-                formula: n.data.formula,
-                position: {
-                    x: Number(n.mesh.position.x.toFixed(3)),
-                    y: Number(n.mesh.position.y.toFixed(3)),
-                    z: Number(n.mesh.position.z.toFixed(3))
-                }
-            })),
-            connections: this.connections.map(c => ({
-                source: c.nodeA.data.id || c.nodeA.data.name,
-                target: c.nodeB.data.id || c.nodeB.data.name
+            sessionId: window.sessionPropertyStore?.sessionId || null,
+            boundaryState,
+            nodes: (this.nodes || []).map((n, idx) => {
+                const id = n.data?.id || `N-${String(idx + 1).padStart(3, '0')}`;
+                const stored = window.sessionPropertyStore?.nodesById?.get(id);
+                return {
+                    id,
+                    name: n.data?.name || id,
+                    type: n.data?.type || "TOPOLOGY",
+                    formula: n.data?.formula || "",
+                    position: {
+                        x: Number((n.mesh?.position?.x ?? 0).toFixed(3)),
+                        y: Number((n.mesh?.position?.y ?? 0).toFixed(3)),
+                        z: Number((n.mesh?.position?.z ?? 0).toFixed(3))
+                    },
+                    scale: {
+                        x: Number((n.mesh?.scale?.x ?? 1).toFixed(3)),
+                        y: Number((n.mesh?.scale?.y ?? 1).toFixed(3)),
+                        z: Number((n.mesh?.scale?.z ?? 1).toFixed(3))
+                    },
+                    evaluatorParams: n.data?.evaluatorParams ?? stored?.evaluatorParams ?? {},
+                    computedMetric: n.data?.computedMetric ?? stored?.computedMetric ?? null,
+                    metadata: {
+                        ...(stored?.metadata || {}),
+                        ...(n.data?.species ? { species: n.data.species } : {}),
+                        ...(n.data?.pdg_id !== undefined ? { pdg_id: n.data.pdg_id } : {}),
+                        ...(n.data?.charge !== undefined ? { charge: n.data.charge } : {}),
+                        ...(n.data?.spin !== undefined ? { spin: n.data.spin } : {}),
+                        ...(n.data?.mass !== undefined ? { mass: n.data.mass } : {}),
+                        ...(n.data?.quantum ? { quantum: n.data.quantum } : {}),
+                        ...(n.data?.extensions ? { extensions: n.data.extensions } : {})
+                    }
+                };
+            }),
+            connections: (this.connections || []).map((c, idx) => ({
+                id: c.id || `edge_${idx}`,
+                source: c.nodeA?.data?.id || c.nodeA?.data?.name || c.source,
+                target: c.nodeB?.data?.id || c.nodeB?.data?.name || c.target,
+                weight: c.weight ?? 1.0,
+                phase: c.phase ?? 0.0,
+                interaction: c.interaction ?? "tether",
+                label: c.label || "Tether"
             }))
         };
 
@@ -1760,6 +1836,8 @@ class DeckViewport {
         document.body.appendChild(downloadAnchor);
         downloadAnchor.click();
         downloadAnchor.remove();
+
+        return state;
     }
 
     updateNodeCountBadge() {
@@ -1962,17 +2040,7 @@ class DeckViewport {
             this.nodes.splice(index, 1);
             window.activeDeckNodes = this.nodes;
             this.updateNodeCountBadge();
-        }
-    }
-
-    removeConnection(sourceId, targetId) {
-        const index = this.connections.findIndex(c => {
-            const src = c.nodeA.data ? c.nodeA.data.id : c.nodeA.id;
-            const tgt = c.nodeB.data ? c.nodeB.data.id : c.nodeB.id;
-            return src === sourceId && tgt === targetId;
-        });
-        if (index !== -1) {
-            this.removeConnectionByIndex(index);
+            this.notifyDeckEdited(`remove_node:${nodeId}`, { tetherSkipped: false });
         }
     }
 
@@ -1984,6 +2052,29 @@ class DeckViewport {
             if (conn.line.material) conn.line.material.dispose();
         }
         this.connections.splice(index, 1);
+        this.notifyDeckEdited(`remove_connection:${index}`, { tetherSkipped: false });
+    }
+
+    removeConnectionByIndex(index) {
+        const conn = this.connections[index];
+        if (conn && conn.line && this.scene) {
+            this.scene.remove(conn.line);
+            if (conn.line.geometry) conn.line.geometry.dispose();
+            if (conn.line.material) conn.line.material.dispose();
+        }
+        this.connections.splice(index, 1);
+    }
+
+    applyBoundaryState(consoleState) {
+        if (!consoleState) return;
+        this.boundaryState = structuredClone(consoleState);
+        const ads = consoleState.adsCft;
+        if (ads && this.ringMesh) {
+            const r = Number(ads.minimalSurfaceRadius);
+            if (Number.isFinite(r) && r > 0) {
+                this.ringMesh.scale.setScalar(r / 1.5);
+            }
+        }
     }
 }
 

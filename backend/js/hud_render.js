@@ -442,6 +442,7 @@ export function setRenderMode(mode) {
 
     const nodes = getVisibleNodes();
 
+    const scale = window.hudConfig?.worldScale || 1.0;
     if (nextMode === 'open') {
         if (openSpaceOverlay) {
             openSpaceOverlay.enable();
@@ -2050,7 +2051,7 @@ function buildPinLocksMarkers() {
 
 function updatePinLocksTechnicalIndicators(nodes, worldScale = 1.0) {
     if (!pinLocksInstancedMesh) return;
-    const active = Boolean(window.hudConfig?.diagnosticOverlays?.pinLocks || window.hudConfig?.overlays?.emp);
+    const active = Boolean(window.hudConfig?.diagnosticOverlays?.pinLocks);
     if (!active || !Array.isArray(nodes) || nodes.length === 0) {
         pinLocksInstancedMesh.visible = false;
         pinLocksInstancedMesh.count = 0;
@@ -2104,7 +2105,7 @@ function buildHighCouplingMarkers() {
 
 function updateHighCouplingTechnicalIndicators(pairs) {
     if (!highCouplingInstancedMesh) return;
-    const active = Boolean(window.hudConfig?.diagnosticOverlays?.highCoupling || window.hudConfig?.overlays?.atmos);
+    const active = Boolean(window.hudConfig?.diagnosticOverlays?.highCoupling);
     if (!active || !Array.isArray(pairs) || pairs.length === 0) {
         highCouplingInstancedMesh.visible = false;
         highCouplingInstancedMesh.count = 0;
@@ -2163,7 +2164,7 @@ function buildPathDivergenceMarkers() {
 
 function updatePathDivergenceTechnicalIndicators(nodes, worldScale = 1.0) {
     if (!pathDivergenceInstancedMesh) return;
-    const active = Boolean(window.hudConfig?.diagnosticOverlays?.pathDivergence || window.hudConfig?.overlays?.doppler);
+    const active = Boolean(window.hudConfig?.diagnosticOverlays?.pathDivergence);
     if (!active || !Array.isArray(nodes) || nodes.length === 0) {
         pathDivergenceInstancedMesh.visible = false;
         pathDivergenceInstancedMesh.count = 0;
@@ -2220,7 +2221,7 @@ function buildBaseDeltaMarkers() {
 
 function updateBaseDeltaTechnicalIndicators(nodes, worldScale = 1.0) {
     if (!baseDeltaInstancedMesh) return;
-    const active = Boolean(window.hudConfig?.diagnosticOverlays?.baseDelta || window.hudConfig?.overlays?.multipath);
+    const active = Boolean(window.hudConfig?.diagnosticOverlays?.baseDelta);
     if (!active || !Array.isArray(nodes) || nodes.length === 0) {
         baseDeltaInstancedMesh.visible = false;
         baseDeltaInstancedMesh.count = 0;
@@ -2499,6 +2500,7 @@ function animationLoop(timestamp = performance.now()) {
 
     // Ensure dynamic mode or other standard palettes explicitly clear stale overlays if not selected
     const isDynamicDefault = (palette === 'dynamic' || palette === '' || !palette);
+    const isCompositePalette = (palette === 'composite');
 
     // Strictly gate qeActive and adsActive so they can NEVER render under Dynamic (Default)
     const qeActive = !isDynamicDefault && !!(overlays.qe || overlays.quantumEntanglement || palette === 'qe');

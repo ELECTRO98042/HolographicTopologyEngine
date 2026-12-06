@@ -18,7 +18,17 @@ class TestingSuiteWindow {
         this.timeoutHandle = null;
         this.totalDurationSeconds = 30;
         this.selectedDirectoryHandle = null;
-
+        this.hudModelCommittedForTesting = false;
+        this.committedByFreestyleDeck = false;
+        this.committedHudModel = null;
+        try {
+            this.syncChannel = new BroadcastChannel('holographic_sync_channel');
+            this.syncChannel.onmessage = (event) => {
+                if (event.data?.type === 'FREESTYLE_COMMITTED_TO_HUD') {
+                    this.onFreestyleModelCommitted(event.data.model);
+                }
+            };
+        } catch { }
         // Initialize BroadcastChannel listener for live telemetry ingestion
         this.telemetryChannel = new BroadcastChannel('holographic_telemetry_channel');
         this.telemetryChannel.onmessage = (event) => {
@@ -178,50 +188,109 @@ class TestingSuiteWindow {
     }
 
     launchFreestyleDeck() {
+        // Freestyle Deck commit supersedes Step 1 COMMIT once BUILDER takes over staging
+        this.committedByFreestyleDeck = true;
+        const step1CommitBtn = document.getElementById('btn-commit-model');
+        if (step1CommitBtn) {
+            step1CommitBtn.disabled = true;
+            step1CommitBtn.title = 'Superseded by Freestyle Deck COMMIT MODEL';
+        }
         const perfStart = performance.now();
         console.log(`[Diagnostic] launchFreestyleDeck invoked at t=${perfStart.toFixed(2)}ms`);
 
-        // --- SECURITY GUARD & MAIN HUD MODEL EXTRACTION ---
-        let activeModel = null;
+        const resolveEndpointId = (endpoint, nodesList) => {
+            if (endpoint === null || endpoint === undefined) return '';
+            if (typeof endpoint === 'object') {
+                return String(endpoint.data?.id ?? endpoint.id ?? endpoint.name ?? endpoint.label ?? '');
+            }
+            if (typeof endpoint === 'number' && Array.isArray(nodesList) && nodesList[endpoint]) {
+                const target = nodesList[endpoint];
+                return String(target.data?.id ?? target.id ?? target.name ?? endpoint);
+            }
+            return String(endpoint);
+        };
 
-        // Extract raw edges robustly using existing naming conventions
-        const rawEdges = window.edges || window.connections || window.links || [];
-        const mappedEdges = rawEdges.map((e, idx) => {
-            const srcRaw = e.source !== undefined ? e.source : (e.from !== undefined ? e.from : e.sourceId);
-            const tgtRaw = e.target !== undefined ? e.target : (e.to !== undefined ? e.to : e.targetId);
-            return {
+        const viewportNodes = Array.isArray(window.deckViewPort?.nodes) && window.deckViewPort.nodes.length > 0
+            ? window.deckViewPort.nodes
+            : (Array.isArray(window.activeDeckNodes) && window.activeDeckNodes.length > 0
+                ? window.activeDeckNodes
+                : null);
+
+        const rawNodes = viewportNodes
+            ? viewportNodes.map((n, idx) => {
+                const d = n.data || n;
+                const pos = n.mesh?.position || d.position || {};
+                const x = Number(pos.x ?? d.x ?? 0);
+                const y = Number(pos.y ?? d.y ?? 0);
+                const z = Number(pos.z ?? d.z ?? 0);
+                return {
+                    ...d,
+                    id: String(d.id ?? `N-${String(idx + 1).padStart(3, '0')}`),
+                    name: d.name || d.label || d.id || `Node-${idx + 1}`,
+                    label: d.label || d.name || d.id || `Node-${idx + 1}`,
+                    type: d.type || 'TOPOLOGY',
+                    position: [x, y, z],
+                    x,
+                    y,
+                    z,
+                    color: n.mesh?.material?.color
+                        ? '#' + n.mesh.material.color.getHexString()
+                        : (d.color || '#00ffcc'),
+                    attrs: d.attrs || {}
+                };
+            })
+            : (Array.isArray(window.nodes) ? [...window.nodes] : []);
+
+        const edgeSources = [
+            ...(Array.isArray(window.deckViewPort?.connections) ? window.deckViewPort.connections : []),
+            ...(Array.isArray(window.edges) ? window.edges : []),
+            ...(Array.isArray(window.connections) ? window.connections : []),
+            ...(Array.isArray(window.links) ? window.links : [])
+        ];
+
+        const seenEdges = new Set();
+        const mappedEdges = [];
+
+        edgeSources.forEach((e, idx) => {
+            if (!e) return;
+            const srcRaw = e.source !== undefined ? e.source : (e.from !== undefined ? e.from : e.sourceId ?? e.nodeA);
+            const tgtRaw = e.target !== undefined ? e.target : (e.to !== undefined ? e.to : e.targetId ?? e.nodeB);
+
+            const source = resolveEndpointId(srcRaw, viewportNodes || rawNodes);
+            const target = resolveEndpointId(tgtRaw, viewportNodes || rawNodes);
+            if (!source || !target) return;
+
+            const key = `${source}->${target}:${e.interaction || e.type || e.label || ''}`;
+            if (seenEdges.has(key)) return;
+            seenEdges.add(key);
+
+            mappedEdges.push({
                 ...e,
-                index: idx,
-                source: String(typeof srcRaw === 'object' && srcRaw !== null ? (srcRaw.id || srcRaw.name) : srcRaw),
-                target: String(typeof tgtRaw === 'object' && tgtRaw !== null ? (tgtRaw.id || tgtRaw.name) : tgtRaw),
+                id: e.id || `edge_${mappedEdges.length}`,
+                index: mappedEdges.length,
+                source,
+                target,
                 label: e.label || 'Tether'
-            };
+            });
         });
 
-        if (window.deckViewPort && typeof window.deckViewPort.exportState === 'function') {
-            const exportedState = window.deckViewPort.exportState();
+        let activeModel = null;
+        if (rawNodes.length > 0 || mappedEdges.length > 0) {
+            const baseMeta = window.deckViewPort?.currentModel || window.activeModel || {};
             activeModel = {
-                nodes: exportedState.nodes || [],
-                edges: exportedState.connections || exportedState.edges || mappedEdges,
-                origin: 'MAIN_HUD',
-                timestamp: Date.now()
-            };
-        } else if (window.nodes && window.nodes.length > 0) {
-            activeModel = {
-                nodes: window.nodes,
+                ...baseMeta,
+                nodes: rawNodes,
                 edges: mappedEdges,
                 origin: 'MAIN_HUD',
                 timestamp: Date.now()
             };
         }
 
-        // Stage the secured payload with correct edges if a valid model exists
         if (activeModel) {
             localStorage.setItem('holographic_pending_builder_import', JSON.stringify(activeModel));
             console.log("[Testing Suite] Main HUD model secured and staged for Builder import with edges:", activeModel);
         }
 
-        // --- STATE #3: IF FREESTYLE DECK WINDOW IS ALREADY OPEN ---
         if (window._engineWindow && !window._engineWindow.closed) {
             window._engineWindow.focus();
             console.log("[Testing Suite] Focused existing deck viewport.");
@@ -232,11 +301,11 @@ class TestingSuiteWindow {
                     type: 'PUSH_TO_BUILDER_LIMBO',
                     model: activeModel
                 });
+                syncChannel.close();
             }
             return;
         }
 
-        // --- STATE #2: FIRST-TIME BUILDER OPENING FROM TESTING SUITE ---
         const windowFeatures = "width=1920,height=1080,resizable=yes,scrollbars=yes,status=no,location=yes";
         window._engineWindow = window.open("deck.html", "", windowFeatures);
 
@@ -246,6 +315,42 @@ class TestingSuiteWindow {
         } else {
             alert("Popup blocked! Please allow popups for this site to open the Holographic Topology Engine.");
         }
+    }
+
+    onFreestyleModelCommitted(hudPayload) {
+        this.hudModelCommittedForTesting = true;
+        this.committedByFreestyleDeck = true;
+        this.committedHudModel = hudPayload || null;
+
+        const step1 = document.getElementById('step-1-workflow') || document.querySelector('.workflow-step');
+        const step2 = document.getElementById('step-2-workflow');
+        const step1Badge = document.getElementById('step1-status-badge');
+        const step1CommitBtn = document.getElementById('btn-commit-model');
+        const presetSelect = document.getElementById('suite-preset-select');
+        const customOpt = document.getElementById('opt-custom-committed');
+
+        if (step1CommitBtn) {
+            step1CommitBtn.disabled = true;
+            step1CommitBtn.title = 'Superseded by Freestyle Deck COMMIT MODEL';
+        }
+        if (step1Badge) {
+            step1Badge.textContent = 'COMMITTED (DECK)';
+            step1Badge.style.background = '#10b98122';
+            step1Badge.style.color = '#34d399';
+        }
+        if (step2) {
+            step2.style.opacity = '1';
+            step2.style.pointerEvents = 'auto';
+        }
+        if (customOpt && presetSelect) {
+            customOpt.classList.remove('hidden');
+            presetSelect.removeAttribute('disabled');
+            if (!presetSelect.value) {
+                presetSelect.value = 'FREESTYLE_HOLOGRAPHIC_ENGINE';
+                this.loadConfig('FREESTYLE_HOLOGRAPHIC_ENGINE');
+            }
+        }
+        if (step1) step1.dataset.hudReady = 'true';
     }
 
     commitCustomScenario() {
@@ -263,11 +368,17 @@ class TestingSuiteWindow {
             step1Badge.style.background = "#10b98122";
             step1Badge.style.color = "#34d399";
         }
+        if (window.sessionPropertyStore && typeof window.sessionPropertyStore.reset === 'function') {
+            window.sessionPropertyStore.reset(null);
+        }
         if (customOpt && presetSelect) {
             customOpt.classList.remove('hidden');
             presetSelect.value = "FREESTYLE_HOLOGRAPHIC_ENGINE";
             presetSelect.removeAttribute('disabled');
             this.loadConfig("FREESTYLE_HOLOGRAPHIC_ENGINE");
+        }
+        if (window.sessionPropertyStore && typeof window.sessionPropertyStore.reset === 'function') {
+            window.sessionPropertyStore.reset('committed', window.deckViewPort, window.consoleManager);
         }
         console.log("[Testing Suite] Custom scenario committed. Proceeding to Step 2.");
     }
@@ -288,6 +399,9 @@ class TestingSuiteWindow {
         }
         if (presetSelect) {
             presetSelect.removeAttribute('disabled');
+        }
+        if (window.sessionPropertyStore && typeof window.sessionPropertyStore.reset === 'function') {
+            window.sessionPropertyStore.reset(null);
         }
         console.log("[Testing Suite] Custom build bypassed. Standard presets unlocked.");
     }

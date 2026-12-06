@@ -1,0 +1,47 @@
+{
+  "model_id": "control_hud_observables_v1",
+  "title": "HUD Observables Control Model (RT + Info Geometry)",
+  "mode": "live",
+  "step": 0,
+  "reference_frame": "lab_inertial",
+  "units": {
+    "length": "fm",
+    "energy": "GeV",
+    "momentum": "GeV/c",
+    "mass": "GeV/c^2",
+    "charge": "e",
+    "time": "fm/c",
+    "phase": "rad"
+  },
+  "domain_bounds": {
+    "x": [-6.0, 6.0],
+    "y": [-6.0, 6.0],
+    "z": [-6.0, 6.0]
+  },
+  "nodes": [
+    { "id": "n0", "label": "Node 0", "position": [2.0, 0.0, 0.0], "momentum": [0.0, 0.4, 0.0], "phase": 0.0, "extensions": { "activeBonds": 2 } },
+    { "id": "n1", "label": "Node 1", "position": [1.0, 1.732, 0.0], "momentum": [-0.35, 0.2, 0.0], "phase": 1.047, "extensions": { "activeBonds": 3 } },
+    { "id": "n2", "label": "Node 2", "position": [-1.0, 1.732, 0.0], "momentum": [-0.35, -0.2, 0.0], "phase": 2.094, "extensions": { "activeBonds": 2 } },
+    { "id": "n3", "label": "Node 3", "position": [-2.0, 0.0, 0.0], "momentum": [0.0, -0.4, 0.0], "phase": 3.141, "extensions": { "activeBonds": 1 } }
+  ],
+  "edges": [
+    { "id": "e01", "source": "n0", "target": "n1", "interaction": "coupling", "weight": 1.0, "phase": 0.2 },
+    { "id": "e12", "source": "n1", "target": "n2", "interaction": "coupling", "weight": 0.8, "phase": 0.4 },
+    { "id": "e23", "source": "n2", "target": "n3", "interaction": "coupling", "weight": 0.6, "phase": 0.1 },
+    { "id": "e13", "source": "n1", "target": "n3", "interaction": "coupling", "weight": 0.5, "phase": 0.3 }
+  ],
+  "state_manifold_spec": {
+    "type": "bloch_qubit",
+    "theta": [1.05, 0.78]
+  },
+  "extensions": {
+    "origin": "freestyle_control_fixture",
+    "holographic_entanglement": {
+      "subregionRadius": 3.5,
+      "cutoffEpsilon": 0.01,
+      "adsRadius": 1.0,
+      "newtonConstant": 1.0
+    }
+  },
+  "replace_graph": true
+}

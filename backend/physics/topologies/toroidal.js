@@ -133,7 +133,7 @@ export class ToroidalTopology {
             const targetCz = Math.sin(theta) * channelMajorR;
             fx += (targetCx - x) * 0.65;
             fz += (targetCz - z) * 0.65;
-            fy += (-y) * 0.65;
+            fy += (-y) * 0.15;
 
             // 3. Symmetric 3D pairwise repulsion so nodes spread evenly around the flux ring
             for (let j = 0; j < nodes.length; j++) {
@@ -162,7 +162,7 @@ export class ToroidalTopology {
                     const overlap = (minSep - pdist) / minSep;
                     const rep = overlap * overlap * 105.0;
                     fx += (pdx / pdist) * rep;
-                    fy += (pdy / pdist) * rep * 0.35;
+                    fy += (pdy / pdist) * rep * 0.85;
                     fz += (pdz / pdist) * rep;
                 }
             }

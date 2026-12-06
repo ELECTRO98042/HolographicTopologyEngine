@@ -293,15 +293,10 @@ export class FreestyleDeckIntegration {
       });
 
       this.deck.selectNode(created);
-      if (typeof this.deck.syncToMainHUD === 'function') {
-        this.deck.syncToMainHUD();
-      }
-      this.deck.selectNode(created);
+      window.limboController?.markPostCommitDirty?.('spawn_preset', { tetherSkipped: false });
       this.promptTetherForNode(created);
-      if (typeof this.deck.syncToMainHUD === 'function') {
-        this.deck.syncToMainHUD();
-      }
     }
+    window.sessionPropertyStore?.recordCheckpoint('spawn_preset', this.deck, window.consoleManager);
 
     return created;
   }
@@ -352,18 +347,29 @@ export class FreestyleDeckIntegration {
     this.lastEducationalNote = parsed?.educational ?? null;
     this.renderEducationalBox(this.lastEducationalNote, enrichedNodes);
 
+    const sanitized = ImportSanityNormalizer.sanitize({
+      ...canonical,
+      nodes: enrichedNodes,
+      edges: normalizedEdges,
+    });
+
     if (window.limboController && typeof window.limboController.enterLimbo === 'function') {
-      const sanitized = ImportSanityNormalizer.sanitize({
-        ...canonical,
-        nodes: enrichedNodes,
-        edges: normalizedEdges,
+      window.limboController.enterLimbo(sanitized, {
+        freshImport: true,
+        reason: 'reference_json_import',
       });
-      window.limboController.enterLimbo(sanitized);
     } else if (this.deck && typeof this.deck.applySyncedNodes === 'function') {
       this.deck.applySyncedNodes(enrichedNodes, normalizedEdges);
     }
 
     return { canonical, educational: this.lastEducationalNote, nodes: enrichedNodes };
+  }
+
+  reloadCommittedModelFromHUD() {
+    if (window.limboController && typeof window.limboController.reloadFromMainHUD === 'function') {
+      return window.limboController.reloadFromMainHUD();
+    }
+    return false;
   }
 
   promptTetherForNode(newNode) {
@@ -416,22 +422,33 @@ export class FreestyleDeckIntegration {
     document.body.appendChild(modal);
 
     const selectEl = document.getElementById('tether-target-select');
+    
     if (selectEl && selectEl.options.length > 0 && selectEl.selectedIndex < 0) {
       selectEl.selectedIndex = 0;
     }
 
     const closeModal = () => modal.remove();
 
-    document.getElementById('btn-tether-skip')?.addEventListener('click', closeModal);
+    const handleTetherSkipOrExit = () => {
+      closeModal();
+      window.limboController?.markPostCommitDirty?.('tether_skipped_or_exited', {
+        tetherSkipped: true,
+      });
+    };
+
+    document.getElementById('btn-tether-skip')?.addEventListener('click', handleTetherSkipOrExit);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) handleTetherSkipOrExit();
+    });
 
     document.getElementById('btn-tether-confirm')?.addEventListener('click', () => {
       const idx = parseInt(selectEl?.value ?? '-1', 10);
       if (!Number.isNaN(idx) && idx >= 0 && idx < candidates.length) {
         const targetNode = candidates[idx];
         this.deck.createConnectionLine(newNode, targetNode);
-        if (typeof this.deck.syncToMainHUD === 'function') {
-          this.deck.syncToMainHUD();
-        }
+        window.limboController?.markPostCommitDirty?.('tether_added', {
+          tetherSkipped: false,
+        });
       }
       closeModal();
     });
@@ -502,7 +519,9 @@ export class FreestyleDeckIntegration {
         <select id="freestyle-ref-json-select" style="width:100%;background:#0b1322;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:4px 6px;font-family:monospace;font-size:10px;outline:none;">
           ${REFERENCE_PARTICLE_FILES.map((f) => `<option value="${f.path}" style="background:#0b1322;color:#e2e8f0;">${f.label}</option>`).join('')}
         </select>
-
+        <button id="btn-reload-hud-model" type="button" style="width:100%;margin-top:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#34d399;border-radius:4px;padding:4px 8px;font-family:monospace;font-size:10px;font-weight:700;cursor:pointer;">
+          ↻ Reload Committed Model from HUD
+        </button>
         <div id="freestyle-edu-summary" style="font-size:10px;margin-top:8px;color:#94a3b8;">
           <div style="color:#64748b;font-style:italic;">Pick a preset or reference JSON model to inspect physics.</div>
         </div>
@@ -525,5 +544,24 @@ export class FreestyleDeckIntegration {
         console.error('[FreestyleDeckIntegration] Reference JSON load failed:', err);
       }
     });
+
+    const reloadBtn = panel.querySelector('#btn-reload-hud-model');
+    if (reloadBtn) {
+      reloadBtn.disabled = false;
+      // Hidden until a clean COMMIT occurs
+      reloadBtn.style.display = window.limboController?.state === 'COMMITTED_IDLE' ? '' : 'none';
+      reloadBtn.addEventListener('click', () => {
+        const reloaded = this.reloadCommittedModelFromHUD();
+        const original = reloadBtn.textContent;
+        if (!reloaded) {
+          reloadBtn.textContent = '⚠ Reload Canceled / Unavailable';
+        } else {
+          reloadBtn.textContent = '✔ Reloaded into Validation';
+        }
+        setTimeout(() => {
+          reloadBtn.textContent = original;
+        }, 1800);
+      });
+    }
   }
 }
