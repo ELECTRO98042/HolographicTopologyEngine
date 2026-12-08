@@ -132,6 +132,10 @@ let phaseFluxRenderState = {
     active: false,
     threshold: 0.35
 };
+
+let worldFrameLocked = false;
+let activeDragNodeId = null;
+
 let pinLocksInstancedMesh = null;
 const pinDummy = new THREE.Object3D();
 
@@ -339,6 +343,52 @@ export function initHUDRenderer(options = {}) {
     window.HUDRenderer = api;
     window.hudViewport = api;
     return api;
+}
+
+export function setWorldFrameLocked(locked) {
+    worldFrameLocked = Boolean(locked);
+    if (window.hudConfig) {
+        window.hudConfig.worldFrameLocked = worldFrameLocked;
+    }
+    window.dispatchEvent(new CustomEvent('hud:world-lock-changed', {
+        detail: { locked: worldFrameLocked }
+    }));
+}
+
+export function selectNodeHUD(node) {
+    if (!node) return;
+    window.selectedNode = node;
+    if (window.updateSelectedNodeInspector) {
+        window.updateSelectedNodeInspector(node);
+    }
+    window.dispatchEvent(new CustomEvent('hud:node-selected', {
+        detail: { node }
+    }));
+}
+
+export function clearSelectionHUD() {
+    window.selectedNode = null;
+    if (window.updateSelectedNodeInspector) {
+        window.updateSelectedNodeInspector(null);
+    }
+    window.dispatchEvent(new CustomEvent('hud:node-selection-cleared'));
+}
+
+export function releaseAllPinnedNodesHUD(nodes = window.nodes) {
+    const targetNodes = Array.isArray(nodes) ? nodes : [];
+    let releasedCount = 0;
+
+    for (const node of targetNodes) {
+        if (!node || typeof node !== 'object') continue;
+        if (node.isPinned || node.pinned || node.fixed) {
+            node.isPinned = false;
+            if ('pinned' in node) node.pinned = false;
+            if ('fixed' in node) node.fixed = false;
+            releasedCount += 1;
+        }
+    }
+
+    return releasedCount;
 }
 
 export function setColorPalette(schema) {

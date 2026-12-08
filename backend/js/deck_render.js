@@ -7,6 +7,10 @@ import { ImportSanityNormalizer } from './importSanityNormalizer.js';
 import { LimboStateController } from './limboStateController.js?v=20261205_2';
 import { TetherAssistant } from './tetherAssistant.js';
 import { FreestyleDeckIntegration } from './freestyleDeckIntegration.js';
+import {
+    PANTRY_DRAWER_TEMPLATES,
+    runDeterministicSettlementPass,
+} from '../../physics/freestyleParticleDeckBridge.js';
 
 window.THREE = THREE;
 window.OrbitControls = OrbitControls;
@@ -452,6 +456,25 @@ class DeckViewport {
         this.initSyncListener();  // Add this for v.2.8.4 BroadcastChannel sync
         this.initDefaultModel();
         this.initTelemetrySocket();
+        
+        this.cameraLocked = false;
+        this.cameraLockButton = null;
+
+        
+
+        this.dropPreviewGroup = new THREE.Group();
+        this.dropPreviewGroup.name = 'PantryDropPreviewGroup';
+        this.scene.add(this.dropPreviewGroup);
+
+        this.dropDepthOffset = 0; // Adjustable with wheel during dragover (e.g. -25 to +25)
+        this.dropElevationOffset = 0;
+        this._lastPreviewKey = '';
+        this.spatialState = {
+            mode: null, // 'node-drag' | 'pantry-drag' | 'haptic-glove' | null
+            zOffset: 0,
+            yOffset: 0,
+            gloveAdapter: null, // Future hook: { readHandPose(), sendHapticPulse(type, intensity) }
+        };
 
         this.animate = this.animate.bind(this);
         this.animate();
@@ -473,6 +496,134 @@ class DeckViewport {
         } else if (window.sessionPropertyStore && typeof window.sessionPropertyStore.recordCheckpoint === 'function') {
             window.sessionPropertyStore.recordCheckpoint(reason, this, window.consoleManager);
         }
+    }
+
+    setCameraLocked(locked) {
+        this.cameraLocked = Boolean(locked);
+
+        if (this.controls) {
+            if (typeof this.controls.enableRotate === 'boolean') {
+                this.controls.enableRotate = !this.cameraLocked;
+            }
+            if (typeof this.controls.enablePan === 'boolean') {
+                this.controls.enablePan = !this.cameraLocked;
+            }
+            if (typeof this.controls.enableZoom === 'boolean') {
+                this.controls.enableZoom = !this.cameraLocked;
+            }
+        }
+
+        this.syncCameraLockButton();
+    }
+
+    // --- Inside Deck Viewport Class ---
+    bindCameraLockControl(root = document) {
+        const btn = root.querySelector('#deck-camera-lock-btn, [data-action="toggle-camera-lock"]');
+        if (!btn || btn.dataset.cameraLockBound === 'true') return;
+
+        btn.dataset.cameraLockBound = 'true';
+        this.cameraLockButton = btn;
+
+        btn.addEventListener('click', (event) => {
+            event.preventDefault();
+            this.setCameraLocked(!this.cameraLocked);
+        });
+
+        this.syncCameraLockButton();
+    }
+
+    syncCameraLockButton() {
+        const btn = this.cameraLockButton;
+        if (!btn) return;
+
+        const locked = Boolean(this.cameraLocked);
+        const nextText = locked ? 'Unlock Camera' : 'Lock Camera';
+        const labelEl = btn.querySelector('.deck-lock-label');
+        const dotEl = btn.querySelector('.deck-lock-indicator');
+
+        if (labelEl) {
+            labelEl.textContent = nextText;
+        } else {
+            btn.textContent = nextText;
+        }
+
+        btn.setAttribute('aria-pressed', String(locked));
+        btn.classList.toggle('is-locked', locked);
+        btn.classList.toggle('active', locked);
+        btn.classList.toggle('border-amber-400', locked);
+        btn.classList.toggle('bg-amber-500/20', locked);
+        btn.classList.toggle('text-amber-200', locked);
+
+        if (dotEl) {
+            dotEl.classList.toggle('bg-amber-400', locked);
+            dotEl.classList.toggle('bg-slate-500', !locked);
+        }
+    }
+
+    // --- Guard example inside deck_render.js pointer / camera handlers ---
+    handleCanvasPointerDown(event) {
+        const hitNode = this.pickNodeAtEvent?.(event);
+
+        if (!hitNode) {
+            if (this.cameraLocked) {
+                return; // Prevent missed clicks from orbiting/shifting the floor or world frame
+            }
+            this.startCameraOrFrameDrag?.(event);
+            return;
+        }
+
+        this.selectNode?.(hitNode);
+        this.startNodeDrag?.(hitNode, event);
+    }
+
+    handleCanvasPointerMove(event) {
+        if (this.isDraggingNode) {
+            this.updateDraggedNodePosition?.(event);
+            return;
+        }
+
+        if (this.cameraLocked) {
+            return;
+        }
+
+        this.updateCameraOrFrameDrag?.(event);
+    }
+
+    onCanvasPointerDown(event) {
+        const hitNode = this.pickNodeAtPointer?.(event);
+
+        if (!hitNode) {
+            if (this.cameraLocked) {
+                return;
+            }
+            this.beginCameraOrbitOrPan?.(event);
+            return;
+        }
+
+        this.selectNode?.(hitNode);
+        this.beginNodeDrag?.(hitNode, event);
+    }
+
+    onCanvasPointerMove(event) {
+        if (this.draggingNode) {
+            this.moveDraggedNode?.(event);
+            return;
+        }
+
+        if (this.cameraLocked) {
+            return;
+        }
+
+        this.updateCameraOrbitOrPan?.(event);
+    }
+
+    onCanvasWheel(event) {
+        if (this.cameraLocked) {
+            event.preventDefault();
+            return;
+        }
+
+        this.handleCameraZoom?.(event);
     }
     
     // 1. Add this method inside your DeckViewport class:
@@ -531,6 +682,8 @@ class DeckViewport {
 
         return sprite;
     }
+
+    
 
     // Helper to process and render incoming nodes cleanly
     applySyncedNodes(nodesArray, edgesArray = []) {
@@ -839,14 +992,20 @@ class DeckViewport {
         const canvas = this.renderer.domElement;
 
         this.draggedNode = null;
+        this._didDragNode = false;
+        this._pointerDownPos = { x: 0, y: 0 };
         this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         this.planeIntersect = new THREE.Vector3();
+        this.bindPantryDragTracking();
+        this._isDraggingPantryOver = true;
 
-        canvas.addEventListener('dragover', (e) => e.preventDefault());
-        canvas.addEventListener('drop', (e) => this.handleDrop(e));
+        canvas.addEventListener('click', (e) => this.handleClick(e));
 
         // Node Mouse Down (Check for Node Grab vs Camera Rotate)
         canvas.addEventListener('mousedown', (e) => {
+            this._pointerDownPos = { x: e.clientX, y: e.clientY };
+            this._didDragNode = false;
+
             const rect = canvas.getBoundingClientRect();
             const mouseX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
             const mouseY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -857,14 +1016,12 @@ class DeckViewport {
             const intersects = raycaster.intersectObjects(this.nodes.map(n => n.mesh));
 
             if (intersects.length > 0) {
-                // Intercept node hit: Disable OrbitControls to allow dragging
                 this.controls.enabled = false;
                 const clickedMesh = intersects[0].object;
                 this.draggedNode = this.nodes.find(n => n.mesh === clickedMesh);
 
                 if (this.draggedNode) {
-                    this.selectNode(this.draggedNode);
-                    // Align interaction plane with dragged node height
+                    this.spatialState.mode = 'node-drag';
                     this.dragPlane.setFromNormalAndCoplanarPoint(
                         new THREE.Vector3(0, 1, 0),
                         this.draggedNode.mesh.position
@@ -873,9 +1030,138 @@ class DeckViewport {
             }
         });
 
-        // Node Mouse Move (Perform Spatial Dragging)
+        canvas.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            this._isDraggingPantryOver = true;
+            this.spatialState.mode = 'pantry-drag';
+        });
+
+        canvas.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) {
+                e.dataTransfer.dropEffect = 'copy';
+            }
+            this._isDraggingPantryOver = true;
+            this.spatialState.mode = 'pantry-drag';
+
+            const candidate = this.extractDragPayloadForPreview(e);
+            if (!candidate) return;
+
+            const baseY = typeof candidate.position?.y === 'number' ? candidate.position.y : 0;
+            const yPlane = Number((baseY + (this.dropElevationOffset || 0)).toFixed(3));
+            const previewPoint = this.computeDropPointFromEvent(e, this.dropDepthOffset || 0, yPlane);
+            this._pendingDragPreview = { candidate, previewPoint };
+
+            if (!this._dragPreviewRafId) {
+                this._dragPreviewRafId = requestAnimationFrame(() => {
+                    this._dragPreviewRafId = null;
+                    if (this._isDraggingPantryOver && this._pendingDragPreview) {
+                        const { candidate: c, previewPoint: p } = this._pendingDragPreview;
+                        this.renderDropGuidesAndSettlement(c, p);
+                    }
+                });
+            }
+        });
+
+        canvas.addEventListener('dragleave', (e) => {
+            if (e.target === canvas || !canvas.contains(e.relatedTarget)) {
+                this._isDraggingPantryOver = false;
+                this._lastPreviewKey = null;
+                this.clearDropPreview();
+                if (this.selectedNode && typeof this.renderPlacementGuides === 'function') {
+                    this.renderPlacementGuides(this.selectedNode, {
+                        color: 0xa855f7,
+                        accentColor: 0xc084fc,
+                        floorY: -80,
+                    });
+                } else {
+                    this.clearPlacementGuides();
+                }
+            }
+        });
+
+        window.addEventListener('dragend', () => {
+            this._isDraggingPantryOver = false;
+            this._lastPreviewKey = null;
+            this.dropElevationOffset = 0;
+            this.spatialState.mode = this.selectedNode ? 'node-drag' : null;
+            this.clearDropPreview();
+            if (this.selectedNode && typeof this.renderPlacementGuides === 'function') {
+                this.renderPlacementGuides(this.selectedNode, {
+                    color: 0xa855f7,
+                    accentColor: 0xc084fc,
+                    floorY: -80,
+                });
+            } else {
+                this.clearPlacementGuides();
+            }
+        });
+
+        // Single wheel listener: raises/lowers Y relative to floor grid & blocks camera zoom during Pantry/node edits
+        window.addEventListener(
+            'wheel',
+            (e) => {
+                const isPantryDrag = Boolean(this._isDraggingPantryOver || window._activePantryDragPayload);
+                const activeNode = this.draggedNode || this.selectedNode;
+
+                if (!isPantryDrag && !activeNode) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const step = e.shiftKey ? 12 : 4;
+                // Scroll up (deltaY < 0) raises Y (+deltaY); scroll down (deltaY > 0) lowers Y (-deltaY)
+                const deltaY = -Math.sign(e.deltaY) * step;
+
+                if (isPantryDrag) {
+                    this._isDraggingPantryOver = true;
+                    this.dropElevationOffset = Number(((this.dropElevationOffset || 0) + deltaY).toFixed(3));
+                    this.spatialState.yOffset = this.dropElevationOffset;
+
+                    const candidate = this.extractDragPayloadForPreview(e);
+                    if (candidate) {
+                        const baseY = typeof candidate.position?.y === 'number' ? candidate.position.y : 0;
+                        const yPlane = Number((baseY + this.dropElevationOffset).toFixed(3));
+                        const point = this.computeDropPointFromEvent(e, this.dropDepthOffset || 0, yPlane);
+                        this._lastPreviewKey = '';
+                        this.renderDropGuidesAndSettlement(candidate, point);
+                    }
+                    return;
+                }
+
+                if (activeNode?.mesh) {
+                    const nextPos = activeNode.mesh.position.clone();
+                    nextPos.y = Number((nextPos.y + deltaY).toFixed(3));
+                    this.syncNodeWorldPosition(activeNode, nextPos, true);
+                }
+            },
+            { passive: false, capture: true }
+        );
+
+        // Single drop listener on canvas
+        canvas.addEventListener('drop', (e) => {
+            this._isDraggingPantryOver = false;
+            this._lastPreviewKey = null;
+            this.clearPlacementGuides();
+            this.handleDrop(e);
+        });
+
+        // Node Mouse Move: updates X and Z along the horizontal plane (unclamped across 3D bounds)
         window.addEventListener('mousemove', (e) => {
             if (!this.draggedNode) return;
+
+            const dx = e.clientX - this._pointerDownPos.x;
+            const dy = e.clientY - this._pointerDownPos.y;
+            if (!this._didDragNode && Math.hypot(dx, dy) < 3) {
+                return; // Treat as stationary click until threshold exceeded
+            }
+
+            if (!this._didDragNode) {
+                this._didDragNode = true;
+                if (this.selectedNode !== this.draggedNode) {
+                    this.selectNode(this.draggedNode);
+                }
+            }
 
             const rect = canvas.getBoundingClientRect();
             const mouseX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -885,21 +1171,23 @@ class DeckViewport {
             raycaster.setFromCamera(new THREE.Vector2(mouseX, mouseY), this.camera);
 
             if (raycaster.ray.intersectPlane(this.dragPlane, this.planeIntersect)) {
-                // Move mesh in real-time
-                this.draggedNode.mesh.position.copy(this.planeIntersect);
-
-                // Update Inspector inputs live
-                if (window.updateSelectedNodeInspector) {
-                    window.updateSelectedNodeInspector(this.draggedNode);
-                }
+                const nextPos = this.draggedNode.mesh.position.clone();
+                nextPos.x = Number(this.planeIntersect.x.toFixed(3));
+                nextPos.z = Number(this.planeIntersect.z.toFixed(3));
+                this.syncNodeWorldPosition(this.draggedNode, nextPos, false);
             }
         });
 
-        // Mouse Up (Release Node & Re-enable Camera Orbit)
+        // Single Mouse Up listener (Release Node & Re-enable Camera Orbit)
         window.addEventListener('mouseup', () => {
             if (this.draggedNode) {
+                if (this._didDragNode) {
+                    this._suppressNextClick = true;
+                }
                 this.draggedNode = null;
-                this.controls.enabled = true; // Restore orbit control
+                this._didDragNode = false;
+                this.spatialState.mode = this.selectedNode ? 'node-drag' : null;
+                this.controls.enabled = true;
             }
         });
 
@@ -918,7 +1206,17 @@ class DeckViewport {
         e.preventDefault();
         e.stopPropagation();
 
-        const rawData = e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
+        this._isDraggingPantryOver = false;
+        this.clearDropPreview();
+
+        const rawData =
+            e.dataTransfer?.getData('application/json') ||
+            e.dataTransfer?.getData('text/plain') ||
+            (window._activePantryDragPayload ? JSON.stringify(window._activePantryDragPayload) : '');
+
+        window._activePantryDragPayload = null;
+        this.dropDepthOffset = 0;
+
         if (!rawData || this._isHandlingDrop) return;
 
         this._isHandlingDrop = true;
@@ -957,25 +1255,22 @@ class DeckViewport {
                 }
             }
 
-            const rect = this.renderer.domElement.getBoundingClientRect();
-            const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-            const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-            const raycaster = new THREE.Raycaster();
-            raycaster.setFromCamera(new THREE.Vector2(x, y), this.camera);
-
-            const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-            const targetPoint = new THREE.Vector3();
-            raycaster.ray.intersectPlane(groundPlane, targetPoint);
-
+            const activeZOffset = this.dropDepthOffset || 0;
+            const activeYOffset = this.dropElevationOffset || 0;
+            const baseY = typeof nodeData.position?.y === 'number' ? nodeData.position.y : 0;
+            const yPlane = Number((baseY + activeYOffset).toFixed(3));
+            const targetPoint = this.computeDropPointFromEvent(e, activeZOffset, yPlane);
             nodeData.position = { x: targetPoint.x, y: targetPoint.y, z: targetPoint.z };
+
+            this.dropDepthOffset = 0;
+            this.dropElevationOffset = 0;
 
             const newNode = this.createNodeMesh(nodeData, targetPoint);
             if (newNode) {
                 if (!this.nodes.includes(newNode)) {
                     this.nodes.push(newNode);
                 }
-                // Auto-tether to currently selected or nearest compatible node if not already linked
+
                 const anchorNode = (this.selectedNode && this.selectedNode !== newNode)
                     ? this.selectedNode
                     : this.nodes.find(n => n !== newNode);
@@ -986,7 +1281,15 @@ class DeckViewport {
 
                 window.activeDeckNodes = this.nodes;
                 this.selectNode(newNode);
+                if (typeof this.renderPlacementGuides === 'function') {
+                    this.renderPlacementGuides(newNode, {
+                        color: 0xa855f7,
+                        accentColor: 0xc084fc,
+                        floorY: -80,
+                    });
+                }
             }
+
             console.log("[Deck Drop Success] Spawned and dispatched node:", nodeData.name);
         } catch (err) {
             console.error("Failed to parse and update workspace for dropped item:", err);
@@ -995,6 +1298,10 @@ class DeckViewport {
 
     createNodeMesh(data, position) {
         const nextId = `N-00${this.nodes.length + 1}`;
+        const safePos = position && typeof position.x === 'number'
+            ? position
+            : new THREE.Vector3(data?.x ?? 0, data?.y ?? 0, data?.z ?? 0);
+
         const enrichedData = {
             id: nextId,
             name: data.name || "Custom Node",
@@ -1002,18 +1309,17 @@ class DeckViewport {
             formula: data.formula || "g_\\mu\\nu = \\eta_\\mu\\nu + h_\\mu\\nu",
             fieldIntensity: 1.0,
             spin: data.name && data.name.includes('Kerr') ? 0.85 : 0.0,
-            x: position ? position.x : 0,
-            y: position ? position.y : 0,
-            z: position ? position.z : 0
+            x: safePos.x,
+            y: safePos.y,
+            z: safePos.z
         };
 
-        const geometry = new THREE.SphereGeometry(2.0, 24, 24);//Adjust node size here
+        const geometry = new THREE.SphereGeometry(2.0, 24, 24);
         const material = new THREE.MeshBasicMaterial({ color: NODE_COLORS.DEFAULT, wireframe: true });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.userData = { nodeId: nextId };
 
-        mesh.position.copy(position);
-        mesh.position.y = 0;
+        mesh.position.copy(safePos);
 
         this.scene.add(mesh);
 
@@ -1026,13 +1332,17 @@ class DeckViewport {
         window.nodes = this.nodes.map(n => n.data);
         this.updateNodeCountBadge();
 
-        console.log(`[Deck Drop] Created node ${nextId} (${enrichedData.name})`);
+        console.log(`[Deck Drop] Created node ${nextId} (${enrichedData.name}) at (${safePos.x.toFixed(2)}, ${safePos.y.toFixed(2)}, ${safePos.z.toFixed(2)})`);
 
-        // Return the node object so handleDrop can immediately select/inspect it
         return nodeObj;
     }
 
     handleClick(e) {
+        if (this._suppressNextClick) {
+            this._suppressNextClick = false;
+            return;
+        }
+
         const rect = this.renderer.domElement.getBoundingClientRect();
         const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1045,40 +1355,252 @@ class DeckViewport {
             const clickedMesh = intersects[0].object;
             const matchedNode = this.nodes.find(n => n.mesh === clickedMesh);
             if (matchedNode) {
+                const isSameNode =
+                    this.selectedNode === matchedNode ||
+                    (this.selectedNode?.data?.id && this.selectedNode.data.id === matchedNode.data?.id);
+
+                if (isSameNode) {
+                    this.clearSelection();
+                    if (typeof window.selectNodeForInspection === 'function') {
+                        window.selectNodeForInspection(null);
+                    }
+                    return;
+                }
+
                 this.selectNode(matchedNode);
                 if (typeof window.selectNodeForInspection === 'function') {
                     window.selectNodeForInspection(matchedNode.data.id);
                 }
             }
         } else {
-            this.selectedNode = null;
-            this.resetInspectorUI();
+            this.clearSelection();
             if (typeof window.selectNodeForInspection === 'function') {
                 window.selectNodeForInspection(null);
             }
         }
     }
 
+    initInteractionState() {
+        this.worldFrameLocked = false;
+        this.selectedNodeId = null;
+        this.activeDragNodeId = null;
+    }
+
+    setWorldFrameLocked(locked) {
+        this.worldFrameLocked = Boolean(locked);
+
+        // If you rotate/pan a dedicated world/environment group or floor/grid group,
+        // guard those transforms when this.worldFrameLocked is true.
+        if (this.worldGroup) {
+            this.worldGroup.userData = this.worldGroup.userData || {};
+            this.worldGroup.userData.locked = this.worldFrameLocked;
+        }
+
+        // Optional: disable camera orbit/pan when locking world frame for precision edits,
+        // or keep camera free while preventing model/floor/grid drift.
+        if (this.controls && typeof this.controls.enableRotate === 'boolean') {
+            // Keep camera/inspection usable unless you specifically want orbit frozen too:
+            // this.controls.enableRotate = !this.worldFrameLocked;
+        }
+
+        this.syncWorldLockUI();
+        this.emitStateChange('worldFrameLockChanged', { locked: this.worldFrameLocked });
+    }
+
     selectNode(node) {
-        // Deselect previous node cleanly
+        if (!node) return;
+
         if (this.selectedNode && this.selectedNode !== node) {
             this.restoreNodeColor(this.selectedNode);
         }
 
-        if (this.selectedNode === node) {
-            // Deselect on second click
-            this.restoreNodeColor(node);
-            this.selectedNode = null;
-            if (window.updateSelectedNodeInspector) window.updateSelectedNodeInspector(null);
-            this.resetInspectorUI();
-        } else {
-            // Select new node cleanly
-            this.selectedNode = node;
-            node.mesh.material = new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true });
+        this.selectedNode = node;
+        this.selectedNodeId = String(node?.data?.id ?? node?.id ?? '');
 
-            if (window.updateSelectedNodeInspector) window.updateSelectedNodeInspector(node);
+        if (node.mesh) {
+            node.mesh.material = new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true });
+        }
+
+        if (window.updateSelectedNodeInspector) window.updateSelectedNodeInspector(node);
+        if (typeof this.updateInspectorForNode === 'function') {
             this.updateInspectorForNode(node, "ACTIVE FOCUS");
         }
+
+        if (typeof this.renderPlacementGuides === 'function') {
+            this.renderPlacementGuides(node);
+        }
+    }
+
+    clearSelection() {
+        if (this.selectedNode) {
+            this.restoreNodeColor(this.selectedNode);
+        }
+        this.selectedNode = null;
+        this.selectedNodeId = null;
+
+        if (typeof this.clearPlacementGuides === 'function') {
+            this.clearPlacementGuides();
+        }
+
+        if (window.updateSelectedNodeInspector) window.updateSelectedNodeInspector(null);
+        if (typeof this.resetInspectorUI === 'function') {
+            this.resetInspectorUI();
+        }
+    }
+
+    updatePantryDragPreview(clientX, clientY, wheelDeltaY = 0) {
+        if (!this.renderer || !this.camera) return;
+
+        if (typeof wheelDeltaY === 'number' && wheelDeltaY !== 0) {
+            this._pantryDropDepth = (this._pantryDropDepth || 0) - wheelDeltaY * 0.05;
+        }
+
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+
+        const planeY = typeof this._pantryDropY === 'number' ? this._pantryDropY : 0;
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+        const hit = new THREE.Vector3();
+
+        if (raycaster.ray.intersectPlane(plane, hit)) {
+            const forwardDir = new THREE.Vector3();
+            this.camera.getWorldDirection(forwardDir);
+            if (this._pantryDropDepth) {
+                hit.addScaledVector(forwardDir, this._pantryDropDepth);
+            }
+
+            this._pantryCandidatePos = hit.clone();
+            if (typeof this.renderPlacementGuides === 'function') {
+                this.renderPlacementGuides(this._pantryCandidatePos);
+            }
+        }
+    }
+
+    setNodePinned(nodeId, pinned = true) {
+        if (nodeId == null) return;
+        const targetId = String(nodeId);
+        const deckNode = (this.nodes || []).find((n) => String(n?.data?.id ?? n?.id ?? '') === targetId);
+        if (!deckNode) return;
+
+        const isPinned = Boolean(pinned);
+        deckNode.pinned = isPinned;
+        deckNode.isPinned = isPinned;
+        if (deckNode.data) {
+            deckNode.data.pinned = isPinned;
+        }
+
+        // Zero out velocity if pinning in place
+        if (isPinned && deckNode.velocity) {
+            deckNode.velocity.x = 0;
+            deckNode.velocity.y = 0;
+            deckNode.velocity.z = 0;
+        }
+
+        this.refreshNodeVisualStates();
+        if (typeof this.markDirty === 'function') {
+            this.markDirty('node-pin-changed');
+        }
+        this.emitStateChange('nodePinChanged', { nodeId: targetId, pinned: isPinned });
+    }
+
+    releaseAllPinnedNodes() {
+        let releasedCount = 0;
+        for (const deckNode of this.nodes || []) {
+            const wasPinned = Boolean(deckNode?.pinned ?? deckNode?.isPinned ?? deckNode?.data?.pinned);
+            if (wasPinned) {
+                deckNode.pinned = false;
+                deckNode.isPinned = false;
+                if (deckNode.data) {
+                    deckNode.data.pinned = false;
+                }
+                releasedCount += 1;
+            }
+        }
+
+        // Trigger your existing settlement / spring-back pass if available
+        if (typeof this.triggerSettlementPass === 'function') {
+            this.triggerSettlementPass({ reason: 'release-all-pinned' });
+        }
+
+        this.refreshNodeVisualStates();
+        if (releasedCount > 0 && typeof this.markDirty === 'function') {
+            this.markDirty('release-all-pinned');
+        }
+        this.emitStateChange('allPinnedNodesReleased', { releasedCount });
+        return releasedCount;
+    }
+
+    refreshNodeVisualStates() {
+        for (const deckNode of this.nodes || []) {
+            const id = String(deckNode?.data?.id ?? deckNode?.id ?? '');
+            const isSelected = Boolean(this.selectedNodeId && id === this.selectedNodeId);
+            const isDragging = Boolean(this.activeDragNodeId && id === this.activeDragNodeId);
+            const isPinned = Boolean(deckNode?.pinned ?? deckNode?.isPinned ?? deckNode?.data?.pinned);
+
+            if (deckNode.mesh) {
+                const baseScale = isPinned ? 1.15 : 1.0;
+                const activeBoost = (isSelected || isDragging) ? 1.2 : 1.0;
+                deckNode.mesh.scale.setScalar(baseScale * activeBoost);
+            }
+
+            if (deckNode.mesh?.material?.emissive) {
+                if (isDragging) {
+                    deckNode.mesh.material.emissive.setHex(0x38bdf8);
+                    deckNode.mesh.material.emissiveIntensity = 0.65;
+                } else if (isSelected) {
+                    deckNode.mesh.material.emissive.setHex(0x22d3ee);
+                    deckNode.mesh.material.emissiveIntensity = 0.45;
+                } else if (isPinned) {
+                    deckNode.mesh.material.emissive.setHex(0xf59e0b);
+                    deckNode.mesh.material.emissiveIntensity = 0.3;
+                } else {
+                    deckNode.mesh.material.emissive.setHex(0x000000);
+                    deckNode.mesh.material.emissiveIntensity = 0;
+                }
+            }
+        }
+    }
+
+    bindWorldAndPinControls(root = document) {
+        const lockWorldBtn = root.querySelector('[data-action="toggle-world-lock"], #toggle-world-lock-btn');
+        const pinSelectedBtn = root.querySelector('[data-action="toggle-pin-selected"], #toggle-pin-selected-btn');
+        const releaseAllBtn = root.querySelector('[data-action="release-all-pinned"], #release-all-pinned-btn');
+
+        if (lockWorldBtn) {
+            lockWorldBtn.addEventListener('click', () => {
+                this.setWorldFrameLocked(!this.worldFrameLocked);
+            });
+        }
+
+        if (pinSelectedBtn) {
+            pinSelectedBtn.addEventListener('click', () => {
+                if (!this.selectedNodeId) return;
+                const current = (this.nodes || []).find((n) => String(n?.data?.id ?? n?.id ?? '') === this.selectedNodeId);
+                const currentlyPinned = Boolean(current?.pinned ?? current?.isPinned ?? current?.data?.pinned);
+                this.setNodePinned(this.selectedNodeId, !currentlyPinned);
+            });
+        }
+
+        if (releaseAllBtn) {
+            releaseAllBtn.addEventListener('click', () => {
+                this.releaseAllPinnedNodes();
+            });
+        }
+
+        this.syncWorldLockUI(root);
+    }
+
+    syncWorldLockUI(root = document) {
+        const lockWorldBtn = root.querySelector('[data-action="toggle-world-lock"], #toggle-world-lock-btn');
+        if (!lockWorldBtn) return;
+
+        lockWorldBtn.textContent = this.worldFrameLocked ? 'Unlock World / Frame' : 'Lock World / Frame';
+        lockWorldBtn.setAttribute('aria-pressed', String(Boolean(this.worldFrameLocked)));
+        lockWorldBtn.classList.toggle('is-locked', Boolean(this.worldFrameLocked));
     }
 
     // Helper to restore a node's mesh color based on its persistent theme state
@@ -1588,6 +2110,313 @@ class DeckViewport {
         }
         
     }
+
+    clearDropPreview() {
+        if (!this.dropPreviewGroup) return;
+        while (this.dropPreviewGroup.children.length > 0) {
+            const child = this.dropPreviewGroup.children[0];
+            this.dropPreviewGroup.remove(child);
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach((m) => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
+        }
+        this._lastPreviewKey = '';
+    }
+
+    extractDragPayloadForPreview(e) {
+        try {
+            const dt = e?.dataTransfer;
+            if (dt && typeof dt.getData === 'function') {
+                const raw = dt.getData('application/json') || dt.getData('text/plain');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && !Array.isArray(parsed.nodes) && !Array.isArray(parsed.vertices)) {
+                        return parsed;
+                    }
+                }
+            }
+        } catch (_) {
+            // Browsers often restrict getData() during dragover; fall back to active drag descriptor
+        }
+        return window._activePantryDragPayload || null;
+    }
+
+    syncNodeWorldPosition(node, vec3) {
+        if (!node || !node.mesh || !vec3) return;
+        node.mesh.position.copy(vec3);
+        node.mesh.matrixWorldNeedsUpdate = true;
+
+        if (node.position) {
+            node.position.x = vec3.x;
+            node.position.y = vec3.y;
+            node.position.z = vec3.z;
+        }
+        if (node.data) {
+            node.data.x = vec3.x;
+            node.data.y = vec3.y;
+            node.data.z = vec3.z;
+        }
+
+        if (typeof this.renderPlacementGuides === 'function') {
+            this.renderPlacementGuides(node);
+        }
+        if (window.updateSelectedNodeInspector) {
+            window.updateSelectedNodeInspector(node);
+        }
+        if (this.spatialState?.gloveAdapter && typeof this.spatialState.gloveAdapter.onNodeMove === 'function') {
+            this.spatialState.gloveAdapter.onNodeMove(node, vec3);
+        }
+    }
+    
+    syncNodeWorldPosition(node, vec3, syncDragPlaneY = false) {
+        if (!node || !node.mesh || !vec3) return;
+        node.mesh.position.copy(vec3);
+        node.mesh.matrixWorldNeedsUpdate = true;
+
+        if (node.position) {
+            node.position.x = vec3.x;
+            node.position.y = vec3.y;
+            node.position.z = vec3.z;
+        }
+        if (node.data) {
+            node.data.x = vec3.x;
+            node.data.y = vec3.y;
+            node.data.z = vec3.z;
+        }
+
+        if (syncDragPlaneY && this.dragPlane) {
+            this.dragPlane.setFromNormalAndCoplanarPoint(
+                new THREE.Vector3(0, 1, 0),
+                node.mesh.position
+            );
+        }
+
+        if (typeof this.renderPlacementGuides === 'function') {
+            this.renderPlacementGuides(node);
+        }
+        if (window.updateSelectedNodeInspector) {
+            window.updateSelectedNodeInspector(node);
+        }
+        if (this.spatialState?.gloveAdapter && typeof this.spatialState.gloveAdapter.onNodeMove === 'function') {
+            this.spatialState.gloveAdapter.onNodeMove(node, vec3);
+        }
+    }
+
+    computeDropPointFromEvent(e, zOffset = 0, yPlane = 0) {
+        const canvas = this.renderer?.domElement;
+        if (!canvas || !this.camera) {
+            return new THREE.Vector3(0, yPlane, zOffset);
+        }
+        const rect = canvas.getBoundingClientRect();
+        const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        const ndcY = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -yPlane);
+        const hit = new THREE.Vector3();
+        if (!raycaster.ray.intersectPlane(plane, hit)) {
+            raycaster.ray.at(40, hit);
+        }
+
+        hit.x = Number(hit.x.toFixed(3));
+        hit.y = Number(yPlane.toFixed(3));
+        hit.z = Number((hit.z + (Number(zOffset) || 0)).toFixed(3));
+        return hit;
+    }
+
+    renderDropGuidesAndSettlement(candidateData, rawPoint) {
+        if (!this.scene || !this.dropPreviewGroup || !rawPoint) return;
+        this.clearDropPreview();
+
+        const floorY = -80;
+        const accentHex = candidateData?.color
+            ? parseInt(String(candidateData.color).replace('#', '0x'), 16)
+            : NODE_COLORS.DEFAULT;
+        const safeColor = Number.isFinite(accentHex) ? accentHex : NODE_COLORS.DEFAULT;
+
+        // Lightweight ghost sphere at exact cursor plane coordinate
+        const ghostMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(2.0, 12, 12),
+            new THREE.MeshBasicMaterial({
+                color: safeColor,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.65,
+            })
+        );
+        ghostMesh.position.copy(rawPoint);
+        this.dropPreviewGroup.add(ghostMesh);
+
+        // Identical world-aligned purple guides used on selected nodes
+        if (typeof this.renderPlacementGuides === 'function') {
+            this.renderPlacementGuides(rawPoint, { floorY });
+        }
+
+        this._lastPreviewCoords = {
+            x: Number(rawPoint.x.toFixed(3)),
+            y: Number(rawPoint.y.toFixed(3)),
+            z: Number(rawPoint.z.toFixed(3)),
+            floorY,
+            depthOffset: this.dropDepthOffset,
+        };
+    }
+
+    bindPantryDragTracking() {
+        if (this._pantryDragBound) return;
+        this._pantryDragBound = true;
+
+        document.addEventListener('dragstart', (e) => {
+            const card = e.target?.closest?.('[draggable="true"]');
+            if (!card) return;
+
+            this._isDraggingPantryOver = true;
+            this.dropElevationOffset = 0;
+            this.spatialState.mode = 'pantry-drag';
+
+            // If a card has an explicit JSON data attribute, use it; otherwise match against PANTRY_DRAWER_TEMPLATES
+            const rawAttr = card.getAttribute('data-pantry-json') || card.dataset?.pantryJson;
+            if (rawAttr) {
+                try {
+                    window._activePantryDragPayload = JSON.parse(rawAttr);
+                    return;
+                } catch (_) {
+                    // Fall through to text/template lookup
+                }
+            }
+
+            const labelText = (card.textContent || '').trim().toLowerCase();
+            const matchedTemplate = PANTRY_DRAWER_TEMPLATES.find((tpl) =>
+                labelText.includes(tpl.name.toLowerCase()) ||
+                labelText.includes(tpl.id.replace('pantry-', '').replace(/-/g, ' '))
+            );
+
+            if (matchedTemplate) {
+                window._activePantryDragPayload = {
+                    id: matchedTemplate.id,
+                    name: matchedTemplate.name,
+                    type: matchedTemplate.type,
+                    species: matchedTemplate.species,
+                };
+            } else if (labelText) {
+                window._activePantryDragPayload = {
+                    name: card.textContent.trim().split('\n')[0].trim(),
+                    type: 'TOPOLOGY',
+                };
+            }
+        });
+
+        document.addEventListener('dragend', () => {
+            window._activePantryDragPayload = null;
+            this._isDraggingPantryOver = false;
+            this.clearDropPreview();
+        });
+    }
+
+    initPlacementGuides() {
+        if (!this.scene || this.placementGuideGroup) return;
+        this.placementGuideGroup = new THREE.Group();
+        this.placementGuideGroup.name = 'PlacementGuideGroup';
+        this.scene.add(this.placementGuideGroup);
+    }
+
+    clearPlacementGuides() {
+        if (!this.placementGuideGroup) return;
+        while (this.placementGuideGroup.children.length > 0) {
+            const child = this.placementGuideGroup.children[0];
+            this.placementGuideGroup.remove(child);
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach((m) => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
+        }
+    }
+
+    renderPlacementGuides(source, options = {}) {
+        if (!this.scene) return;
+        if (!this.placementGuideGroup) {
+            this.initPlacementGuides();
+        }
+        this.clearPlacementGuides();
+
+        let worldPos = null;
+        if (source instanceof THREE.Vector3) {
+            worldPos = source.clone();
+        } else if (source?.position instanceof THREE.Vector3) {
+            worldPos = source.position.clone();
+        } else if (source?.mesh?.position instanceof THREE.Vector3) {
+            worldPos = source.mesh.position.clone();
+        }
+
+        if (!worldPos || !Number.isFinite(worldPos.x) || !Number.isFinite(worldPos.y) || !Number.isFinite(worldPos.z)) {
+            return;
+        }
+
+        const floorY = typeof options.floorY === 'number' ? options.floorY : -80;
+        const span = typeof options.span === 'number' ? options.span : 18;
+        const primaryHex = options.color ?? 0xa855f7;
+        const accentHex = options.accentColor ?? 0xc084fc;
+
+        const addWorldSegment = (p1, p2, hex, opacity = 0.8) => {
+            const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            const mat = new THREE.LineBasicMaterial({
+                color: hex,
+                transparent: true,
+                opacity,
+                depthTest: true,
+            });
+            this.placementGuideGroup.add(new THREE.Line(geo, mat));
+        };
+
+        // World X-axis extension line
+        addWorldSegment(
+            new THREE.Vector3(worldPos.x - span, worldPos.y, worldPos.z),
+            new THREE.Vector3(worldPos.x + span, worldPos.y, worldPos.z),
+            primaryHex,
+            0.8
+        );
+
+        // World Z-axis extension line
+        addWorldSegment(
+            new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z - span),
+            new THREE.Vector3(worldPos.x, worldPos.y, worldPos.z + span),
+            accentHex,
+            0.8
+        );
+
+        // World Y-axis drop line down to floor grid (y = -80)
+        const floorPoint = new THREE.Vector3(worldPos.x, floorY, worldPos.z);
+        addWorldSegment(
+            new THREE.Vector3(worldPos.x, Math.min(worldPos.y, floorY), worldPos.z),
+            new THREE.Vector3(worldPos.x, Math.max(worldPos.y, floorY), worldPos.z),
+            primaryHex,
+            0.7
+        );
+
+        // Floor intersection ring aligned to horizontal XZ floor plane
+        const floorRing = new THREE.Mesh(
+            new THREE.RingGeometry(1.5, 2.2, 32),
+            new THREE.MeshBasicMaterial({
+                color: accentHex,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.75,
+            })
+        );
+        floorRing.rotation.x = -Math.PI / 2;
+        floorRing.position.copy(floorPoint);
+        this.placementGuideGroup.add(floorRing);
+    }
     // Clears all nodes and connections from the deck viewport and resets session state
     clearDeck() {
         if (this.nodes && Array.isArray(this.nodes)) {
@@ -2055,16 +2884,6 @@ class DeckViewport {
         this.notifyDeckEdited(`remove_connection:${index}`, { tetherSkipped: false });
     }
 
-    removeConnectionByIndex(index) {
-        const conn = this.connections[index];
-        if (conn && conn.line && this.scene) {
-            this.scene.remove(conn.line);
-            if (conn.line.geometry) conn.line.geometry.dispose();
-            if (conn.line.material) conn.line.material.dispose();
-        }
-        this.connections.splice(index, 1);
-    }
-
     applyBoundaryState(consoleState) {
         if (!consoleState) return;
         this.boundaryState = structuredClone(consoleState);
@@ -2102,6 +2921,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('deck-canvas-container');
     if (container) {
         window.deckViewPort = new DeckViewport('deck-canvas-container');
+        window.deckViewPort.bindCameraLockControl(document);
 
         if (!window.freestyleDeckIntegration) {
             window.freestyleDeckIntegration = new FreestyleDeckIntegration(window.deckViewPort);
@@ -2116,13 +2936,18 @@ window.addEventListener('DOMContentLoaded', () => {
 
         container.addEventListener('dragover', (event) => {
             event.preventDefault();
-            event.dataTransfer.dropEffect = 'copy';
+            if (event.dataTransfer) {
+                event.dataTransfer.dropEffect = 'copy';
+            }
         });
 
         container.addEventListener('drop', (event) => {
             event.preventDefault();
-            if (window.deckViewPort && typeof window.deckViewPort.handleDrop === 'function') {
-                window.deckViewPort.handleDrop(event);
+            if (window.deckViewPort) {
+                window.deckViewPort.bindCameraLockControl(document);
+                if (typeof window.deckViewPort.handleDrop === 'function') {
+                    window.deckViewPort.handleDrop(event);
+                }
             }
         });
     }

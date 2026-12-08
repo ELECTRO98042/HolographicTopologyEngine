@@ -65,6 +65,56 @@
       animation: slideLeft 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    .deck-toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.7rem;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.75);
+    color: #e2e8f0;
+    font: 600 0.75rem/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.deck-toolbar-btn:hover {
+    border-color: rgba(56, 189, 248, 0.65);
+    background: rgba(30, 41, 59, 0.9);
+}
+
+.deck-toolbar-btn:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+.deck-lock-indicator {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: #64748b;
+    box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2);
+}
+
+/* Active / Locked state */
+.deck-toolbar-btn[aria-pressed="true"],
+.deck-toolbar-btn.is-locked,
+.deck-toolbar-btn.active {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.16);
+    color: #fef3c7;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
+.deck-toolbar-btn[aria-pressed="true"] .deck-lock-indicator,
+.deck-toolbar-btn.is-locked .deck-lock-indicator,
+.deck-toolbar-btn.active .deck-lock-indicator {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+}
+
     @keyframes slideRight {
       from {
         opacity: 0;
@@ -161,6 +211,12 @@
     <!-- Clock & State Indicator -->
     <div class="flex items-center space-x-4 text-xs font-mono">
       <div id="sys-time" class="text-slate-400">12:00:00 UTC</div>
+      <button id="deck-camera-lock-btn" type="button" class="deck-toolbar-btn deck-camera-lock-btn"
+        data-action="toggle-camera-lock" aria-pressed="false"
+        title="Lock camera orbit, pan, and zoom so missed node clicks do not shift the floor or world frame">
+        <span class="deck-lock-indicator" aria-hidden="true"></span>
+        <span class="deck-lock-label">Lock Camera</span>
+      </button>
       <button onclick="runDeckTests()"
         class="px-2.5 py-1 bg-slate-900/90 border border-engine-amber/40 hover:border-engine-amber text-engine-amber text-[10px] rounded transition-all shadow-sm">
         RUN TESTS
@@ -515,6 +571,7 @@
     
     </aside>
   </main>
+
   <script type="module" src="js/sessionPropertyStore.js"></script>
   <script>
     // --- LIVE UTC TIMESTAMP CLOCK ---

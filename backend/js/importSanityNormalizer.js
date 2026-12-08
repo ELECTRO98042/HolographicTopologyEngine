@@ -1,3 +1,7 @@
+import {
+    resolveNodePropertiesWithProvenance,
+    buildSettledCommitPayload,
+} from '../physics/freestyleParticleDeckBridge.js';
 // backend/js/importSanityNormalizer.js
 export class ImportSanityNormalizer {
     /**
@@ -108,12 +112,22 @@ export class ImportSanityNormalizer {
             };
         });
 
+        const context = {
+            domainBounds: parsed.domain_bounds ?? null,
+            referenceFrame: parsed.reference_frame ?? 'lab_inertial',
+            metricSpec: parsed.metric_spec ?? null,
+        };
+
+        const provenanceNodes = sanitizedNodes.map((node) =>
+            resolveNodePropertiesWithProvenance(node, sanitizedNodes, edges, context)
+        );
+
         return {
             ...parsed,
             version: parsed.version || '2.9.0',
             coordinate_system: '3D',
             timestamp: new Date().toISOString(),
-            nodes: sanitizedNodes,
+            nodes: provenanceNodes,
             edges: edges, // Ensure sanitized edges array is explicitly included here
             warnings
         };
