@@ -752,21 +752,47 @@ function buildNodeMeshes() {
     scene.add(nodeMesh);
 }
 
-function getNodeLabel(node) {
-    const key = node.id || node.name || 'anonymous';
+function getUniformNodeLabel(node, index = 0) {
+    const data = node?.data || node || {};
+    const id = String(
+        data.id ??
+        node?.id ??
+        data.nodeId ??
+        node?.nodeId ??
+        ''
+    ).trim();
+    if (id) return id;
+    return `Q-${String(index + 1).padStart(3, '0')}`;
+}
+
+function applyUniformHudLabelStyle(el, text) {
+    if (!el) return;
+    if (typeof text === 'string' && el.textContent !== text) {
+        el.textContent = text;
+    }
+    el.style.setProperty('color', '#ffffff', 'important');
+    el.style.setProperty('font', 'bold 14px "Courier New", monospace', 'important');
+    el.style.setProperty('transform', 'translate(0%, -50%)', 'important');
+    el.style.setProperty('margin-left', '14px', 'important');
+}
+
+function getNodeLabel(node, index = 0) {
+    const key = getUniformNodeLabel(node, index);
     let label = nodeLabels.get(key);
     if (label) return label;
 
     const element = document.createElement('div');
     element.className = 'hud-node-label';
     element.style.position = 'absolute';
-    element.style.font = '10px "Courier New", monospace';
-    element.style.color = 'rgba(255,255,255,0.88)';
-    element.style.textShadow = '0 0 6px rgba(0,255,204,0.55)';
+    element.style.font = 'bold 14px "Courier New", monospace';
+    element.style.setProperty('color', '#ffffff', 'important');
+    element.style.textShadow = '0 0 6px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 255, 204, 0.35)';
     element.style.pointerEvents = 'none';
     element.style.whiteSpace = 'nowrap';
-    element.style.transform = 'translate(-50%, -50%)';
+    element.style.transform = 'translate(0%, -50%)';
+    element.style.marginLeft = '14px';
     element.style.zIndex = '20';
+    element.textContent = key;
 
     label = new CSS2DObject(element);
     label.center.set(0, 0.5);
@@ -782,23 +808,34 @@ function updateNodeLabels(nodes, worldScale, visibleSet, resolvedColors) {
     });
 
     nodes.forEach((node, idx) => {
-        const key = node.id || node.name || `node-${idx}`;
+        const key = getUniformNodeLabel(node, idx);
         visibleSet.add(key);
-        const label = getNodeLabel(node);
+        const label = getNodeLabel(node, idx);
+        const el = label.element;
+        if (el && el.textContent !== key) {
+            el.textContent = key;
+        }
+
         label.visible = true;
         const nx = node.position ? node.position.x : (node.x || 0);
         const ny = node.position ? node.position.y : (node.y || 0);
         const nz = node.position ? node.position.z : (node.z || 0);
         label.position.set(
-            nx * worldScale + 8,
-            ny * worldScale + 4,
+            nx * worldScale + 16,
+            ny * worldScale + 2,
             nz * worldScale
         );
-        const el = label.element;
-        const text = (node.data && node.data.name) ? node.data.name : (node.name || node.id || 'N-001');
-        if (el.textContent !== text) el.textContent = text;
+
+        if (el) {
+            if (el.textContent !== key) el.textContent = key;
+            el.style.font = 'bold 14px "Courier New", monospace';
+            el.style.setProperty('color', '#ffffff', 'important');
+            el.style.transform = 'translate(0%, -50%)';
+        }
+
         const c = resolvedColors[idx] || labelColor.set(node.color || '#10b981');
         el.style.color = `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, 0.95)`;
+        applyUniformHudLabelStyle(el, key);
     });
 }
 function resolveSchemaNodeColor(node, palette, speed, isCore, outColor) {
@@ -1217,7 +1254,8 @@ function buildPairList(nodes, edges, worldScale) {
         };
     };
 
-    if (Array.isArray(edges) && edges.length > 0) {
+    const hasExplicitEdges = Array.isArray(edges) && edges.length > 0;
+    if (hasExplicitEdges) {
         const nodeMap = new Map();
         nodes.forEach((n, idx) => {
             if (n.id) nodeMap.set(String(n.id), n);
@@ -1239,6 +1277,7 @@ function buildPairList(nodes, edges, worldScale) {
                 }
             }
         }
+        return pairs;
     }
 
     // Surface proximity-coupled interactions when edges are sparse or omitted
@@ -1340,7 +1379,12 @@ function updateTethers(pairs, time, interpMode, palette, overlays, intensity, no
         } else {
             const nx = -dz / dist;
             const nz = dx / dist;
-            const amplitude = 7.0 * tension * waveScale;
+            const amplitude = 2.5 * tension * waveScale;
+            const qeActive = !!(overlays?.qe || overlays?.quantumEntanglement || palette === 'qe');
+            const worldScale = window.hudConfig?.worldScale ?? 1.0;
+            if (qeTetherManager) {
+                qeTetherManager.update(pairs, simulationTime, qeActive, worldScale);
+            }
             let prevX = ax, prevY = ay, prevZ = az;
 
             for (let s = 1; s <= SEGMENTS_PER_TETHER; s++) {
@@ -2528,15 +2572,17 @@ function animationLoop(timestamp = performance.now()) {
     const liveNodes = window.nodes || [];
     const worldScale = config.worldScale ?? 1.0;
 
-    if (activeTopo && liveNodes.length > 0) {
+    const isLockedOrPaused = Boolean(worldFrameLocked || config.simulationPaused || motionSpeed <= 0);
+    if (activeTopo && liveNodes.length > 0 && !isLockedOrPaused) {
+        const movableNodes = dragNode ? liveNodes.filter((n) => n !== dragNode) : liveNodes;
         if (typeof activeTopo.applyBoundaryForces === 'function') {
-            activeTopo.applyBoundaryForces(liveNodes, dt, worldScale, simulationTime);
+            activeTopo.applyBoundaryForces(movableNodes, dt, worldScale, simulationTime);
         }
         if (typeof window.hudPhysicsStep === 'function') {
             window.hudPhysicsStep();
         }
         if (typeof activeTopo.enforceConstraints === 'function') {
-            activeTopo.enforceConstraints(liveNodes, worldScale);
+            activeTopo.enforceConstraints(movableNodes, worldScale);
         }
     }
 
@@ -2807,7 +2853,7 @@ function animationLoop(timestamp = performance.now()) {
     }
 
     if (qeTetherManager) {
-        qeTetherManager.update(pairs, simulationTime, qeActive);
+        qeTetherManager.update(pairs, simulationTime, qeActive, worldScale);
     }
     window.qeTetherManager = qeTetherManager; // Expose globally for console debugging
 

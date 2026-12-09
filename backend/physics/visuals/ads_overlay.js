@@ -24,6 +24,9 @@ export class AdSOverlay {
         this.group.visible = false;
         this.scene.add(this.group);
 
+        this._smoothRadialRatio = null;
+        this._smoothDomeScale = null;
+
         this.buildManifold();
         this.buildFrameConformingHelpers();
     }
@@ -207,6 +210,8 @@ export class AdSOverlay {
         if (this.active) return;
         this.active = true;
         this.group.visible = true;
+        this._smoothRadialRatio = null;
+        this._smoothDomeScale = null;
     }
 
     disable() {
@@ -237,8 +242,11 @@ export class AdSOverlay {
             nodeStats.maxRadius / safeScale * 1.15,
             85.0
         );
-        const radialRatio = Math.max(0.45, Math.min(1.65, targetExtent / BASE_BOUNDARY_RADIUS));
-
+        const rawRadialRatio = Math.max(0.45, Math.min(1.65, targetExtent / BASE_BOUNDARY_RADIUS));
+        this._smoothRadialRatio = this._smoothRadialRatio === null
+            ? rawRadialRatio
+            : THREE.MathUtils.lerp(this._smoothRadialRatio, rawRadialRatio, 0.12);
+        const radialRatio = this._smoothRadialRatio;
         // Data-driven motion rate from live node speeds & intensity
         const activityFactor = 1.0 + Math.min(1.5, nodeStats.avgSpeed * 0.15);
         const baseAlpha = Math.max(0.1, Math.min(1.0, intensity ?? 1.0));
@@ -300,12 +308,16 @@ export class AdSOverlay {
         this.boundaryRing.material.opacity = 0.12 * baseAlpha;
         this.outerRing.material.opacity = 0.08 * baseAlpha;
         this.bulkMesh.material.opacity = 0.08 * baseAlpha;
-        this.entanglementDome.material.opacity = 0.35 * baseAlpha;
+        this.entanglementDome.material.opacity = 0.20 * baseAlpha;
 
         // Dome scales with node spread and pulses from live node energy + time
-        const domeScaleBase = isToroidal
+        const rawDomeScaleBase = isToroidal
             ? Math.max(0.75, (nodeStats.avgRadius / safeScale) / 140.0)
             : Math.max(0.55, Math.min(1.2, (nodeStats.maxRadius / safeScale) / BASE_DOME_RADIUS));
+        this._smoothDomeScale = this._smoothDomeScale === null
+            ? rawDomeScaleBase
+            : THREE.MathUtils.lerp(this._smoothDomeScale, rawDomeScaleBase, 0.12);
+        const domeScaleBase = this._smoothDomeScale;
         const pulse = domeScaleBase * (1.0 + Math.sin(time * 2.0 * activityFactor) * 0.04);
         this.entanglementDome.scale.set(pulse, pulse, pulse);
         this.entanglementDome.position.y = BASE_DOME_Y * Math.min(1.15, Math.max(0.6, domeScaleBase));

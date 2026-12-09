@@ -52,14 +52,13 @@ export function createQETetherMaterial() {
                 // Traveling energy pulse across the tether length
                 float pulsePos = mod(uTime * uPulseSpeed, 1.0);
                 float pulseDist = abs(vUv.y - pulsePos);
-                float pulse = smoothstep(0.08, 0.0, pulseDist) * 3.5;
+                float pulse = smoothstep(0.08, 0.0, pulseDist) * 0.65;
 
                 // Color blend: Base purple core transitioning to white-hot at the pulse peak
-                vec3 baseGlow = uColor * (0.4 + 0.4 * wave);
-                vec3 pulseColor = mix(baseGlow, vec3(0.9, 1.0, 1.5), pulse);
+                vec3 baseGlow = uColor * (0.25 + 0.30 * wave);
+                vec3 pulseColor = clamp(mix(baseGlow, vec3(0.85, 0.72, 1.0), pulse), 0.0, 1.0);
                 
-                float alpha = clamp(0.25 + 0.45 * wave + pulse, 0.0, 0.95);
-
+                float alpha = clamp(0.10 + 0.16 * wave + pulse * 0.35, 0.0, 0.45);
                 gl_FragColor = vec4(pulseColor, alpha);
             }
         `,

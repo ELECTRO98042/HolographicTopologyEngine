@@ -43,7 +43,7 @@ export class QETetherManager {
                     ? 0.85 + 0.45 * (1.0 - Math.exp(-Math.abs(pair.tension)))
                     : 1.0;
                 const stretchTaper = Math.max(0.65, Math.min(1.25, 140.0 / distance));
-                const radialScale = baseRadialScale * tensionBoost * stretchTaper;
+                const radialScale = baseRadialScale * tensionBoost * stretchTaper * 1.5;
 
                 mesh.scale.set(radialScale, radialScale, distance);
                 mesh.lookAt(this._posB);

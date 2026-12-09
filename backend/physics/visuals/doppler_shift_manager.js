@@ -384,10 +384,6 @@ export class DopplerShiftManager {
                 this.beamMachAttr.setX(beamCount, machRatio);
                 beamCount++;
 
-                this.beamPolarityAttr.setX(beamCount, nodeDopplerPolarity);
-                this.beamMachAttr.setX(beamCount, machRatio);
-                beamCount++;
-
                 refBeamCandidates.push({
                     speed,
                     x, y, z,

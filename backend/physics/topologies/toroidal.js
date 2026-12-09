@@ -182,6 +182,7 @@ export class ToroidalTopology {
 
         for (let i = 0; i < nodePositions.length; i++) {
             const node = nodePositions[i];
+            if (!node || node.isPinned || node.pinned || node.fixed || node === window.selectedNode) continue;
             if (!node) continue;
 
             let x = node.position ? node.position.x : (node.x ?? 0);

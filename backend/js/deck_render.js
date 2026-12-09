@@ -220,8 +220,8 @@ function initAuxiliaryColorKey() {
 
     auxViewport.className = "w-full flex-1 bg-slate-950/90 rounded border border-engine-border/60 p-2.5 overflow-y-auto font-mono text-[10px]";
     auxViewport.innerHTML = `
-        <div id="limbo-staging-panel" class="subsystem-group mb-3 pb-3 border-b border-engine-border/40" style="display: none;">
-            <div class="subsystem-header text-amber-400">STAGING LIMBO (UNCOMMITTED)</div>
+        <div id="limbo-staging-panel" class="subsystem-group mb-3 pb-3 border-b border-engine-border/40 relative z-10" style="display: none; position: relative; clear: both;">
+            <div class="subsystem-header text-amber-400">[MODE: STAGING LIMBO - UNCOMMITTED MODEL]</div>
             <div class="p-2 rounded bg-amber-950/20 border border-amber-500/30 space-y-2">
                 <div id="limbo-status-text" class="text-amber-300 font-semibold">Model in Staging Limbo</div>
                 <div id="limbo-violations-list" class="text-slate-400 space-y-1 max-h-24 overflow-y-auto font-mono"></div>
@@ -331,6 +331,22 @@ function initAuxiliaryColorKey() {
             window.freestyleDeckIntegration.deck = window.deckViewPort;
         }
         window.freestyleDeckIntegration.mountUI();
+
+        const stagingPanel = document.getElementById('limbo-staging-panel');
+        if (stagingPanel) {
+            document.querySelectorAll('div, span, bar, banner').forEach((el) => {
+                if (el === stagingPanel || stagingPanel.contains(el)) return;
+                const txt = (el.textContent || '');
+                if (txt.includes('STAGING LIMBO') && txt.includes('COMMIT MODEL') && el.children.length <= 6) {
+                    el.style.position = 'static';
+                    el.style.top = 'auto';
+                    el.style.left = 'auto';
+                    el.style.right = 'auto';
+                    el.style.zIndex = 'auto';
+                    stagingPanel.appendChild(el);
+                }
+            });
+        }
     }
 }
 
@@ -439,6 +455,49 @@ function applyUnifiedStyling(node, status, code, customTheme = null) {
 
 // Global or class-level guard flag to prevent broadcast echo storms
 let isExternalSync = false;
+
+function getUniformNodeLabel(node, index = 0) {
+    const data = node?.data || node || {};
+    const id = String(
+        data.id ??
+        node?.id ??
+        data.nodeId ??
+        node?.nodeId ??
+        ''
+    ).trim();
+    if (id) return id;
+    return `Q-${String(index + 1).padStart(3, '0')}`;
+}
+
+const LABEL_COLOR_BY_TYPE = {
+    TOPOLOGY: '#38bdf8',
+    MESH: '#38bdf8',
+    METRIC: '#f59e0b',
+    CURVATURE: '#f59e0b',
+    FIELD: '#c084fc',
+    QFT: '#c084fc',
+    BOUNDARY: '#f472b6',
+    HORIZON: '#f472b6',
+    PARTICLE: '#fb923c',
+    QUANTUM: '#fb923c',
+    SUBSYSTEM: '#60a5fa',
+    AUX: '#60a5fa'
+};
+
+function resolveNodeLabelColor(node, material) {
+    const explicit = node?.labelColor || node?.color;
+    if (typeof explicit === 'string' && explicit.trim().length > 0) {
+        return explicit.trim();
+    }
+    const typeKey = String(node?.type || node?.category || node?.role || node?.kind || '').toUpperCase();
+    if (LABEL_COLOR_BY_TYPE[typeKey]) {
+        return LABEL_COLOR_BY_TYPE[typeKey];
+    }
+    if (material && material.color && typeof material.color.getHexString === 'function') {
+        return `#${material.color.getHexString()}`;
+    }
+    return '#e2e8f0';
+}
 class DeckViewport {
     constructor(containerId) {
         this.container = document.getElementById(containerId);
@@ -659,26 +718,39 @@ class DeckViewport {
         };
     }
     // Helper to render HTML/Canvas text labels over Three.js nodes
-    createNodeLabel(text, colorHex = '#ffffff') {
+    createNodeLabel(text, colorHex = '#ffffff', nodeRadius = 2.0, rightGap = 2.0) {
         const canvas = document.createElement('canvas');
-        canvas.width = 512;  // Doubled for higher resolution
+        canvas.width = 512; // Doubled for higher resolution
         canvas.height = 128; // Doubled for higher resolution
         const ctx = canvas.getContext('2d');
 
-        // ... background & styling ...
-
-        ctx.font = 'Bold 56px "Courier New", monospace'; // Increased font size
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.font = 'Bold 48px "Courier New", monospace'; // Increased font size
         ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(text, 256, 64); // Centered on new canvas dimensions
+        ctx.fillText(String(text ?? ''), 16, 64); // Left-aligned inside canvas for right-side node placement
 
         const texture = new THREE.CanvasTexture(canvas);
-        const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true });
+        texture.needsUpdate = true;
+        const spriteMaterial = new THREE.SpriteMaterial({
+            map: texture,
+            color: 0xffffff,
+            transparent: true,
+            depthWrite: false
+        });
         const sprite = new THREE.Sprite(spriteMaterial);
 
-        sprite.scale.set(24, 8.0, 1); // Scaled up in 3D space to match the larger nodes
-        sprite.position.set(0, 8.0, 0); // Positioned slightly higher above the larger sphere
+        const scaleX =48;
+        const scaleY =11;
+        const safeRadius = typeof nodeRadius === 'number' && Number.isFinite(nodeRadius) ? nodeRadius : 2.0;
+        const safeGap = typeof rightGap === 'number' && Number.isFinite(rightGap) ? rightGap : 4.0;
+
+        sprite.scale.set(scaleX, scaleY, 1);
+        sprite.position.set(safeRadius + safeGap + scaleX * 0.5, 0, 0);
+        sprite.userData.isNodeLabelSprite = true;
+        sprite.userData.nodeRadius = safeRadius;
+        sprite.userData.rightGap = safeGap;
 
         return sprite;
     }
@@ -734,7 +806,29 @@ class DeckViewport {
             mesh.userData = { nodeId: nodeData.id, index: index };
             mesh.position.copy(pos);
 
-            const labelSprite = this.createNodeLabel(nodeData.name, n.color || '#00f0ff');
+            const labelText = getUniformNodeLabel(n, index);
+
+            const typeColorMap = {
+                TOPOLOGY_NODE: '#38bdf8',
+                METRIC_NODE: '#f59e0b',
+                FIELD_NODE: '#c084fc',
+                BOUNDARY_NODE: '#f472b6',
+                PARTICLE_NODE: '#fb923c',
+                SUBSYSTEM_NODE: '#60a5fa'
+            };
+            const rawType = String(nodeData.type || nodeData.category || '').toUpperCase();
+            const colorHex =
+                (typeof n.color === 'string' && n.color.trim().length > 0)
+                    ? n.color.trim()
+                    : (typeColorMap[rawType] || '#e2e8f0');
+                mesh.children
+                .filter((child) => child.isSprite)
+                .forEach((child) => {
+                    mesh.remove(child);
+                    if (child.material?.map) child.material.map.dispose();
+                    if (child.material) child.material.dispose();
+                });
+            const labelSprite = this.createNodeLabel(labelText, colorHex, 1.8, 2.0);
             mesh.add(labelSprite);
 
             this.scene.add(mesh);
@@ -869,6 +963,7 @@ class DeckViewport {
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.05;
+        this.controls.enableZoom = true;
         this.controls.target.set(0, 0, 0);
 
         this.scene = new THREE.Scene();
@@ -967,6 +1062,10 @@ class DeckViewport {
             mesh.userData = { nodeId: item.data.id };
             mesh.position.copy(item.position);
 
+            const defaultLabelColor = resolveNodeLabelColor(item.data, material);
+            const defaultLabel = this.createNodeLabel(item.data.id, defaultLabelColor, 2.0, 2.0);
+            mesh.add(defaultLabel);
+
             this.scene.add(mesh);
             const nodeObj = { data: item.data, mesh };
             this.nodes.push(nodeObj);
@@ -997,9 +1096,38 @@ class DeckViewport {
         this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         this.planeIntersect = new THREE.Vector3();
         this.bindPantryDragTracking();
-        this._isDraggingPantryOver = true;
+        this._isDraggingPantryOver = false;
 
         canvas.addEventListener('click', (e) => this.handleClick(e));
+
+        canvas.addEventListener('contextmenu', (e) => {
+            if (!this.selectedNode || !Array.isArray(this.nodes) || this.nodes.length === 0) {
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+            const ndcY = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+
+            const candidateMeshes = this.nodes
+                .filter((n) => n !== this.selectedNode && n?.mesh)
+                .map((n) => n.mesh);
+
+            const hits = raycaster.intersectObjects(candidateMeshes, false);
+            if (!hits.length) return;
+
+            const targetNode = this.nodes.find((n) => n.mesh === hits[0].object);
+            if (!targetNode || targetNode === this.selectedNode) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            this._suppressNextClick = true;
+
+            this.openNodeContextMenu(targetNode, e.clientX, e.clientY);
+        });
 
         // Node Mouse Down (Check for Node Grab vs Camera Rotate)
         canvas.addEventListener('mousedown', (e) => {
@@ -1029,6 +1157,48 @@ class DeckViewport {
                 }
             }
         });
+
+        canvas.addEventListener('contextmenu', (e) => {
+            if (!this.selectedNode || !Array.isArray(this.nodes) || this.nodes.length === 0) {
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+            const ndcY = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
+
+            const candidateMeshes = this.nodes
+                .filter((n) => n !== this.selectedNode && n?.mesh)
+                .map((n) => n.mesh);
+
+            const hits = raycaster.intersectObjects(candidateMeshes, false);
+            if (!hits.length) return;
+
+            const targetNode = this.nodes.find((n) => n.mesh === hits[0].object);
+            if (!targetNode || targetNode === this.selectedNode) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            this._suppressNextClick = true;
+
+            this.openNodeContextMenu(targetNode, e.clientX, e.clientY);
+            const hasExistingTether = this.findConnectionBetween(this.selectedNode, targetNode) !== -1;
+            const tetherOption = hasExistingTether
+                ? { id: 'remove-tether', label: '2. Remove Tether' }
+                : { id: 'tether-node', label: '2. Tether Node' };
+
+            const menuItems = [
+                { id: 'select-node', label: '1. Select Node' },
+                tetherOption,
+                { id: 'remove-node', label: '3. Remove Node' },
+                { id: 'exit', label: '4. Exit' },
+            ];
+        });
+
+        
 
         canvas.addEventListener('dragenter', (e) => {
             e.preventDefault();
@@ -1101,10 +1271,21 @@ class DeckViewport {
         window.addEventListener(
             'wheel',
             (e) => {
-                const isPantryDrag = Boolean(this._isDraggingPantryOver || window._activePantryDragPayload);
-                const activeNode = this.draggedNode || this.selectedNode;
+                if (this.cameraLocked) {
+                    return;
+                }
 
-                if (!isPantryDrag && !activeNode) return;
+                if (this.controls && this.controls.enableZoom === false) {
+                    this.controls.enableZoom = true;
+                }
+
+                const isPantryDrag = Boolean(this._isDraggingPantryOver && window._activePantryDragPayload);
+                const isDraggingNode = Boolean(this.draggedNode);
+                const isHeightModifier = Boolean(e.altKey && this.selectedNode);
+
+                if (!isPantryDrag && !isDraggingNode && !isHeightModifier) {
+                    return;
+                }
 
                 e.preventDefault();
                 e.stopPropagation();
@@ -1129,10 +1310,11 @@ class DeckViewport {
                     return;
                 }
 
-                if (activeNode?.mesh) {
-                    const nextPos = activeNode.mesh.position.clone();
+                const heightTargetNode = this.draggedNode || (e.altKey ? this.selectedNode : null);
+                if (heightTargetNode?.mesh) {
+                    const nextPos = heightTargetNode.mesh.position.clone();
                     nextPos.y = Number((nextPos.y + deltaY).toFixed(3));
-                    this.syncNodeWorldPosition(activeNode, nextPos, true);
+                    this.syncNodeWorldPosition(heightTargetNode, nextPos, true);
                 }
             },
             { passive: false, capture: true }
@@ -1186,7 +1368,7 @@ class DeckViewport {
                 }
                 this.draggedNode = null;
                 this._didDragNode = false;
-                this.spatialState.mode = this.selectedNode ? 'node-drag' : null;
+                this.spatialState.mode = null;
                 this.controls.enabled = true;
             }
         });
@@ -1320,6 +1502,10 @@ class DeckViewport {
         mesh.userData = { nodeId: nextId };
 
         mesh.position.copy(safePos);
+
+        const createdLabelColor = resolveNodeLabelColor(enrichedData, material);
+        const createdLabel = this.createNodeLabel(nextId, createdLabelColor, 2.0, 2.0);
+        mesh.add(createdLabel);
 
         this.scene.add(mesh);
 
@@ -1544,23 +1730,41 @@ class DeckViewport {
             if (deckNode.mesh) {
                 const baseScale = isPinned ? 1.15 : 1.0;
                 const activeBoost = (isSelected || isDragging) ? 1.2 : 1.0;
-                deckNode.mesh.scale.setScalar(baseScale * activeBoost);
-            }
+                const userScaleVec = deckNode.mesh.userData?.formulaScale;
+                const fx = userScaleVec?.x ?? 1.0;
+                const fy = userScaleVec?.y ?? 1.0;
+                const fz = userScaleVec?.z ?? 1.0;
+                const sx = fx * baseScale * activeBoost;
+                const sy = fy * baseScale * activeBoost;
+                const sz = fz * baseScale * activeBoost;
 
-            if (deckNode.mesh?.material?.emissive) {
-                if (isDragging) {
-                    deckNode.mesh.material.emissive.setHex(0x38bdf8);
-                    deckNode.mesh.material.emissiveIntensity = 0.65;
-                } else if (isSelected) {
-                    deckNode.mesh.material.emissive.setHex(0x22d3ee);
-                    deckNode.mesh.material.emissiveIntensity = 0.45;
-                } else if (isPinned) {
-                    deckNode.mesh.material.emissive.setHex(0xf59e0b);
-                    deckNode.mesh.material.emissiveIntensity = 0.3;
-                } else {
-                    deckNode.mesh.material.emissive.setHex(0x000000);
-                    deckNode.mesh.material.emissiveIntensity = 0;
-                }
+                deckNode.mesh.scale.set(sx, sy, sz);
+
+                const safeSx = Math.max(0.001, sx);
+                const safeSy = Math.max(0.001, sy);
+                const fixedLabelWidth = 36;
+                const fixedLabelHeight = 9;
+
+                deckNode.mesh.children.forEach((child) => {
+                    if (child.isSprite) {
+                        child.scale.set(
+                            fixedLabelWidth / safeSx,
+                            fixedLabelHeight / safeSy,
+                            1
+                        );
+                        const nodeRadius = typeof child.userData?.nodeRadius === 'number'
+                            ? child.userData.nodeRadius
+                            : 2.0;
+                        const rightGap = typeof child.userData?.rightGap === 'number'
+                            ? child.userData.rightGap
+                            : 2.0;
+                        child.position.set(
+                            (nodeRadius + rightGap + fixedLabelWidth * 0.5) / safeSx,
+                            0,
+                            0
+                        );
+                    }
+                });
             }
         }
     }
@@ -1896,7 +2100,9 @@ class DeckViewport {
                     evalApply("PASSED", "STATUS_04_MINKOWSKI_STABLE", "emerald");
 
                     const scaleFactor = Math.max(0.4, (t + x) * 0.3);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates(); 
 
                     // --- 2. SCHWARZSCHILD GEOMETRY (1.1) ---
                 } else if (type === 'METRIC' && name.includes('Schwarzschild')) {
@@ -1914,8 +2120,10 @@ class DeckViewport {
                         resultText = `${g00.toFixed(3)} (g_00 factor)`;
                         evalApply("PASSED", "STATUS_01_SCHWARZSCHILD_STABLE", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, r * 0.4);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    const scaleFactor = Math.max(0.4, Math.min(4.0, r * 0.5));
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 3. KERR ROTATING BLACK HOLE (1.1) ---
                 } else if (type === 'METRIC' && name.includes('Kerr')) {
@@ -1937,7 +2145,9 @@ class DeckViewport {
                         evalApply("PASSED", "STATUS_02_KERR_CENSORED", "emerald");
                     }
                     const scaleFactor = Math.max(0.4, M * 0.6);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 4. FLRW COSMOLOGICAL METRIC (1.1) ---
                 } else if (type === 'METRIC' && name.includes('FLRW')) {
@@ -1955,7 +2165,9 @@ class DeckViewport {
                         evalApply("PASSED", "STATUS_03_COSMIC_EXPANSION", "emerald");
                     }
                     const scaleFactor = Math.max(0.4, aScale * 0.6);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 5. BTZ ROTATING BLACK HOLE (1.1) ---
                 } else if (type === 'METRIC' && name.includes('BTZ')) {
@@ -1974,7 +2186,9 @@ class DeckViewport {
                         evalApply("PASSED", "STATUS_00_PASSED", "emerald");
                     }
                     const scaleFactor = Math.max(0.4, r * 0.6);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 6. ANTI-DE SITTER (AdS) BULK (1.1) ---
                 } else if (type === 'METRIC' && name.includes('AdS')) {
@@ -1993,7 +2207,9 @@ class DeckViewport {
                         evalApply("PASSED", "STATUS_05_ADS_BULK_STABLE", "emerald");
                     }
                     const scaleFactor = Math.max(0.4, (1.0 / Math.max(0.1, z)) * 0.5);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 7. DE SITTER (dS) SPACE (1.1) ---
                 } else if (type === 'METRIC' && name.includes('de Sitter')) {
@@ -2009,7 +2225,9 @@ class DeckViewport {
                         evalApply("PASSED", "STATUS_06_DS_CAUSAL_HORIZON", "emerald");
                     }
                     const scaleFactor = Math.max(0.4, t * 0.5);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 8. REISSNER-NORDSTRÖM CHARGED BH (1.1) ---
                 } else if (type === 'METRIC' && name.includes('Reissner')) {
@@ -2028,7 +2246,9 @@ class DeckViewport {
                         evalApply("PASSED", "STATUS_07_CHARGED_HORIZON", "emerald");
                     }
                     const scaleFactor = Math.max(0.4, r * 0.5);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 9. SECTION 1.3 EXCEPTIONS (AdS/CFT Boundary, Chern-Simons, Ryu-Takayanagi, Entanglement Wedge) ---
                 } else if (name.includes('AdS') || name.includes('Chern-Simons') || name.includes('Ryu-Takayanagi') || name.includes('Entanglement Wedge') || name.includes('Bulk-Boundary') || name.includes('Modular Hamiltonian')) {
@@ -2037,7 +2257,9 @@ class DeckViewport {
                     resultText = `${actionVal.toFixed(4)} (Topological Invariant)`;
                     evalApply("PASSED", "STATUS_20_TOPOLOGICAL_INVARIANT", "dual-violet-green");
                     const scaleFactor = 0.6 + (k * 0.08);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 10. SCALAR HIGGS POTENTIAL (1.2) ---
                 } else if (name.includes('Higgs')) {
@@ -2055,8 +2277,10 @@ class DeckViewport {
                         resultText = `${vev.toFixed(3)} (VEV v)`;
                         evalApply("PASSED", "STATUS_12_VACUUM_EXPECTATION", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, Math.abs(mu) * 0.5);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    const scaleFactor = Math.max(0.4, Math.min(4.0, r * 0.5));
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
 
                     // --- 11. GENERAL GAUGE & POTENTIALS / CORRELATORS FALLBACK (1.2 & 1.3) ---
                 } else {
@@ -2065,7 +2289,9 @@ class DeckViewport {
                     resultText = `${correlatorVal.toFixed(5)} (Gauge Invariant)`;
                     evalApply("PASSED", "STATUS_13_GAUGE_FIELD_ACTIVE", "emerald");
                     const scaleFactor = 0.5 + (delta * 0.25);
-                    node.mesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
+                    this.refreshNodeVisualStates();
                 }
                 const activeParams = {};
                 document.querySelectorAll('#inspector-body input[id^="eval-param-"]').forEach((inp) => {
@@ -2417,6 +2643,97 @@ class DeckViewport {
         floorRing.position.copy(floorPoint);
         this.placementGuideGroup.add(floorRing);
     }
+
+    findConnectionBetween(nodeA, nodeB) {
+        if (!nodeA || !nodeB || !Array.isArray(this.connections)) return -1;
+        return this.connections.findIndex(
+            (c) =>
+                (c.nodeA === nodeA && c.nodeB === nodeB) ||
+                (c.nodeA === nodeB && c.nodeB === nodeA)
+        );
+    }
+
+    removeTetherBetween(nodeA, nodeB) {
+        const idx = this.findConnectionBetween(nodeA, nodeB);
+        if (idx === -1) return false;
+        this.removeConnectionByIndex(idx);
+        return true;
+    }
+
+    removeNodeById(nodeId) {
+        const index = this.nodes.findIndex(
+            (n) => (n.data ? n.data.id : n.id) === nodeId
+        );
+        if (index === -1) return;
+
+        const targetNode = this.nodes[index];
+
+        // 1. Remove every tether attached to this node only
+        if (Array.isArray(this.connections) && this.connections.length > 0) {
+            for (let i = this.connections.length - 1; i >= 0; i--) {
+                const conn = this.connections[i];
+                if (!conn) continue;
+                if (conn.nodeA === targetNode || conn.nodeB === targetNode) {
+                    if (conn.line && this.scene) {
+                        this.scene.remove(conn.line);
+                        if (conn.line.geometry) conn.line.geometry.dispose();
+                        if (conn.line.material) conn.line.material.dispose();
+                    }
+                    this.connections.splice(i, 1);
+                }
+            }
+        }
+
+        // 2. If the deleted node happened to be selected, clear selection & guides cleanly
+        if (this.selectedNode === targetNode) {
+            this.selectedNode = null;
+            this.selectedNodeId = null;
+            if (typeof this.clearPlacementGuides === 'function') {
+                this.clearPlacementGuides();
+            }
+            if (window.updateSelectedNodeInspector) {
+                window.updateSelectedNodeInspector(null);
+            }
+        }
+
+        // 3. Dispose child sprites, mesh geometry, and material in Freestyle Deck scene
+        if (targetNode.mesh) {
+            targetNode.mesh.traverse((obj) => {
+                if (obj !== targetNode.mesh) {
+                    if (obj.material?.map) obj.material.map.dispose();
+                    if (obj.material) obj.material.dispose();
+                    if (obj.geometry) obj.geometry.dispose();
+                }
+            });
+            if (this.scene) {
+                this.scene.remove(targetNode.mesh);
+            }
+            if (targetNode.mesh.geometry) targetNode.mesh.geometry.dispose();
+            if (targetNode.mesh.material) {
+                if (Array.isArray(targetNode.mesh.material)) {
+                    targetNode.mesh.material.forEach((m) => m.dispose());
+                } else {
+                    targetNode.mesh.material.dispose();
+                }
+            }
+            if (Array.isArray(window.nodeMeshes)) {
+                window.nodeMeshes = window.nodeMeshes.filter((m) => m !== targetNode.mesh);
+            }
+        }
+
+        // 4. Remove from Freestyle Deck node list & local deck globals
+        this.nodes.splice(index, 1);
+        window.activeDeckNodes = this.nodes;
+        window.nodes = this.nodes.map((n) => n.data);
+        if (targetNode.data?.id && window.sessionPropertyStore?.nodesById) {
+            window.sessionPropertyStore.nodesById.delete(targetNode.data.id);
+        }
+
+        this.updateNodeCountBadge();
+        this.notifyDeckEdited(`remove_node:${nodeId}`, { tetherSkipped: false });
+    }
+
+
     // Clears all nodes and connections from the deck viewport and resets session state
     clearDeck() {
         if (this.nodes && Array.isArray(this.nodes)) {
@@ -2882,6 +3199,178 @@ class DeckViewport {
         }
         this.connections.splice(index, 1);
         this.notifyDeckEdited(`remove_connection:${index}`, { tetherSkipped: false });
+    }
+
+    executeNodeContextAction(actionId, targetNode) {
+        this.closeNodeContextMenu();
+        if (!targetNode) return;
+
+        const sourceNode = this.selectedNode;
+
+        switch (actionId) {
+            case 'select-node': {
+                this.selectNode(targetNode);
+                if (typeof window.selectNodeForInspection === 'function' && targetNode.data?.id) {
+                    window.selectNodeForInspection(targetNode.data.id);
+                }
+                break;
+            }
+
+            case 'tether-node': {
+                if (!sourceNode || sourceNode === targetNode) break;
+                if (this.findConnectionBetween(sourceNode, targetNode) !== -1) break;
+
+                const typeA = sourceNode.data?.type;
+                const typeB = targetNode.data?.type;
+                if (this.checkBondValidity(typeA, typeB)) {
+                    this.createConnectionLine(sourceNode, targetNode);
+                    this.notifyDeckEdited(`tether_nodes:${sourceNode.data?.id}->${targetNode.data?.id}`, {
+                        tetherSkipped: false,
+                    });
+                }
+                break;
+            }
+
+            case 'remove-tether': {
+                if (!sourceNode || sourceNode === targetNode) break;
+                this.removeTetherBetween(sourceNode, targetNode);
+                break;
+            }
+
+            case 'remove-node': {
+                const nodeId = targetNode.data ? targetNode.data.id : targetNode.id;
+                if (nodeId !== undefined) {
+                    this.removeNodeById(nodeId);
+                }
+                break;
+            }
+
+            case 'exit':
+            default:
+                break;
+        }
+    }
+
+    openNodeContextMenu(targetNode, clientX, clientY) {
+        this.closeNodeContextMenu();
+        if (!targetNode || !this.selectedNode || targetNode === this.selectedNode) return;
+
+        const hasExistingTether = this.findConnectionBetween(this.selectedNode, targetNode) !== -1;
+        const tetherOption = hasExistingTether
+            ? { id: 'remove-tether', label: '2. Remove Tether' }
+            : { id: 'tether-node', label: '2. Tether Node' };
+
+        const options = [
+            { id: 'select-node', label: '1. Select Node' },
+            tetherOption,
+            { id: 'remove-node', label: '3. Remove Node' },
+            { id: 'exit', label: '4. Exit' },
+        ];
+
+        const menu = document.createElement('div');
+        menu.id = 'deck-node-context-menu';
+        menu.style.position = 'fixed';
+        menu.style.left = `${clientX}px`;
+        menu.style.top = `${clientY}px`;
+        menu.style.zIndex = '9999';
+        menu.style.minWidth = '168px';
+        menu.style.padding = '4px';
+        menu.style.borderRadius = '6px';
+        menu.style.background = 'rgba(15, 23, 42, 0.96)';
+        menu.style.border = '1px solid rgba(56, 189, 248, 0.45)';
+        menu.style.boxShadow = '0 10px 25px rgba(0, 0, 0, 0.65)';
+        menu.style.fontFamily = 'monospace';
+        menu.style.fontSize = '11px';
+        menu.style.color = '#e2e8f0';
+
+        const header = document.createElement('div');
+        header.textContent = `TARGET: ${targetNode.data?.id || targetNode.data?.name || 'NODE'}`;
+        header.style.padding = '4px 8px';
+        header.style.fontSize = '9px';
+        header.style.color = '#94a3b8';
+        header.style.borderBottom = '1px solid rgba(148, 163, 184, 0.2)';
+        header.style.marginBottom = '2px';
+        menu.appendChild(header);
+
+        options.forEach((opt) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = opt.label;
+            btn.style.display = 'block';
+            btn.style.width = '100%';
+            btn.style.textAlign = 'left';
+            btn.style.padding = '6px 8px';
+            btn.style.border = 'none';
+            btn.style.borderRadius = '4px';
+            btn.style.background = 'transparent';
+            btn.style.color = opt.id === 'remove-node' ? '#fca5a5' : '#e2e8f0';
+            btn.style.cursor = 'pointer';
+
+            btn.addEventListener('mouseenter', () => {
+                btn.style.background = 'rgba(56, 189, 248, 0.16)';
+            });
+            btn.addEventListener('mouseleave', () => {
+                btn.style.background = 'transparent';
+            });
+            btn.addEventListener('mousedown', (ev) => {
+                ev.stopPropagation();
+            });
+            btn.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._suppressNextClick = true;
+                this.executeNodeContextAction(opt.id, targetNode);
+            });
+
+            menu.appendChild(btn);
+        });
+
+        document.body.appendChild(menu);
+
+        // Clamp inside viewport bounds if near right/bottom edges
+        const rect = menu.getBoundingClientRect();
+        const pad = 8;
+        if (rect.right > window.innerWidth - pad) {
+            menu.style.left = `${Math.max(pad, window.innerWidth - rect.width - pad)}px`;
+        }
+        if (rect.bottom > window.innerHeight - pad) {
+            menu.style.top = `${Math.max(pad, window.innerHeight - rect.height - pad)}px`;
+        }
+
+        this._nodeContextMenuEl = menu;
+
+        this._onContextMenuOutsideDown = (ev) => {
+            if (this._nodeContextMenuEl && !this._nodeContextMenuEl.contains(ev.target)) {
+                this._suppressNextClick = true;
+                this.closeNodeContextMenu();
+            }
+        };
+        this._onContextMenuKeyDown = (ev) => {
+            if (ev.key === 'Escape') {
+                ev.preventDefault();
+                this.closeNodeContextMenu();
+            }
+        };
+
+        document.addEventListener('mousedown', this._onContextMenuOutsideDown, true);
+        window.addEventListener('keydown', this._onContextMenuKeyDown);
+    }
+
+    closeNodeContextMenu() {
+        if (this._onContextMenuOutsideDown) {
+            document.removeEventListener('mousedown', this._onContextMenuOutsideDown, true);
+            this._onContextMenuOutsideDown = null;
+        }
+        if (this._onContextMenuKeyDown) {
+            window.removeEventListener('keydown', this._onContextMenuKeyDown);
+            this._onContextMenuKeyDown = null;
+        }
+        if (this._nodeContextMenuEl) {
+            if (this._nodeContextMenuEl.parentNode) {
+                this._nodeContextMenuEl.parentNode.removeChild(this._nodeContextMenuEl);
+            }
+            this._nodeContextMenuEl = null;
+        }
     }
 
     applyBoundaryState(consoleState) {
