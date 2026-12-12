@@ -6,6 +6,12 @@ export class IntegratedInformationCalculator {
         // Transition probability matrix or state history buffer for causal analysis
         this.stateHistory = [];
         this.maxHistoryLength = 10;
+        this.provenance = "reduced_order";
+        this.lastDiagnostics = {
+            provenance: "reduced_order",
+            modelType: "bond_dispersion_density_heuristic",
+            historyLength: 0,
+        };
     }
 
     // Record system states over time to evaluate effective information and cause-effect repertoires
@@ -47,6 +53,13 @@ export class IntegratedInformationCalculator {
         // Core Phi approximation: Integrated whole greater than sum of parts
         this.phiValue = differentiation * densityFactor * 10.0;
         this.causalDensity = densityFactor;
+        this.lastDiagnostics = {
+            provenance: "reduced_order",
+            modelType: "bond_dispersion_density_heuristic",
+            historyLength: this.stateHistory.length,
+            differentiation,
+            causalDensity: densityFactor,
+        };
 
         return this.phiValue;
     }

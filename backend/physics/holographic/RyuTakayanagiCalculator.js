@@ -6,6 +6,7 @@ class RyuTakayanagiCalculator {
     constructor(options = {}) {
         this.newtonConstant = options.newtonConstant || 1.0;
         this.AdSRadius = options.AdSRadius || 1.0;
+        this.provenance = "analytic_spherical_ads4";
     }
 
     /**

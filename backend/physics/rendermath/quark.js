@@ -144,7 +144,11 @@ export function evaluateQuarkField({
     particle: "quark",
     spec,
     color: COLOR_STATES[colorIndex] ?? "red",
+    provenance: "visual_amplitude",
+    length_unit: "fm",
+    confinement_radius_fm: Math.max(confinementRadiusFm, 1e-6),
     radius: r,
+    visual_amplitude: profileAmplitude,
     amplitude: profileAmplitude,
     complex_state: {
       re: profileAmplitude * Math.cos(theta),

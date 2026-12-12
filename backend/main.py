@@ -28,6 +28,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from backend.compute_engine import (
+    PROVENANCE_STATUSES,
     compute_model_geometry_suite,
     configure_jax_precision,
     make_provenance,
@@ -876,21 +877,30 @@ class PipelineAuthority:
                     p_diff = float(current["nodes"][j]["phase"]) - float(current["nodes"][i]["phase"])
                     coupling_drive[i] += w * math.sin(p_diff)
 
+            hbar_c_gev_fm = 0.1973269804
             updated_nodes: List[Dict[str, Any]] = []
             delta_t = float(advance_steps) * float(dt)
             for idx, node in enumerate(current["nodes"]):
                 n_copy = dict(node)
                 base_phase = _finite_float(node.get("phase"), 0.0)
-                omega = _finite_float(node.get("energy"), 1.0)
+                raw_energy = node.get("energy")
+                if _is_finite_number(raw_energy):
+                    omega = float(raw_energy) / hbar_c_gev_fm
+                else:
+                    omega = 1.0
                 new_phase = (base_phase + delta_t * (omega + float(coupling_drive[idx]))) % (2.0 * math.pi)
                 n_copy["phase"] = _finite_float(new_phase, 0.0)
                 if isinstance(node.get("momentum"), list) and len(node["momentum"]) >= 3:
                     pos = list(node["position"])
                     mom = list(node["momentum"])
+                    energy_val = float(raw_energy) if (_is_finite_number(raw_energy) and abs(float(raw_energy)) > 1e-12) else None
+                    vx = (mom[0] / energy_val) if energy_val is not None else mom[0]
+                    vy = (mom[1] / energy_val) if energy_val is not None else mom[1]
+                    vz = (mom[2] / energy_val) if energy_val is not None else mom[2]
                     n_copy["position"] = [
-                        _finite_float(pos[0] + mom[0] * delta_t, pos[0]),
-                        _finite_float(pos[1] + mom[1] * delta_t, pos[1]),
-                        _finite_float(pos[2] + mom[2] * delta_t, pos[2]),
+                        _finite_float(pos[0] + vx * delta_t, pos[0]),
+                        _finite_float(pos[1] + vy * delta_t, pos[1]),
+                        _finite_float(pos[2] + vz * delta_t, pos[2]),
                     ]
                 updated_nodes.append(n_copy)
 

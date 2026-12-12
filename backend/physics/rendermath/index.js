@@ -15,6 +15,13 @@ import { TAU_SPEC, evaluateTauState } from './tau.js';
 import { VacuumFluctuationsRenderer } from './vacuumFluctuations.js';
 import { W_BOSON_SPEC, evaluateWBosonState } from './wBoson.js';
 import { Z_BOSON_SPEC, evaluateZBosonState } from './zBoson.js';
+import { 
+    YANG_MILLS_REGISTRY, 
+    TRUTH_LABELS, 
+    CROSS_WALKS, 
+    getTruthLabel as importedGetTruthLabel,
+    isValidated 
+} from '../metrics/yang_mills_registry.js';
 
 export const RENDER_MATH_REGISTRY = Object.freeze({
     electron: {
@@ -224,6 +231,7 @@ export function resolveRegistryEntry(typeOrSpecies) {
 /**
  * Bridges a schema.js node (species, pdg_id, position, momentum, phase, quantum, extensions)
  * to its corresponding pure-math evaluator when available.
+ * NOW INCLUDES Physics Truth Contract labeling for computed/validated/visualized.
  */
 export function evaluateNodeFromSchema(node, extra = {}) {
     if (!node || typeof node !== 'object') return null;
@@ -233,116 +241,153 @@ export function evaluateNodeFromSchema(node, extra = {}) {
     const position = Array.isArray(node.position) ? node.position : [0, 0, 0];
     const momentum = Array.isArray(node.momentum) ? node.momentum : [0, 0, 0];
     const phase = typeof node.phase === 'number' && Number.isFinite(node.phase) ? node.phase : 0;
-    const chargeSign = typeof node.charge === 'number' && node.charge !== 0 ? Math.sign(node.charge) : -1;
 
+    // Physics-compliant charge sign determination:
+    // - For charged particles: +1 for positive, -1 for negative
+    // - For neutral particles: 0 (not assumed to be W+)
+    // - For missing charge: 0 (physically neutral/unspecified)
+    const chargeSign = typeof node.charge === 'number' ? Math.sign(node.charge) : 0;
+
+    // === Physics Truth Contract Integration ===
+    // Surface computed vs validated vs visualized status for research credibility
+    const walk = CROSS_WALKS.yang_mills[entry.key] || CROSS_WALKS.sigma_model[entry.key];
+    const confidenceLevel = walk 
+        ? (walk === 'validated-reference' ? 'validated-reference' :
+           walk === 'derived' ? 'derived' :
+           walk === 'approximate' ? 'approximate' :
+           walk === 'illustrative' ? 'illustrative' : 'speculative')
+        : 'illustrative';
+    
+    const truthLabel = importedGetTruthLabel(entry.key);
+    // ===========================================
+    let evaluated = null;        
     switch (entry.key) {
         case 'electron':
-            return entry.evaluate({ chargeSign, position, momentum, phase, ...extra });
+            evaluated = entry.evaluate({ chargeSign, position, momentum, phase, ...extra });
+            break;
         case 'muon':
         case 'tau':
-            return entry.evaluate({ chargeSign, position, momentum, phase, ...extra });
+            evaluated = entry.evaluate({ chargeSign, position, momentum, phase, ...extra });
+            break;
         case 'neutrino':
-            return entry.evaluate({
+            evaluated = entry.evaluate({
                 flavor: extra.flavor ?? node.extensions?.flavor ?? 'electron',
                 isAntineutrino: extra.isAntineutrino ?? (typeof node.pdg_id === 'number' && node.pdg_id < 0),
                 baselineKm: extra.baselineKm ?? node.extensions?.baselineKm ?? 295,
                 energyGeV: extra.energyGeV ?? node.energy ?? 0.6,
                 phase,
             });
+            break;
         case 'quark':
-            return entry.evaluate({
+            evaluated = entry.evaluate({
                 flavor: extra.flavor ?? node.extensions?.flavor ?? node.pdg_id ?? node.species ?? 'up',
                 color: extra.color ?? node.quantum?.color_charge ?? 'red',
                 position,
                 phase,
                 confinementRadiusFm: extra.confinementRadiusFm ?? node.extensions?.confinementRadiusFm ?? 1.0,
             });
+            break;
         case 'hadron':
-            return entry.evaluate(extra.hadron ?? node.extensions?.hadron ?? node.pdg_id ?? node.species ?? 'proton');
+            evaluated = entry.evaluate(extra.hadron ?? node.extensions?.hadron ?? node.pdg_id ?? node.species ?? 'proton');
+            break;
         case 'gluon':
-            return entry.evaluate({
+            evaluated = entry.evaluate({
                 basisIndex: extra.basisIndex ?? node.extensions?.basisIndex ?? 0,
                 position,
                 couplingAlphaS: extra.couplingAlphaS ?? node.extensions?.couplingAlphaS ?? 0.118,
                 phase,
             });
+            break;
         case 'wBoson':
-            return entry.evaluate({
-                chargeSign: typeof node.charge === 'number' && node.charge < 0 ? -1 : 1,
+            evaluated = entry.evaluate({
+                chargeSign: chargeSign,
                 position,
                 phase,
                 ...extra,
             });
+            break;
         case 'zBoson':
         case 'higgsBoson':
         case 'higgsCondensate':
-            return entry.evaluate({ position, phase, ...extra });
+            evaluated = entry.evaluate({ position, phase, ...extra });
+            break;
         case 'ads_duality':
-            return entry.evaluate(extra);
+            evaluated = entry.evaluate(extra);
+            break;
         default:
-            return null;
+            evaluated = null;
+            break;
     }
+    if (!evaluated || typeof evaluated !== 'object') return evaluated;
+
+    return {
+        ...evaluated,
+        confidenceLevel,
+        truthLabel,
+    };
 }
+
+/**
+ * Gets the truth label for a given registry entry key.
+ * Returns the TRUTH_LABELS entry with color, description, and icon.
+ */
+export function getTruthLabel(entryKey) {
+    return importedGetTruthLabel(entryKey);
+}
+
+/**
+ * Gets the validation status for a registry entry key.
+ * Returns 'validated' or 'unverified'.
+ */
+export function getEntryValidationStatus(entryKey) {
+    return isValidated(entryKey) ? 'validated' : 'unverified';
+}
+
+const QFT_TYPE_TO_REGISTRY_KEY = Object.freeze(
+    Object.fromEntries(
+        Object.values(RENDER_MATH_REGISTRY).map((entry) => [entry.qftType, entry.key])
+    )
+);
 
 export class SubatomicNodeFactory {
-    constructor() {
-        this.renderers = Object.freeze(
-            Object.fromEntries(
-                Object.values(RENDER_MATH_REGISTRY)
-                    .filter((entry) => Boolean(entry.renderer))
-                    .map((entry) => [entry.qftType, entry.renderer])
-            )
-        );
+    constructor(registry = RENDER_MATH_REGISTRY) {
+        this.registry = registry;
     }
 
-    attachRenderer(group, qftTypeOrSpecies) {
-        const entry = resolveRegistryEntry(qftTypeOrSpecies);
-        const RendererClass = entry.renderer || ElectronRenderer;
-        group.userData.mathRegistryKey = entry.key;
-        group.userData.mathRenderer = new RendererClass(group);
-        return group.userData.mathRenderer;
+    resolveRendererClass(qftType) {
+        if (!qftType) return null;
+        const key = QFT_TYPE_TO_REGISTRY_KEY[String(qftType).trim().toUpperCase()];
+        const entry = key ? this.registry[key] : resolveRegistryEntry(qftType);
+        return entry?.renderer || null;
     }
 
-    updateNode(group, time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
-        const renderer = group?.userData?.mathRenderer;
-        if (renderer && typeof renderer.update === 'function') {
-            renderer.update(time, delta, layerStates, distanceToCamera, palette, nodeCol);
+    attachRenderer(group, qftType) {
+        if (!group) return null;
+        const RendererClass = this.resolveRendererClass(qftType);
+        if (!RendererClass) return null;
+
+        const instance = typeof RendererClass === 'function' ? new RendererClass(group) : RendererClass;
+        group.userData = group.userData || {};
+        group.userData.subatomicRenderer = instance;
+        group.userData.qftType = qftType;
+
+        if (typeof instance.attach === 'function') {
+            instance.attach(group);
+        } else if (typeof instance.build === 'function') {
+            instance.build(group);
+        } else {
+            const child = instance.group || instance.mesh;
+            if (child && child !== group && child.parent !== group && !group.children.includes(child)) {
+                group.add(child);
+            }
         }
+
+        return instance;
+    }
+
+    updateNode(group, time, dt, layerStates, distanceToCamera, palette, nodeCol) {
+        const instance = group?.userData?.subatomicRenderer;
+        if (!instance || typeof instance.update !== 'function') return;
+        instance.update(time, dt, layerStates, distanceToCamera, palette, nodeCol);
     }
 }
-
-export {
-    ADSDualityMath,
-    ElectronRenderer,
-    ELECTRON_SPEC,
-    evaluateElectronState,
-    EntanglementRenderer,
-    GLUON_SPEC,
-    GLUON_BASIS_STATES,
-    evaluateGluonFlux,
-    GravitonRenderer,
-    HADRON_CATALOG,
-    resolveHadronSpec,
-    HIGGS_BOSON_SPEC,
-    evaluateHiggsBosonState,
-    HiggsCondensateRenderer,
-    MUON_SPEC,
-    evaluateMuonState,
-    NeutrinoRenderer,
-    NEUTRINO_FLAVORS,
-    evaluateNeutrinoOscillation,
-    PhotonRenderer,
-    QUARK_CATALOG,
-    ANTIQUARK_CATALOG,
-    COLOR_STATES,
-    resolveAnyQuarkSpec,
-    evaluateQuarkField,
-    QuarkTriadRenderer,
-    TAU_SPEC,
-    evaluateTauState,
-    VacuumFluctuationsRenderer,
-    W_BOSON_SPEC,
-    evaluateWBosonState,
-    Z_BOSON_SPEC,
-    evaluateZBosonState,
-};

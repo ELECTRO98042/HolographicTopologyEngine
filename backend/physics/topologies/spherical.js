@@ -6,6 +6,8 @@ export class SphericalTopology {
         this.outerRadius = 275;
         this.shellRadius = 150;
         this.minSeparation = 52;
+        this.provenance = 'computed';
+        this.disclaimer = 'Computed spherical geometry with conformal boundary conditions.';
     }
 
     createMesh(scale = 1.0) {
@@ -92,9 +94,10 @@ export class SphericalTopology {
         return group;
     }
 
-    calculateTargets(nodes) {
+    calculateTargets(nodes, scale = 1.0) {
+        const s = Math.max(0.25, scale);
         const count = Math.max(1, nodes.length);
-        const r = this.shellRadius;
+        const r = this.shellRadius * s;
         nodes.forEach((node, i) => {
             const theta = (i / count) * 2 * Math.PI;
             node.targetX = r * Math.cos(theta);
@@ -146,7 +149,8 @@ export class SphericalTopology {
                 }
             }
 
-            // Pairwise repulsion so nodes distribute symmetrically across the spherical shell
+            // Pairwise repulsion (OPTIMIZED with distance-squared early exit)
+            const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
                 if (i === j) continue;
                 const other = nodes[j];
@@ -159,17 +163,18 @@ export class SphericalTopology {
                 let dx = x - ox;
                 let dy = y - oy;
                 let dz = z - oz;
-                let dist = Math.hypot(dx, dy, dz);
+                let distSquared = dx*dx + dy*dy + dz*dz;
 
-                if (dist < 1e-4) {
-                    const angle = ((i - j) * 2.3999632) + time * 0.05;
-                    dx = Math.cos(angle);
-                    dy = Math.sin(angle * 0.5);
-                    dz = Math.sin(angle);
-                    dist = 1.0;
-                }
+                if (distSquared < minSepSquared) {
+                    if (distSquared < 1e-8) {
+                        const angle = ((i - j) * 2.3999632) + time * 0.05;
+                        dx = Math.cos(angle);
+                        dy = Math.sin(angle * 0.5);
+                        dz = Math.sin(angle);
+                        distSquared = 1.0;
+                    }
 
-                if (dist < minSep) {
+                    const dist = Math.sqrt(distSquared);
                     const overlap = (minSep - dist) / minSep;
                     const rep = overlap * overlap * 105.0;
                     fx += (dx / dist) * rep;

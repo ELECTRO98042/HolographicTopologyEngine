@@ -23,6 +23,7 @@ def serialize_coords_to_binary(coords) -> bytes:
     arr = np.nan_to_num(arr, nan=0.0, posinf=0.0, neginf=0.0)
     return np.ascontiguousarray(arr).tobytes()
 
+HBAR_C_GEV_FM = 0.1973269804
 PROVENANCE_STATUSES = ("exact", "reduced_order", "unpopulated", "degenerate")
 
 _X64_INITIALIZED = False
@@ -165,7 +166,7 @@ def _make_metric_callable(metric_spec: Optional[Dict[str, Any]]) -> Tuple[Option
             factor = (ell * ell) / (z * z)
             return factor * eye
 
-        return g_ads, dim, "exact", []
+        return g_ads, dim, "reduced_order", []
 
     if mtype == "schwarzschild_isotropic":
         mass = max(0.0, _to_finite_float(metric_spec.get("mass", 1.0), 1.0))
@@ -178,7 +179,7 @@ def _make_metric_callable(metric_spec: Optional[Dict[str, Any]]) -> Tuple[Option
             psi = 1.0 + 0.5 * mass / r
             return (psi ** 4) * eye
 
-        return g_schw, dim, "exact", []
+        return g_schw, dim, "reduced_order", []
 
     return None, 0, "unpopulated", [f"unsupported_metric_type:{mtype}"]
 
@@ -290,8 +291,6 @@ def _build_point_geometry_kernel(g_fn: Callable[[jnp.ndarray], jnp.ndarray], dim
 
         # R^rho_{sigma, mu, nu} = d_mu Gamma^rho_{nu, sigma} - d_nu Gamma^rho_{mu, sigma}
         #                       + Gamma^rho_{mu, lam} Gamma^lam_{nu, sigma} - Gamma^rho_{nu, lam} Gamma^lam_{mu, sigma}
-        term1 = jnp.einsum("rsnm->rsmn", dgamma)
-        term2 = jnp.einsum("rsmn->rsmn", dgamma)
         # Note: dgamma[rho, sigma, mu, nu] has derivative wrt nu in last axis;
         # for d_mu Gamma^rho_{nu, sigma}, swap nu<->sigma and mu<->nu appropriately:
         dgamma_r_n_s_m = jnp.swapaxes(jnp.swapaxes(dgamma, 1, 2), 2, 3)

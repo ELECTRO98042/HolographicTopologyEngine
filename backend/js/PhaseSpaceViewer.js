@@ -23,6 +23,47 @@ function phaseToRgb(phaseRad) {
     return color;
 }
 
+function normalizeProvenance(rawProv, fallbackNotes = '') {
+    const rawObj = rawProv && typeof rawProv === 'object' ? rawProv : null;
+    const rawStatus = typeof rawProv === 'string'
+        ? rawProv
+        : (typeof rawObj?.status === 'string' ? rawObj.status : '');
+    const normalized = rawStatus.trim().toLowerCase().replace(/\s+/g, '_');
+
+    let status = 'unpopulated';
+    let tier = 'unpopulated';
+
+    if (!normalized || normalized === 'unpopulated' || normalized === 'no_data') {
+        status = normalized === 'no_data' ? 'no_data' : 'unpopulated';
+        tier = 'unpopulated';
+    } else if (normalized === 'exact') {
+        status = 'exact';
+        tier = 'exact';
+    } else if (normalized === 'derived') {
+        status = 'derived';
+        tier = 'derived';
+    } else if (normalized === 'reduced_order' || normalized === 'approximate' || normalized === 'approx') {
+        status = 'reduced_order';
+        tier = 'reduced_order';
+    } else if (normalized === 'visual_only' || normalized === 'visual_amplitude' || normalized === 'visual' || normalized === 'heuristic') {
+        status = normalized;
+        tier = 'visual';
+    } else if (normalized === 'degenerate') {
+        status = 'degenerate';
+        tier = 'degenerate';
+    } else {
+        status = normalized;
+        tier = 'unpopulated';
+    }
+
+    return {
+        ...(rawObj || {}),
+        status,
+        tier,
+        notes: rawObj?.notes ?? fallbackNotes,
+    };
+}
+
 export class PhaseSpaceViewer {
     constructor(container) {
         this.container = container;
@@ -40,6 +81,7 @@ export class PhaseSpaceViewer {
         this.trailLength = 64;
         this.showMomentumVectors = true;
         this.showCouplingChords = true;
+        this.allowVisualMomentumVectors = false;
         this.colorByPhase = true;
         this.showRulers = true;
 
@@ -50,7 +92,7 @@ export class PhaseSpaceViewer {
         this.units = { length: 'fm', momentum: 'GeV/c', phase: 'rad' };
         this.bounds = { x: [-10, 10], y: [-10, 10], z: [-10, 10] };
         this.observables = null;
-        this.momentumProvenance = { status: 'unpopulated', notes: 'Awaiting telemetry' };
+        this.momentumProvenance = normalizeProvenance(null, 'Awaiting telemetry');
         this.nodes = [];
         this.edges = [];
         this.trails = new Map();     // id -> Array<[x, y, z]>
@@ -609,9 +651,9 @@ export class PhaseSpaceViewer {
             }
         }
 
-        const prov = proj.provenance || frame.observables?.momentum_provenance;
-        if (prov && typeof prov === 'object') {
-            this.momentumProvenance = prov;
+        const rawProv = proj.provenance ?? frame.observables?.momentum_provenance;
+        if (rawProv !== undefined && rawProv !== null) {
+            this.momentumProvenance = normalizeProvenance(rawProv);
         }
 
         const edges =
@@ -888,6 +930,12 @@ export class PhaseSpaceViewer {
         const vecSegs = [];
         const mappedById = new Map();
         const sliceY = this.poincareOffset * 3.8;
+        const prov = normalizeProvenance(this.momentumProvenance);
+        const canRenderMomentumVectors = Boolean(
+            this.showMomentumVectors &&
+            (prov.tier === 'exact' || prov.tier === 'derived' || prov.tier === 'reduced_order' || prov.tier === 'degenerate' ||
+                (prov.tier === 'visual' && this.allowVisualMomentumVectors))
+        );
 
         for (let i = 0; i < count; i++) {
             const node = this.nodes[i];
@@ -947,7 +995,7 @@ export class PhaseSpaceViewer {
 
             this.prevMapped.set(node.id, [sx, sy, sz]);
 
-            if (this.showMomentumVectors && node.momentum) {
+            if (canRenderMomentumVectors && node.momentum) {
                 const [mx, , mz] = node.momentum;
                 const scale = 0.9;
                 vecSegs.push(sx, sy, sz, sx + mx * scale, sy, sz + mz * scale);
@@ -1013,12 +1061,24 @@ export class PhaseSpaceViewer {
         this._lastReadoutMs = now;
 
         const badge = this.container.querySelector('#psProvBadge');
-        const status = this.momentumProvenance?.status || 'unpopulated';
+        const prov = normalizeProvenance(this.momentumProvenance);
+        const status = prov.status;
         if (badge) {
-            const isExact = status === 'exact';
-            badge.textContent = isExact ? 'MOMENTUM: EXACT' : `MOMENTUM: ${status.toUpperCase()}`;
-            badge.style.color = isExact ? '#00ffcc' : '#ffaa00';
-            badge.style.borderColor = isExact ? '#00ffcc66' : '#ffaa0066';
+            let color = '#ffaa00';
+            let label = `MOMENTUM: ${status.toUpperCase()}`;
+            if (prov.tier === 'exact' || prov.tier === 'derived') {
+                color = '#00ffcc';
+                label = prov.tier === 'exact' ? 'MOMENTUM: EXACT' : 'MOMENTUM: DERIVED';
+            } else if (prov.tier === 'reduced_order') {
+                color = '#38bdf8';
+                label = 'MOMENTUM: REDUCED_ORDER';
+            } else if (prov.tier === 'visual') {
+                color = '#c084fc';
+                label = `MOMENTUM: VISUAL (${status.toUpperCase()})`;
+            }
+            badge.textContent = label;
+            badge.style.color = color;
+            badge.style.borderColor = `${color}66`;
         }
 
         const coh =

@@ -15,11 +15,15 @@ export function evaluateZBosonState({
 } = {}) {
   const [x, y, z] = position;
   const r = Math.hypot(x, y, z);
-  const envelope = Math.exp(-r / 0.00216);
+  const decayLengthFm = 0.00216; // hbar*c / M_Z in fm
+  const envelope = Math.exp(-r / decayLengthFm);
   return {
     particle: "z_boson",
     spec: Z_BOSON_SPEC,
+    decay_length_fm: decayLengthFm,
+    provenance: "visual_amplitude",
     radius: r,
+    visual_amplitude: envelope,
     amplitude: envelope,
     neutral_current_phase: Math.cos(phase + r),
   };

@@ -5,6 +5,9 @@ export class OpenSpaceTopology {
         this.name = 'open';
         this.outerRadius = 260;
         this.equilibriumDist = 90;
+        this.minSeparation = 46;
+        this.provenance = 'computed';
+        this.disclaimer = 'Computed open space with dynamic equilibrium and boundary containment.';
     }
 
     createMesh(scale = 1.0) {
@@ -39,16 +42,68 @@ export class OpenSpaceTopology {
         return group;
     }
 
-    calculateTargets(nodes) {
-        // Open space leaves node positioning to mutual equilibrium and boundary containment
+    calculateTargets(nodes, scale = 1.0) {
+        // Scale-aware target calculation for open space equilibrium
+        const s = Math.max(0.25, scale);
+        const count = nodes.length;
+        if (count === 0) return;
+
+        // Distribute nodes in a cubic lattice centered at origin
+        const spacing = this.equilibriumDist * s;
+        const side = Math.ceil(Math.cbrt(count));
+        const offset = ((side - 1) * spacing) / 2;
+
+        nodes.forEach((node, i) => {
+            const x = (i % side) * spacing - offset;
+            const y = (Math.floor(i / side) % side) * spacing - offset;
+            const z = (Math.floor(i / (side * side))) * spacing - offset;
+            node.targetX = x;
+            node.targetY = y;
+            node.targetZ = z;
+        });
     }
 
     applyBoundaryForces(nodes, dt = 0.016, scale = 1.0, time = 0) {
         if (!Array.isArray(nodes) || nodes.length === 0) return;
 
-        const maxR = this.outerRadius * Math.max(0.25, scale);
+        const s = Math.max(0.25, scale);
+        const maxR = this.outerRadius * s;
         const softR = maxR * 0.85;
-        const targetDist = this.equilibriumDist * Math.max(0.5, Math.min(2.0, scale));
+        const targetDist = this.equilibriumDist * Math.max(0.5, Math.min(2.0, s));
+
+        // OPTIMIZATION: Use spatial bucketing for large node counts
+        const NODE_COUNT_THRESHOLD = 100;
+        const USE_BUCKETING = nodes.length > NODE_COUNT_THRESHOLD;
+        let grid = null;
+        let buckets = null;
+
+        if (USE_BUCKETING) {
+            const bucketSize = targetDist * 1.5;
+            const gridSize = Math.ceil((maxR * 2) / bucketSize);
+            grid = new Map();
+            buckets = new Array(nodes.length).fill(null);
+
+            for (let i = 0; i < nodes.length; i++) {
+                const node = nodes[i];
+                if (!node || node.isPinned) continue;
+
+                const x = node.position ? node.position.x : (node.x ?? 0);
+                const y = node.position ? node.position.y : (node.y ?? 0);
+                const z = node.position ? node.position.z : (node.z ?? 0);
+
+                const bx = Math.floor((x + maxR) / bucketSize);
+                const by = Math.floor((y + maxR) / bucketSize);
+                const bz = Math.floor((z + maxR) / bucketSize);
+                const key = `${bx},${by},${bz}`;
+
+                if (!grid.has(key)) grid.set(key, []);
+                grid.get(key).push(i);
+                buckets[i] = { bx, by, bz };
+            }
+        }
+
+        const minSep = (this.minSeparation || 46) * Math.max(0.5, Math.min(2.0, s));
+        const minSepSquared = minSep * minSep;
 
         for (let i = 0; i < nodes.length; i++) {
             const a = nodes[i];
@@ -62,45 +117,104 @@ export class OpenSpaceTopology {
             let fy = a.fy || 0;
             let fz = a.fz || 0;
 
-            for (let j = 0; j < nodes.length; j++) {
-                if (i === j) continue;
-                const b = nodes[j];
-                if (!b) continue;
+            // Pairwise forces with spatial bucketing optimization
+            if (USE_BUCKETING) {
+                const { bx, by, bz } = buckets[i];
+                for (let dbx = -1; dbx <= 1; dbx++) {
+                    for (let dby = -1; dby <= 1; dby++) {
+                        for (let dbz = -1; dbz <= 1; dbz++) {
+                            const key = `${bx + dbx},${by + dby},${bz + dbz}`;
+                            const neighbors = grid.get(key);
+                            if (!neighbors) continue;
 
-                const bx = b.position ? b.position.x : (b.x ?? 0);
-                const by = b.position ? b.position.y : (b.y ?? 0);
-                const bz = b.position ? b.position.z : (b.z ?? 0);
+                            for (const j of neighbors) {
+                                if (i === j) continue;
+                                const b = nodes[j];
+                                if (!b) continue;
 
-                let dx = ax - bx;
-                let dy = ay - by;
-                let dz = az - bz;
-                let dist = Math.hypot(dx, dy, dz);
+                                const bx2 = b.position ? b.position.x : (b.x ?? 0);
+                                const by2 = b.position ? b.position.y : (b.y ?? 0);
+                                const bz2 = b.position ? b.position.z : (b.z ?? 0);
 
-                if (dist < 1e-4) {
-                    const angle = ((i - j) * 2.3999632) + time * 0.05;
-                    dx = Math.cos(angle);
-                    dy = Math.sin(angle * 0.5);
-                    dz = Math.sin(angle);
-                    dist = 1.0;
+                                let dx = ax - bx2;
+                                let dy = ay - by2;
+                                let dz = az - bz2;
+                                let distSquared = dx*dx + dy*dy + dz*dz;
+
+                                if (distSquared < minSepSquared) {
+                                    if (distSquared < 1e-8) {
+                                        const angle = ((i - j) * 2.3999632) + time * 0.05;
+                                        dx = Math.cos(angle);
+                                        dy = Math.sin(angle * 0.5);
+                                        dz = Math.sin(angle);
+                                        distSquared = 1.0;
+                                    }
+
+                                    const dist = Math.sqrt(distSquared);
+                                    const nx = dx / dist;
+                                    const ny = dy / dist;
+                                    const nz = dz / dist;
+
+                                    if (dist < minSep) {
+                                        const push = ((minSep - dist) / minSep) * 75.0;
+                                        fx += nx * push;
+                                        fy += ny * push;
+                                        fz += nz * push;
+                                    } else if (dist > minSep * 1.6) {
+                                        const pull = Math.min(36.0, ((dist - minSep * 1.6) / minSep) * 24.0);
+                                        fx -= nx * pull;
+                                        fy -= ny * pull;
+                                        fz -= nz * pull;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
+            } else {
+                // Direct pairwise for small node counts
+                for (let j = 0; j < nodes.length; j++) {
+                    if (i === j) continue;
+                    const b = nodes[j];
+                    if (!b) continue;
 
-                const nx = dx / dist;
-                const ny = dy / dist;
-                const nz = dz / dist;
+                    const bx = b.position ? b.position.x : (b.x ?? 0);
+                    const by = b.position ? b.position.y : (b.y ?? 0);
+                    const bz = b.position ? b.position.z : (b.z ?? 0);
 
-                if (dist < targetDist) {
-                    const push = ((targetDist - dist) / targetDist) * 75.0;
-                    fx += nx * push;
-                    fy += ny * push;
-                    fz += nz * push;
-                } else if (dist > targetDist * 1.6) {
-                    const pull = Math.min(36.0, ((dist - targetDist * 1.6) / targetDist) * 24.0);
-                    fx -= nx * pull;
-                    fy -= ny * pull;
-                    fz -= nz * pull;
+                    let dx = ax - bx;
+                    let dy = ay - by;
+                    let dz = az - bz;
+                    let distSquared = dx*dx + dy*dy + dz*dz;
+
+                    if (distSquared < 1e-8) {
+                        const angle = ((i - j) * 2.3999632) + time * 0.05;
+                        dx = Math.cos(angle);
+                        dy = Math.sin(angle * 0.5);
+                        dz = Math.sin(angle);
+                        distSquared = 1.0;
+                    }
+
+                    const dist = Math.sqrt(distSquared);
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const nz = dz / dist;
+
+                    if (dist < minSep) {
+                        const push = ((minSep - dist) / minSep) * 75.0;
+                        fx += nx * push;
+                        fy += ny * push;
+                        fz += nz * push;
+                    } else if (dist > minSep * 1.6) {
+                        const pull = Math.min(36.0, ((dist - minSep * 1.6) / minSep) * 24.0);
+                        fx -= nx * pull;
+                        fy -= ny * pull;
+                        fz -= nz * pull;
+                    }
                 }
             }
 
+            // Boundary containment
             const r = Math.hypot(ax, ay, az);
             if (r > softR && r > 1e-4) {
                 const excess = (r - softR) / Math.max(1.0, maxR - softR);

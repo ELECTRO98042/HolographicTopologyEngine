@@ -19,7 +19,7 @@ export class EntanglementRenderer {
         this.group.add(this.ring1, this.ring2);
     }
 
-    update(time, delta, layerStates, distanceToCamera, palette, nodeCol) {
+    update(time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
         if (nodeCol) {
             this.ring1.material.color.copy(nodeCol);
             this.ring2.material.color.copy(nodeCol);

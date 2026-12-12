@@ -12,6 +12,8 @@ export class AdSBoundaryMapper {
     constructor(gridSize, bulkDepth = 10) {
         this.gridSize = gridSize;
         this.bulkDepth = bulkDepth;
+        this.provenance = "reduced_order";
+        this.propagationModel = "heuristic_radial_weight_and_neighbor_average";
         // Initialize 3D bulk tensor [z][x][y]
         this.bulkMesh = Array.from({ length: bulkDepth }, () =>
             Array.from({ length: gridSize }, () => new Float32Array(gridSize))

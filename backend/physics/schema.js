@@ -28,9 +28,9 @@ export const CHANNEL_IDS = Object.freeze({
 });
 
 export const CH05_DEFAULT_AXES = Object.freeze([
-  { index: 0, name: "x", label: "Position X", unit: "m" },
-  { index: 1, name: "y", label: "Position Y", unit: "m" },
-  { index: 2, name: "z", label: "Position Z", unit: "m" },
+  { index: 0, name: "x", label: "Position X", unit: "fm" },
+  { index: 1, name: "y", label: "Position Y", unit: "fm" },
+  { index: 2, name: "z", label: "Position Z", unit: "fm" },
   { index: 3, name: "px", label: "Momentum / State Axis 3", unit: "GeV/c" },
   { index: 4, name: "py", label: "Momentum / State Axis 4", unit: "GeV/c" },
   { index: 5, name: "pz_or_phase", label: "Momentum Z / Phase Axis 5", unit: "GeV/c or rad" },

@@ -6,6 +6,7 @@ class SpacetimeMetricEngine {
     constructor(options = {}) {
         this.dimension = options.dimension || 4; // Default to 4D bulk (AdS_4 / BTZ style)
         this.AdSRadius = options.AdSRadius || 1.0; // AdS curvature radius (L)
+        this.provenance = "coordinate_geodesic_clamped";
     }
 
     /**
@@ -31,8 +32,11 @@ class SpacetimeMetricEngine {
         const invZ = 1.0 / safeZ;
 
         gamma['t_tz'] = -invZ;
+        gamma['t_zt'] = -invZ;
         gamma['x_xz'] = -invZ;
+        gamma['x_zx'] = -invZ;
         gamma['y_yz'] = -invZ;
+        gamma['y_zy'] = -invZ;
         gamma['z_zz'] = -invZ;
 
         const L2 = Math.pow(this.AdSRadius, 2);
@@ -65,8 +69,16 @@ class SpacetimeMetricEngine {
             Math.max(0.001, z + dz * stepSize)
         ];
 
-        const dpz = - (gamma['z_tt'] * pt * pt + gamma['z_xx'] * px * px + gamma['z_yy'] * py * py + 2 * gamma['z_zz'] * pz * pz);
-        const newMom = [pt, px, py, pz + dpz * stepSize];
+        const dpt = -(2 * gamma['t_tz'] * pt * pz);
+        const dpx = -(2 * gamma['x_xz'] * px * pz);
+        const dpy = -(2 * gamma['y_yz'] * py * pz);
+        const dpz = -(gamma['z_tt'] * pt * pt + gamma['z_xx'] * px * px + gamma['z_yy'] * py * py + gamma['z_zz'] * pz * pz);
+        const newMom = [
+            pt + dpt * stepSize,
+            px + dpx * stepSize,
+            py + dpy * stepSize,
+            pz + dpz * stepSize
+        ];
 
         return { position: newPos, momentum: newMom };
     }

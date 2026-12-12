@@ -33,7 +33,7 @@ export class QuarkTriadRenderer {
         this.group.add(this.fluxLines);
     }
 
-    update(time, delta, layerStates, distanceToCamera, palette, nodeCol) {
+    update(time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
         if (nodeCol) {
             if (this.bagMat) this.bagMat.color.copy(nodeCol);
             if (this.fluxLines && this.fluxLines.material) this.fluxLines.material.color.copy(nodeCol);

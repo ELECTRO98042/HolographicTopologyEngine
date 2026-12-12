@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from '/js/vendor/graphics/three.js';
 
 export class HyperbolicTopology {
     constructor() {
@@ -7,13 +7,14 @@ export class HyperbolicTopology {
         this.outerHeight = 295;
         this.guideThroat = 115;
         this.minSeparation = 42;
+        this.provenance = 'computed';
+        this.disclaimer = 'Computed hyperbolic geometry with conformal boundary conditions.';
     }
 
     createMesh(scale = 1.0) {
         const group = new THREE.Group();
         group.name = 'manifold_hyperbolic';
         group.position.set(0, 0, 0);
-        group.scale.set(scale, scale, scale);
 
         const hyperConfig = [
             { throat: 30, height: 70, color: 0xffffff, opacity: 0.03 },
@@ -61,7 +62,7 @@ export class HyperbolicTopology {
             blending: THREE.AdditiveBlending
         });
 
-        const waistR = 30;
+        const waistR = 30 * Math.max(0.25, scale);
         const waistPts = [];
         const segs = 48;
         for (let i = 0; i <= segs; i++) {
@@ -72,15 +73,17 @@ export class HyperbolicTopology {
         const waistLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(waistPts), waistMat);
         group.add(waistLine);
 
+        group.scale.set(scale, scale, scale);
         group.updateMatrixWorld(true);
         return group;
     }
 
-    calculateTargets(nodes) {
+    calculateTargets(nodes, scale = 1.0) {
+        const s = Math.max(0.25, scale);
         const count = Math.max(1, nodes.length);
+        const r = this.guideThroat * s;
         nodes.forEach((node, i) => {
             const u = (i / count) * 2 * Math.PI;
-            const r = this.guideThroat;
             node.targetX = r * Math.cos(u);
             node.targetY = 0;
             node.targetZ = r * Math.sin(u);
@@ -143,7 +146,8 @@ export class HyperbolicTopology {
             // Level axial restoring force toward y = 0 (horizontal floor/waist alignment)
             fy += (-y) * 0.15;
 
-            // 4. Symmetric pairwise repulsion so unpinned nodes space out evenly without clumping
+            // 4. Symmetric pairwise repulsion (OPTIMIZED with distance-squared early exit)
+            const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
                 if (i === j) continue;
                 const other = nodes[j];
@@ -156,17 +160,18 @@ export class HyperbolicTopology {
                 let dx = x - ox;
                 let dy = y - oy;
                 let dz = z - oz;
-                let dist = Math.hypot(dx, dy, dz);
+                let distSquared = dx*dx + dy*dy + dz*dz;
 
-                if (dist < 1e-4) {
-                    const angle = ((i - j) * 2.3999632) + time * 0.05;
-                    dx = Math.cos(angle);
-                    dy = 0;
-                    dz = Math.sin(angle);
-                    dist = 1.0;
-                }
+                if (distSquared < minSepSquared) {
+                    if (distSquared < 1e-8) {
+                        const angle = ((i - j) * 2.3999632) + time * 0.05;
+                        dx = Math.cos(angle);
+                        dy = 0;
+                        dz = Math.sin(angle);
+                        distSquared = 1.0;
+                    }
 
-                if (dist < minSep) {
+                    const dist = Math.sqrt(distSquared);
                     const overlap = (minSep - dist) / minSep;
                     const rep = overlap * overlap * 95.0;
                     fx += (dx / dist) * rep;

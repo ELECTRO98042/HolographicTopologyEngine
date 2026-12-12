@@ -4,6 +4,36 @@
  * Holographic HUD Telemetry Suite v2.7.3
  */
 
+function classifyProvenanceStatus(rawProv, { derived = false } = {}) {
+    if (derived) {
+        return { status: 'DERIVED', tier: 'derived' };
+    }
+    const rawStr = typeof rawProv === 'string'
+        ? rawProv
+        : (typeof rawProv?.status === 'string' ? rawProv.status : '');
+    const norm = rawStr.trim().toLowerCase().replace(/\s+/g, '_');
+
+    if (!norm || norm === 'unpopulated') {
+        return { status: 'UNPOPULATED', tier: 'unpopulated' };
+    }
+    if (norm === 'no_data') {
+        return { status: 'NO DATA', tier: 'unpopulated' };
+    }
+    if (norm === 'exact') {
+        return { status: 'EXACT', tier: 'exact' };
+    }
+    if (norm === 'derived') {
+        return { status: 'DERIVED', tier: 'derived' };
+    }
+    if (norm === 'reduced_order' || norm === 'approximate' || norm === 'approx') {
+        return { status: 'REDUCED_ORDER', tier: 'reduced_order' };
+    }
+    if (norm === 'visual_only' || norm === 'visual_amplitude' || norm === 'visual' || norm === 'heuristic') {
+        return { status: norm.toUpperCase(), tier: 'visual' };
+    }
+    return { status: norm.toUpperCase(), tier: 'unpopulated' };
+}
+
 export class OscilloscopeViewer {
     constructor(containerId, options = {}) {
         this.container = typeof containerId === 'string' ? document.getElementById(containerId) : containerId;
@@ -560,13 +590,13 @@ export class OscilloscopeViewer {
             const sampleTrace = history[history.length - 1]?.channels?.[chKey]?.[trKey]
                 || history.find(h => h?.channels?.[chKey]?.[trKey])?.channels?.[chKey]?.[trKey];
             const unit = sampleTrace?.unit || '';
-            const provStatus = sampleTrace?.provenance?.status || (anyValid ? 'exact' : 'unpopulated');
+            const prov = classifyProvenanceStatus(sampleTrace?.provenance);
 
             if (!anyValid) {
                 return {
                     values: new Array(history.length).fill(null),
                     validMask: new Array(history.length).fill(false),
-                    status: provStatus.toUpperCase(),
+                    status: prov.status,
                     unit,
                     latestVal: null,
                     minVal: null,
@@ -580,7 +610,7 @@ export class OscilloscopeViewer {
             return {
                 values,
                 validMask: validFlags,
-                status: provStatus.toUpperCase(),
+                status: prov.status,
                 unit,
                 latestVal: (typeof lastRaw === 'number' && Number.isFinite(lastRaw)) ? lastRaw : null,
                 minVal: finiteVals.length ? Math.min(...finiteVals) : null,
@@ -608,13 +638,13 @@ export class OscilloscopeViewer {
             const sampleTrace = getTraceObj(history[history.length - 1], metricKey)
                 || getTraceObj(history.find(h => getTraceObj(h, metricKey)), metricKey);
             const unit = sampleTrace?.unit || '';
-            const provStatus = sampleTrace?.provenance?.status || (anyValid ? 'exact' : 'unpopulated');
+            const prov = classifyProvenanceStatus(sampleTrace?.provenance);
 
             if (!anyValid) {
                 return {
                     values: new Array(history.length).fill(null),
                     validMask: new Array(history.length).fill(false),
-                    status: provStatus.toUpperCase(),
+                    status: prov.status,
                     unit,
                     latestVal: null,
                     minVal: null,
@@ -628,7 +658,7 @@ export class OscilloscopeViewer {
             return {
                 values,
                 validMask: validFlags,
-                status: provStatus.toUpperCase(),
+                status: prov.status,
                 unit,
                 latestVal: (typeof lastRaw === 'number' && Number.isFinite(lastRaw)) ? lastRaw : null,
                 minVal: finiteVals.length ? Math.min(...finiteVals) : null,
@@ -840,7 +870,8 @@ export class OscilloscopeViewer {
             if (vdivEl) vdivEl.textContent = `${this.state[vdivKey].toFixed(2)} ${m?.unit || 'u'}/div`;
             if (statEl) {
                 const status = m?.status || 'NO DATA';
-                const statusColor = (status === 'UNPOPULATED' || status === 'NO DATA') ? '#f59e0b' : color;
+                const info = classifyProvenanceStatus(status);
+                const statusColor = info.tier === 'visual' ? '#c084fc' : ((info.tier === 'unpopulated' || status === 'NO DATA') ? '#f59e0b' : color);
                 statEl.innerHTML = `<span style="color:${statusColor}">${status}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${formatChannelSummary(m)}</span>`;
             }
         });
@@ -1156,10 +1187,16 @@ export class OscilloscopeViewer {
         });
 
         const badge = (status) => {
-            const s = String(status || 'UNPOPULATED').toUpperCase();
-            const color = s === 'EXACT' || s === 'DERIVED' ? '#34d399'
-                : (s === 'REDUCED_ORDER' ? '#38bdf8' : '#f59e0b');
-            return `<span style="color:${color};border:1px solid ${color}55;padding:0 4px;border-radius:3px;font-size:9px;">${s}</span>`;
+            const info = classifyProvenanceStatus(status);
+            let color = '#f59e0b';
+            if (info.tier === 'exact' || info.tier === 'derived') {
+                color = '#34d399';
+            } else if (info.tier === 'reduced_order') {
+                color = '#38bdf8';
+            } else if (info.tier === 'visual') {
+                color = '#c084fc';
+            }
+            return `<span style="color:${color};border:1px solid ${color}55;padding:0 4px;border-radius:3px;font-size:9px;">${info.status}</span>`;
         };
 
         const kvRow = (label, val, provStatus = null) => `
@@ -1251,7 +1288,7 @@ export class OscilloscopeViewer {
                         kvRow('Fubini-Study Trace', this.formatScientificNumber(ig.fubini_study_trace), ig.provenance?.status)
                     ),
                     card('CLASS IV // MULTI-CHANNEL PROJECTION PIPELINE', '#fbbf24',
-                        kvRow('CH-01 Oscilloscope', `hist=${hist.length} samples`, hist.length ? 'EXACT' : 'UNPOPULATED') +
+                        kvRow('CH-01 Oscilloscope', `hist=${hist.length} samples`, projs['CH-01']?.provenance?.status || (hist.length ? 'reduced_order' : 'unpopulated')) +
                         kvRow('CH-02 Lattice Field', ch2.grid_shape ? `[${ch2.grid_shape.join('×')}] ${ch2.dtype}` : '--', ch2.provenance?.status) +
                         kvRow('CH-03 Coupling Matrix', ch3.shape ? `[${ch3.shape.join('×')}] active=${ch3.active_nodes}` : '--', ch3.provenance?.status) +
                         kvRow('CH-04 Phase Space', ch4.count !== undefined ? `${ch4.count} vectors` : '--', ch4.provenance?.status) +

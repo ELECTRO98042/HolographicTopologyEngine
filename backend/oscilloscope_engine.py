@@ -258,16 +258,16 @@ def _compute_four_channels(
             "subtitle": "Heartbeat",
             "trace_a": _build_trace_entry(
                 "unitarity_norm_drift",
-                "Norm Drift Δ⟨ψ|ψ⟩",
+                "Coherence Beat & Δ(r²) Proxy",
                 ch1_wave,
-                "delta_norm_sq",
+                "coherence_sq_proxy",
                 ch1_a_prov,
             ),
             "trace_b": _build_trace_entry(
                 "stress_energy_flux_residual",
-                "Stress-Energy Flux T00 - T0i",
+                "Energy / Coupling Flux Proxy",
                 flux_residual,
-                "flux_units",
+                "flux_proxy_units",
                 ch1_b_prov,
             ),
             "_norm_sq": norm_sq,
@@ -318,9 +318,9 @@ def _compute_four_channels(
             "subtitle": "Carrier Wave",
             "trace_a": _build_trace_entry(
                 "tick_jitter_ratio",
-                "Tick Jitter Δt_wall / Δt_sim",
+                "Tick Jitter Proxy (wall / Δt_sim)",
                 jitter_ratio,
-                "s_per_fm_c",
+                "s_per_sim_dt",
                 ch4_a_prov,
             ),
             "trace_b": _build_trace_entry(
@@ -566,8 +566,8 @@ def assemble_oscilloscope_projection(
         "stats": stats,
         "history": bounded_history,
         "provenance": make_provenance(
-            "exact",
+            "reduced_order",
             "backend.oscilloscope_engine.assemble_oscilloscope_projection",
-            notes="Series reflects canonical model states and step history without synthetic waveform generation.",
+            notes="Includes coherence-modulated envelope, heuristic/proxy traces, and canonical step history.",
         ),
     }

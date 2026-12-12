@@ -2,7 +2,8 @@ export class WaveEquationSolver {
     constructor(gridSize = 32, damping = 0.99, waveSpeed = 0.5) {
         this.gridSize = gridSize;
         this.damping = damping;
-        this.c2 = waveSpeed * waveSpeed; // Wave propagation speed squared
+        this.c2 = waveSpeed * waveSpeed; // Wave propagation speed squared (unit grid spacing)
+        this.provenance = "damped_fdtd_2d";
         
         const count = gridSize * gridSize;
         this.current = new Float32Array(count);
@@ -29,6 +30,8 @@ export class WaveEquationSolver {
 
     // Advance the wave equation by one time step using finite difference method
     step(dt = 0.1) {
+        const maxSafeDt = this.c2 > 0 ? Math.sqrt(0.5 / this.c2) : dt;
+        const safeDt = Math.min(Math.max(0.0, Number.isFinite(dt) ? dt : 0.0), maxSafeDt);
         const size = this.gridSize;
         
         for (let y = 1; y < size - 1; y++) {

@@ -5,7 +5,9 @@
 class LindbladDecoherenceEngine {
     constructor(matrixSize = 2, gamma = 0.1) {
         this.dim = matrixSize;
-        this.gamma = gamma; // Decoherence rate
+        this.gamma = Math.max(0.0, Number.isFinite(gamma) ? gamma : 0.0); // Pure dephasing rate (reduced-order model)
+        this.provenance = "reduced_order";
+        this.channelType = "pure_dephasing_2x2";
         // Initialize pure state density matrix |0><0|
         this.densityMatrix = [
             { real: 1.0, imag: 0.0 }, { real: 0.0, imag: 0.0 },
@@ -17,9 +19,11 @@ class LindbladDecoherenceEngine {
      * Advances the density matrix by time step dt using Lindblad dissipation terms.
      */
     stepDecoherence(dt = 0.01) {
-        // Off-diagonal elements decay exponentially due to environmental decoherence
+        const safeDt = Math.max(0.0, Number.isFinite(dt) ? dt : 0.0);
+        const safeGamma = Math.max(0.0, Number.isFinite(this.gamma) ? this.gamma : 0.0);
+        // Off-diagonal elements decay exponentially under pure dephasing without population jump terms
         // rho_01(t+dt) = rho_01(t) * exp(-gamma * dt)
-        const decayFactor = Math.exp(-this.gamma * dt);
+        const decayFactor = Math.exp(-safeGamma * safeDt);
         
         // Index 1 and 2 represent off-diagonal elements in a 2x2 matrix
         this.densityMatrix[1].real *= decayFactor;

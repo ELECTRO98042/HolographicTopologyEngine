@@ -6,6 +6,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+window.__THREE = THREE;
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { ReferenceFrameManager } from '/physics/reference_frames.js';
 import { SubatomicNodeFactory } from '/physics/rendermath/index.js';
@@ -18,6 +19,7 @@ import { OpenSpaceOverlay } from '/physics/visuals/open_space_overlay.js';
 import { DopplerShiftOverlay } from '/physics/visuals/doppler_shift_overlay.js';
 import { TensegrityTensionManager } from '/physics/visuals/tensegrity_tension_manager.js';
 import { VacuumFluctuationsManager } from '/physics/visuals/vacuum_fluctuations_manager.js';
+import { evaluateNodeFromSchema } from '/physics/rendermath/index.js';
 
 
 const subatomicFactory = new SubatomicNodeFactory();
@@ -355,9 +357,226 @@ export function setWorldFrameLocked(locked) {
     }));
 }
 
+let provenanceLabel = null;
+let provenanceEl = null;
+
+function ensureProvenanceObject() {
+    if (provenanceLabel && provenanceEl) return { provenanceLabel, provenanceEl };
+
+    provenanceEl = document.createElement('div');
+    provenanceEl.className = 'hud-node-provenance';
+    provenanceEl.style.cssText = [
+        'pointer-events: none',
+        'margin-left: 14px',
+        'margin-top: 26px',
+        'padding: 6px 8px',
+        'border-radius: 4px',
+        'background: rgba(6, 12, 22, 0.92)',
+        'border: 1px solid rgba(0, 255, 204, 0.35)',
+        'color: #e6fffb',
+        'font: 11px/1.35 "Courier New", monospace',
+        'white-space: nowrap',
+        'box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55)',
+        'z-index: 25'
+    ].join(';');
+
+    provenanceLabel = new CSS2DObject(provenanceEl);
+    provenanceLabel.center.set(0, 0);
+    provenanceLabel.visible = false;
+    scene.add(provenanceLabel);
+    return { provenanceLabel, provenanceEl };
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function formatNum(val, decimals = 2) {
+    return typeof val === 'number' && Number.isFinite(val) ? val.toFixed(decimals) : null;
+}
+
+const PROVENANCE_LAYER_LABELS = {
+    meshVisible: 'Mesh',
+    subModels: 'Sub Model',
+    ghostMesh: 'Ghost Mesh',
+    tensors: 'Tensors',
+    surfaceMesh: 'Surface Mesh',
+    tethers: 'Tethers',
+    referenceShells: 'Ref Shells',
+    volumetricPulses: 'Pulses',
+    observerCollapse: 'Collapse'
+};
+
+function getActiveNodeOverrides(node) {
+    const opts = node?.meshOptions;
+    if (!opts || typeof opts !== 'object') return [];
+
+    const baseLayers = window.hudConfig?.layerStates && typeof window.hudConfig.layerStates === 'object'
+        ? window.hudConfig.layerStates
+        : {};
+
+    const active = [];
+    for (const [key, label] of Object.entries(PROVENANCE_LAYER_LABELS)) {
+        const val = opts[key];
+        if (typeof val !== 'boolean') continue;
+
+        const baseline = key === 'meshVisible'
+            ? true
+            : (typeof baseLayers[key] === 'boolean' ? baseLayers[key] : true);
+
+        if (val !== baseline) {
+            active.push(`${label}: ${val ? 'On' : 'Off'}`);
+        }
+    }
+    return active;
+}
+
+function updateProvenanceWindow(node) {
+    if (!scene) return;
+    const { provenanceLabel: labelObj, provenanceEl: el } = ensureProvenanceObject();
+
+    if (!node) {
+        labelObj.visible = false;
+        return;
+    }
+
+    const meta = node.truthMeta && typeof node.truthMeta === 'object' ? node.truthMeta : {};
+    const truthObj = typeof node.truthLabel === 'object' && node.truthLabel !== null
+        ? node.truthLabel
+        : null;
+
+    // 1. Identity & role
+    const nodeId = node.id || node.name || node.nodeId || 'Node';
+    const nodeLabel = node.label && node.label !== nodeId ? node.label : '';
+    const isCore = Boolean(node.isCore || node.tier === 'BULK_CORE');
+    const isPinned = Boolean(node.isPinned || node.pinned || node.fixed);
+    const roles = [];
+    if (isCore) roles.push('BULK_CORE');
+    if (isPinned) roles.push('PINNED');
+    if (node.tier && !isCore) roles.push(String(node.tier));
+
+    // 2. Epistemic provenance
+    const truthTitle = truthObj
+        ? (truthObj.label || truthObj.key || 'Unlabeled')
+        : (node.truthLabel || 'Unlabeled');
+    const truthIcon = truthObj?.icon ? `${truthObj.icon} ` : '';
+    const truthColor = truthObj?.color || '#00ffcc';
+    const confidence = node.confidenceLevel || meta.confidenceLevel || 'unspecified';
+    const registryKey = meta.entryKey || meta.schemaKey || meta.registryKey || '';
+    const speciesOrType = node.qftType || node.species || meta.species || meta.qftType || '';
+    const referenceNote = meta.reference || meta.source || meta.benchmark || '';
+    const validatedText = typeof meta.validated === 'boolean'
+        ? (meta.validated ? 'yes' : 'no')
+        : '';
+    const description = truthObj?.description || meta.description || '';
+
+    // 3. Live physical & simulation state
+    const nx = node.position ? node.position.x : node.x;
+    const ny = node.position ? node.position.y : node.y;
+    const nz = node.position ? node.position.z : node.z;
+    const xStr = formatNum(nx, 1);
+    const yStr = formatNum(ny, 1);
+    const zStr = formatNum(nz, 1);
+    const posLine = (xStr !== null && yStr !== null && zStr !== null)
+        ? `(${xStr}, ${yStr}, ${zStr})`
+        : null;
+
+    const vx = node.vx ?? node.velocity?.x;
+    const vy = node.vy ?? node.velocity?.y;
+    const vz = node.vz ?? node.velocity?.z;
+    const speedVal = [vx, vy, vz].some((v) => typeof v === 'number' && Number.isFinite(v))
+        ? Math.hypot(vx || 0, vy || 0, vz || 0)
+        : null;
+    const speedStr = speedVal !== null ? formatNum(speedVal, 2) : null;
+
+    const phaseStr = formatNum(typeof node.phase === 'number' ? node.phase : node._phase, 2);
+    const entropyStr = formatNum(node.entropy, 3);
+    const kelvinStr = formatNum(node.kelvin, 0);
+    const heatStr = formatNum(node.totalHeat, 2);
+
+    // 4. Active per-node mesh/layer overrides
+    const activeOverrides = getActiveNodeOverrides(node);
+
+    const lines = [
+        `<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:3px;margin-bottom:4px;">` +
+        `<strong>${escapeHtml(nodeId)}${nodeLabel ? ` · ${escapeHtml(nodeLabel)}` : ''}</strong>` +
+        (roles.length ? `<span style="color:#fbbf24;">${escapeHtml(roles.join('/'))}</span>` : '') +
+        `</div>`,
+        `<div style="font-weight:700;color:${escapeHtml(truthColor)};">${escapeHtml(truthIcon + truthTitle)}</div>`,
+        `<div>Confidence: <strong>${escapeHtml(confidence)}</strong></div>`
+    ];
+
+    if (speciesOrType) {
+        lines.push(`<div>Type/Schema: <strong>${escapeHtml(speciesOrType)}</strong></div>`);
+    }
+    if (registryKey) {
+        lines.push(`<div>Registry: <strong>${escapeHtml(registryKey)}</strong></div>`);
+    }
+    if (validatedText) {
+        lines.push(`<div>Validated: <strong>${escapeHtml(validatedText)}</strong></div>`);
+    }
+    if (referenceNote) {
+        lines.push(`<div>Ref: ${escapeHtml(referenceNote)}</div>`);
+    }
+
+    if (activeOverrides.length > 0) {
+        lines.push(
+            `<div style="margin-top:4px;padding-top:3px;border-top:1px solid rgba(148,163,184,0.18);color:#5eead4;font-size:10px;max-width:250px;white-space:normal;">` +
+            `Overrides: <strong>${escapeHtml(activeOverrides.join(', '))}</strong>` +
+            `</div>`
+        );
+    }
+
+    const telemetryParts = [];
+    if (posLine) telemetryParts.push(`Pos ${posLine}`);
+    if (speedStr !== null) telemetryParts.push(`|v| ${speedStr}`);
+    if (phaseStr !== null) telemetryParts.push(`φ ${phaseStr}`);
+    if (entropyStr !== null) telemetryParts.push(`S ${entropyStr}`);
+    if (kelvinStr !== null) telemetryParts.push(`${kelvinStr}K`);
+    if (heatStr !== null) telemetryParts.push(`Q ${heatStr}`);
+
+    if (telemetryParts.length > 0) {
+        lines.push(
+            `<div style="margin-top:4px;padding-top:3px;border-top:1px solid rgba(148,163,184,0.18);color:#93c5fd;font-size:10px;max-width:250px;white-space:normal;">` +
+            `${escapeHtml(telemetryParts.join(' · '))}` +
+            `</div>`
+        );
+    }
+
+    if (description) {
+        lines.push(
+            `<div style="margin-top:4px;max-width:250px;white-space:normal;color:#cbd5e1;font-size:10px;">${escapeHtml(description)}</div>`
+        );
+    }
+
+    el.innerHTML = lines.join('');
+
+    const worldScale = window.hudConfig?.worldScale ?? 1;
+    labelObj.position.set(
+        (nx || 0) * worldScale + 16,
+        (ny || 0) * worldScale + 2,
+        (nz || 0) * worldScale
+    );
+    labelObj.visible = true;
+}
+
 export function selectNodeHUD(node) {
     if (!node) return;
+
+    const evalMeta = evaluateNodeFromSchema(node);
+    if (evalMeta) {
+        node.truthLabel = evalMeta.truthLabel;
+        node.confidenceLevel = evalMeta.confidenceLevel;
+        node.truthMeta = evalMeta;
+    }
+
     window.selectedNode = node;
+    updateProvenanceWindow(node);
+
     if (window.updateSelectedNodeInspector) {
         window.updateSelectedNodeInspector(node);
     }
@@ -368,6 +587,8 @@ export function selectNodeHUD(node) {
 
 export function clearSelectionHUD() {
     window.selectedNode = null;
+    updateProvenanceWindow(null);
+
     if (window.updateSelectedNodeInspector) {
         window.updateSelectedNodeInspector(null);
     }
@@ -1008,8 +1229,17 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
     const colorsAttr = nodeGlow.geometry.attributes.instanceColor;
     const sizesAttr = nodeGlow.geometry.attributes.instanceSize;
 
+    const seenKeyCounts = new Map();
+
     for (let i = 0; i < count; i++) {
         const node = nodes[i];
+        const rawId = node?.id ?? node?.name;
+        const baseKey = rawId !== undefined && rawId !== null && String(rawId).trim() !== ''
+            ? String(rawId).trim()
+            : `node-${i}`;
+        const dupCount = seenKeyCounts.get(baseKey) || 0;
+        seenKeyCounts.set(baseKey, dupCount + 1);
+        const key = dupCount === 0 ? baseKey : `${baseKey}__dup${dupCount}`;
         const isCore = node.tier === 'BULK_CORE' || node.isCore;
         const speed = Math.sqrt(
             (node.vx || 0) ** 2 + (node.vy || 0) ** 2 + (node.vz || 0) ** 2
@@ -1088,8 +1318,6 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
         // 3. Assign color and point size to the point sprite attribute buffers
         colorsAttr.setXYZ(i, tempColor.r, tempColor.g, tempColor.b);
         sizesAttr.setX(i, glowRadius * 14.0); // Scale multiplier for point sprite pixel sizing
-
-        const key = node.id || node.name || `node-${i}`;
         activeKeys.add(key);
         let renderGroup = nodeRenderGroups.get(key);
         if (!renderGroup) {
@@ -1109,11 +1337,23 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
             nodeRenderGroups.set(key, renderGroup);
         }
         renderGroup.position.set(x, y, z);
-        renderGroup.visible = true;
 
-        subatomicFactory.updateNode(renderGroup, time, dt, layerStates, cameraDistance, palette, nodeCol);
+        const opts = getNodeMeshOptions(node);
+        const effectiveLayerStates = getEffectiveNodeLayerStates(node, layerStates);
+        renderGroup.visible = opts.meshVisible !== false;
+
+        if (renderGroup.visible && typeof subatomicFactory?.updateNode === 'function') {
+            subatomicFactory.updateNode(
+                renderGroup,
+                time,
+                dt,
+                effectiveLayerStates,
+                cameraDistance,
+                palette,
+                nodeCol
+            );
+        }
     }
-
     nodeRenderGroups.forEach((group, key) => {
         if (!activeKeys.has(key)) {
             scene.remove(group);
@@ -1382,9 +1622,6 @@ function updateTethers(pairs, time, interpMode, palette, overlays, intensity, no
             const amplitude = 2.5 * tension * waveScale;
             const qeActive = !!(overlays?.qe || overlays?.quantumEntanglement || palette === 'qe');
             const worldScale = window.hudConfig?.worldScale ?? 1.0;
-            if (qeTetherManager) {
-                qeTetherManager.update(pairs, simulationTime, qeActive, worldScale);
-            }
             let prevX = ax, prevY = ay, prevZ = az;
 
             for (let s = 1; s <= SEGMENTS_PER_TETHER; s++) {
@@ -2451,71 +2688,408 @@ function pickNodeAt(clientX, clientY, canvas) {
     return best;
 }
 
+let contextMenuEl = null;
+
+function ensureNodeContextMenu() {
+    if (contextMenuEl) return contextMenuEl;
+
+    const menu = document.createElement('div');
+    menu.className = 'hud-node-context-menu';
+    menu.style.cssText = [
+        'position: fixed',
+        'display: none',
+        'z-index: 40',
+        'min-width: 170px',
+        'padding: 4px',
+        'border-radius: 5px',
+        'background: rgba(8, 14, 24, 0.96)',
+        'border: 1px solid rgba(0, 255, 204, 0.4)',
+        'color: #e6fffb',
+        'font: 11px/1.4 "Courier New", monospace',
+        'box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65)'
+    ].join(';');
+
+    document.body.appendChild(menu);
+    contextMenuEl = menu;
+
+    document.addEventListener('pointerdown', (e) => {
+        if (!menu.contains(e.target)) {
+            hideNodeContextMenu();
+        }
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            hideNodeContextMenu();
+            clearSelectionHUD();
+        }
+    });
+
+    return menu;
+}
+
+function hideNodeContextMenu() {
+    if (contextMenuEl) {
+        contextMenuEl.style.display = 'none';
+    }
+}
+
+const NODE_LAYER_KEYS = [
+    'surfaceMesh',
+    'subModels',
+    'ghostMesh',
+    'referenceShells',
+    'tethers',
+    'tensors',
+    'volumetricPulses',
+    'observerCollapse'
+];
+
+function getNodeMeshOptions(node) {
+    if (!node.meshOptions || typeof node.meshOptions !== 'object') {
+        node.meshOptions = { meshVisible: true };
+    } else if (typeof node.meshOptions.meshVisible !== 'boolean') {
+        node.meshOptions.meshVisible = true;
+    }
+    return node.meshOptions;
+}
+
+function getEffectiveNodeLayerStates(node, baseLayerStates) {
+    const opts = getNodeMeshOptions(node);
+    const merged = { ...(baseLayerStates || {}) };
+    for (const key of NODE_LAYER_KEYS) {
+        if (typeof opts[key] === 'boolean') {
+            merged[key] = opts[key];
+        }
+    }
+    return merged;
+}
+
+function getNodeRenderGroup(node) {
+    if (!node || !nodeRenderGroups) return null;
+
+    if (typeof nodeRenderGroups.get === 'function') {
+        const candidates = [node.key, node.id, node.nodeId, node.name, node];
+        for (const candidate of candidates) {
+            if (candidate !== undefined && candidate !== null && nodeRenderGroups.has(candidate)) {
+                return nodeRenderGroups.get(candidate);
+            }
+        }
+    }
+
+    // Fallback: match by node reference or id across map entries
+    if (typeof nodeRenderGroups.forEach === 'function') {
+        let matched = null;
+        nodeRenderGroups.forEach((group, key) => {
+            if (matched) return;
+            if (
+                key === node ||
+                key === node.key ||
+                key === node.id ||
+                key === node.nodeId ||
+                group?.userData?.node === node ||
+                (node.id && group?.userData?.nodeId === node.id)
+            ) {
+                matched = group;
+            }
+        });
+        return matched;
+    }
+
+    return null;
+}
+
+function applyNodeVisualOverrides(node) {
+    if (!node) return;
+    const opts = getNodeMeshOptions(node);
+    const group = getNodeRenderGroup(node);
+
+    if (group) {
+        group.visible = opts.meshVisible !== false;
+    }
+
+    if (window.selectedNode === node && typeof updateProvenanceWindow === 'function') {
+        updateProvenanceWindow(node);
+    }
+
+    if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
+        window.broadcastHUDStateToBuilder(window.nodes);
+    }
+}
+
+function clampContextMenuPosition(menu, clientX, clientY, margin = 8) {
+    const rect = menu.getBoundingClientRect();
+    const menuWidth = rect.width || menu.offsetWidth || 180;
+    const menuHeight = rect.height || menu.offsetHeight || 260;
+
+    const maxLeft = Math.max(margin, window.innerWidth - menuWidth - margin);
+    const maxTop = Math.max(margin, window.innerHeight - menuHeight - margin);
+
+    const clampedLeft = Math.min(Math.max(margin, clientX), maxLeft);
+    const clampedTop = Math.min(Math.max(margin, clientY), maxTop);
+
+    menu.style.left = `${Math.round(clampedLeft)}px`;
+    menu.style.top = `${Math.round(clampedTop)}px`;
+}
+
+function openNodeContextMenu(node, clientX, clientY) {
+    const menu = ensureNodeContextMenu();
+    const opts = getNodeMeshOptions(node);
+    const isPinned = Boolean(node.isPinned || node.pinned || node.fixed);
+    const nodeId = node.id || node.name || 'Node';
+
+    menu.innerHTML = '';
+
+    const header = document.createElement('div');
+    header.textContent = nodeId;
+    header.style.cssText = 'padding:4px 8px;opacity:0.75;border-bottom:1px solid rgba(148,163,184,0.2);margin-bottom:3px;font-weight:700;';
+    menu.appendChild(header);
+
+    const addAction = (label, onClick) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.style.cssText = [
+            'display:block', 'width:100%', 'text-align:left', 'padding:5px 8px',
+            'border:0', 'border-radius:3px', 'background:transparent',
+            'color:inherit', 'font:inherit', 'cursor:pointer'
+        ].join(';');
+        btn.addEventListener('mouseenter', () => { btn.style.background = 'rgba(0,255,204,0.14)'; });
+        btn.addEventListener('mouseleave', () => { btn.style.background = 'transparent'; });
+        btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            hideNodeContextMenu();
+            onClick();
+        });
+        menu.appendChild(btn);
+    };
+
+    const addLayerToggle = (label, key, defaultVal = true) => {
+        const current = typeof opts[key] === 'boolean' ? opts[key] : defaultVal;
+        addAction(`${label}: ${current ? 'On' : 'Off'}`, () => {
+            opts[key] = !current;
+            applyNodeVisualOverrides(node);
+        });
+    };
+
+    addAction(isPinned ? 'Unpin Node' : 'Pin Node', () => {
+        const nextPinned = !isPinned;
+        node.isPinned = nextPinned;
+        if ('pinned' in node) node.pinned = nextPinned;
+        if ('fixed' in node) node.fixed = nextPinned;
+        applyNodeVisualOverrides(node);
+    });
+
+    addAction(window.selectedNode === node ? 'Close Provenance' : 'Provenance', () => {
+        if (window.selectedNode === node) {
+            clearSelectionHUD();
+        } else {
+            selectNodeHUD(node);
+        }
+    });
+
+    addAction(`Mesh Visible: ${opts.meshVisible !== false ? 'On' : 'Off'}`, () => {
+        opts.meshVisible = opts.meshVisible === false;
+        applyNodeVisualOverrides(node);
+    });
+
+    addLayerToggle('Sub Model', 'subModels', true);
+    addLayerToggle('Ghost Mesh', 'ghostMesh', true);
+    addLayerToggle('Tensors', 'tensors', true);
+    addLayerToggle('Surface Mesh', 'surfaceMesh', true);
+    addLayerToggle('Tethers', 'tethers', true);
+    addLayerToggle('Ref Shells', 'referenceShells', false);
+
+    addAction('Reset Node Overrides', () => {
+        node.meshOptions = { meshVisible: true };
+        applyNodeVisualOverrides(node);
+    });
+
+    // Show first so getBoundingClientRect() reflects the populated menu height/width
+    menu.style.left = `${clientX}px`;
+    menu.style.top = `${clientY}px`;
+    menu.style.display = 'block';
+    clampContextMenuPosition(menu, clientX, clientY, 8);
+}
+
 function attachMainCanvasEvents(canvas) {
+    if (!canvas) return;
+
     canvas.style.touchAction = 'none';
 
-    canvas.addEventListener('pointerdown', (event) => {
-        if (event.button !== 0) return;
+    const dragPlane = new THREE.Plane();
+    const dragIntersectPoint = new THREE.Vector3();
+
+    let dragNode = null;
+    let pointerDownPos = null;
+    let didDragNode = false;
+
+    const getWorldScale = () => {
+        const s = window.hudConfig?.worldScale;
+        return typeof s === 'number' && Number.isFinite(s) && s > 0 ? s : 1;
+    };
+
+    const getNodeCoords = (node) => {
+        const scale = getWorldScale();
+        const x = (node.position ? node.position.x : (node.x ?? 0)) * scale;
+        const y = (node.position ? node.position.y : (node.y ?? 0)) * scale;
+        const z = (node.position ? node.position.z : (node.z ?? 0)) * scale;
+        return { x, y, z, scale };
+    };
+
+    const setNodeWorldPosition = (node, worldX, worldZ) => {
+        const scale = getWorldScale();
+        const localX = worldX / scale;
+        const localZ = worldZ / scale;
+
+        if ('x' in node || typeof node.x === 'number') node.x = localX;
+        if ('z' in node || typeof node.z === 'number') node.z = localZ;
+
+        if (node.position && typeof node.position.set === 'function') {
+            const currentY = typeof node.y === 'number' ? node.y : node.position.y;
+            node.position.set(localX, currentY, localZ);
+        }
+
+        const renderGroup = getNodeRenderGroup(node);
+        if (renderGroup && renderGroup.position) {
+            renderGroup.position.x = worldX;
+            renderGroup.position.z = worldZ;
+        }
+    };
+
+    const projectPointerToDragPlane = (clientX, clientY) => {
+        if (!camera) return null;
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+
+        const ndc = new THREE.Vector2(
+            ((clientX - rect.left) / rect.width) * 2 - 1,
+            -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(ndc, camera);
+
+        const hit = raycaster.ray.intersectPlane(dragPlane, dragIntersectPoint);
+        return hit ? hit.clone() : null;
+    };
+
+    const endDrag = (event) => {
+        if (dragNode && didDragNode) {
+            const movingNode = dragNode;
+            movingNode.vx = 0;
+            movingNode.vy = 0;
+            movingNode.vz = 0;
+            if (movingNode.velocity && typeof movingNode.velocity === 'object') {
+                movingNode.velocity.x = 0;
+                movingNode.velocity.y = 0;
+                movingNode.velocity.z = 0;
+            }
+            movingNode.isPinned = true;
+            if ('pinned' in movingNode) movingNode.pinned = true;
+            if ('fixed' in movingNode) movingNode.fixed = true;
+
+            if (window.selectedNode === movingNode) {
+                updateProvenanceWindow(movingNode);
+            }
+            if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
+                window.broadcastHUDStateToBuilder(window.nodes);
+            }
+        }
+
+        if (event && typeof event.pointerId === 'number') {
+            try {
+                if (canvas.hasPointerCapture?.(event.pointerId)) {
+                    canvas.releasePointerCapture(event.pointerId);
+                }
+            } catch (error) { /* synthetic pointer */ }
+        }
+
+        dragNode = null;
+        pointerDownPos = null;
+        didDragNode = false;
+        canvas.style.cursor = 'default';
+    };
+
+    canvas.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
         const node = pickNodeAt(event.clientX, event.clientY, canvas);
-        if (!node) return;
+        if (!node) {
+            hideNodeContextMenu();
+            clearSelectionHUD();
+            return;
+        }
 
+        openNodeContextMenu(node, event.clientX, event.clientY);
+    });
+
+    canvas.addEventListener('pointerdown', (event) => {
+        // Right-click is handled via contextmenu / button 2; ignore here
+        if (event.button === 2) return;
+        if (event.button !== 0) return;
+
+        hideNodeContextMenu();
+
+        const node = pickNodeAt(event.clientX, event.clientY, canvas);
+        if (!node) {
+            clearSelectionHUD();
+            pointerDownPos = null;
+            didDragNode = false;
+            return;
+        }
+
+        pointerDownPos = { x: event.clientX, y: event.clientY };
+        didDragNode = false;
         dragNode = node;
-        window.selectedNode = node;
-        const ny = (node.position ? node.position.y : (node.y || 0)) * (window.hudConfig?.worldScale || 1);
-        dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, ny, 0));
 
-        try { canvas.setPointerCapture?.(event.pointerId); } catch (error) { /* synthetic pointer */ }
+        const { y: worldY } = getNodeCoords(node);
+        dragPlane.setFromNormalAndCoplanarPoint(
+            new THREE.Vector3(0, 1, 0),
+            new THREE.Vector3(0, worldY, 0)
+        );
+
+        try {
+            canvas.setPointerCapture?.(event.pointerId);
+        } catch (error) { /* synthetic pointer */ }
+
         canvas.style.cursor = 'grabbing';
         event.preventDefault();
     });
 
     canvas.addEventListener('pointermove', (event) => {
         if (!dragNode) {
-            canvas.style.cursor = pickNodeAt(event.clientX, event.clientY, canvas) ? 'grab' : 'default';
+            const hovered = pickNodeAt(event.clientX, event.clientY, canvas);
+            canvas.style.cursor = hovered ? 'grab' : 'default';
             return;
         }
 
-        const rect = canvas.getBoundingClientRect();
-        pointerNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-        pointerNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointerNDC, camera);
-
-        if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) {
-            const worldScale = window.hudConfig?.worldScale || 1;
-            const newX = dragPoint.x / worldScale;
-            const newZ = dragPoint.z / worldScale;
-            dragNode.x = newX;
-            dragNode.z = newZ;
-            if (dragNode.position) {
-                dragNode.position.x = newX;
-                dragNode.position.z = newZ;
+        if (pointerDownPos && !didDragNode) {
+            const dist = Math.hypot(
+                event.clientX - pointerDownPos.x,
+                event.clientY - pointerDownPos.y
+            );
+            if (dist > 4) {
+                didDragNode = true;
             }
-            dragNode.vx = 0;
-            dragNode.vy = 0;
-            dragNode.vz = 0;
+        }
 
-            if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
-                window.broadcastHUDStateToBuilder(window.nodes);
-            }
+        const hitPoint = projectPointerToDragPlane(event.clientX, event.clientY);
+        if (!hitPoint) return;
+
+        setNodeWorldPosition(dragNode, hitPoint.x, hitPoint.z);
+
+        if (window.selectedNode === dragNode) {
+            updateProvenanceWindow(dragNode);
         }
     });
 
-    const endDrag = (event) => {
-        if (!dragNode) return;
-        dragNode.isPinned = true;
-        if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
-            window.broadcastHUDStateToBuilder(window.nodes);
-        }
-        dragNode = null;
-        window.selectedNode = null;
-        try { canvas.releasePointerCapture?.(event.pointerId); } catch (error) { /* synthetic pointer */ }
-        canvas.style.cursor = 'default';
-    };
+    canvas.addEventListener('pointerup', (event) => {
+        endDrag(event);
+    });
 
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
-    canvas.addEventListener('pointerleave', () => {
-        if (!dragNode) canvas.style.cursor = 'default';
+    canvas.addEventListener('pointercancel', (event) => {
+        endDrag(event);
     });
 }
 
@@ -2646,14 +3220,6 @@ function animationLoop(timestamp = performance.now()) {
         else if (window.hudMode !== 'open' && openSpaceOverlay.active) openSpaceOverlay.disable();
         if (openSpaceOverlay.active) {
             openSpaceOverlay.update(nodes, simulationTime, intensity, worldScale);
-        }
-    }
-
-    if (snrOverlay) {
-        if (snrActive && !snrOverlay.active) snrOverlay.enable();
-        else if (!snrActive && snrOverlay.active) snrOverlay.disable();
-        if (snrOverlay.active) {
-            snrOverlay.update(edges, nodes, simulationTime, noiseThreshold, worldScale);
         }
     }
 

@@ -5,6 +5,8 @@ export class CubicLatticeTopology {
         this.name = 'cubed';
         this.halfExtent = 162.5;
         this.minSeparation = 46;
+        this.provenance = 'computed';
+        this.disclaimer = 'Computed cubic lattice with boundary containment and pairwise equilibrium.';
     }
 
     createMesh(scale = 1.0) {
@@ -59,9 +61,10 @@ export class CubicLatticeTopology {
         return group;
     }
 
-    calculateTargets(nodes) {
+    calculateTargets(nodes, scale = 1.0) {
+        const s = Math.max(0.25, scale);
         const count = nodes.length;
-        const spacing = 45;
+        const spacing = 45 * s;
         const side = Math.ceil(Math.cbrt(count));
         const offset = ((side - 1) * spacing) / 2;
 
@@ -110,7 +113,8 @@ export class CubicLatticeTopology {
                 fz -= Math.sign(z) * Math.min(180.0, 18.0 * t + 85.0 * t * t);
             }
 
-            // Pairwise repulsion inside cubic volume
+            // Pairwise repulsion (OPTIMIZED with distance-squared early exit)
+            const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
                 if (i === j) continue;
                 const other = nodes[j];
@@ -123,17 +127,18 @@ export class CubicLatticeTopology {
                 let dx = x - ox;
                 let dy = y - oy;
                 let dz = z - oz;
-                let dist = Math.hypot(dx, dy, dz);
+                let distSquared = dx*dx + dy*dy + dz*dz;
 
-                if (dist < 1e-4) {
-                    const angle = ((i - j) * 2.3999632) + time * 0.05;
-                    dx = Math.cos(angle);
-                    dy = Math.sin(angle * 0.5);
-                    dz = Math.sin(angle);
-                    dist = 1.0;
-                }
+                if (distSquared < minSepSquared) {
+                    if (distSquared < 1e-8) {
+                        const angle = ((i - j) * 2.3999632) + time * 0.05;
+                        dx = Math.cos(angle);
+                        dy = Math.sin(angle * 0.5);
+                        dz = Math.sin(angle);
+                        distSquared = 1.0;
+                    }
 
-                if (dist < minSep) {
+                    const dist = Math.sqrt(distSquared);
                     const overlap = (minSep - dist) / minSep;
                     const rep = overlap * overlap * 100.0;
                     fx += (dx / dist) * rep;
@@ -156,7 +161,7 @@ export class CubicLatticeTopology {
         for (let i = 0; i < nodePositions.length; i++) {
             const node = nodePositions[i];
             if (!node || node.isPinned || node.pinned || node.fixed || node === window.selectedNode) continue;
-            
+
             if (!node) continue;
 
             let x = node.position ? node.position.x : (node.x ?? 0);

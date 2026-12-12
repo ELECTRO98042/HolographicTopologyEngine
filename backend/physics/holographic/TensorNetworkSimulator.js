@@ -3,9 +3,12 @@
  * Manages tensor contractions and bond dimensions for holographic multi-scale entanglement networks.
  */
 class TensorNetworkSimulator {
-    constructor(layers = 4, bondDimension = 16) {
+    constructor(layers = 4, bondDimension = 16, options = {}) {
         this.layers = layers;
         this.bondDimension = bondDimension;
+        this.provenance = "reduced_order";
+        this.contractionMode = "mean_child_entropy_proxy";
+        this.rng = typeof options.rng === "function" ? options.rng : Math.random;
         this.networkState = this.initializeNetwork();
     }
 
@@ -19,7 +22,7 @@ class TensorNetworkSimulator {
                     id: `L${l}_N${n}`,
                     tensorRank: 3,
                     bondDim: this.bondDimension,
-                    entanglementEntropy: Math.random() * 2.0
+                    entanglementEntropy: this.rng() * 2.0
                 });
             }
             tree.push(layerNodes);

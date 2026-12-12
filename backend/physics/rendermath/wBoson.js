@@ -16,8 +16,10 @@ export function evaluateWBosonState({
   const sign = chargeSign < 0 ? -1 : 1;
   const [x, y, z] = position;
   const r = Math.hypot(x, y, z);
-  // Short-range Yukawa-like decay envelope scaled by electroweak scale
-  const envelope = Math.exp(-r / 0.00246); // ~1 / M_W in natural/fm-scaled units
+  const HBAR_C_GEV_FM = 0.1973269804;
+  // Short-range Yukawa-like visual envelope with decay length hbar*c / M_W (~0.00246 fm)
+  const decayLengthFm = HBAR_C_GEV_FM / W_BOSON_SPEC.mass_gev;
+  const envelope = Math.exp(-r / decayLengthFm);
   return {
     particle: "w_boson",
     symbol: sign > 0 ? "W+" : "W-",
@@ -25,7 +27,10 @@ export function evaluateWBosonState({
     charge_e: sign,
     spin: W_BOSON_SPEC.spin,
     mass_gev: W_BOSON_SPEC.mass_gev,
+    decay_length_fm: decayLengthFm,
+    provenance: "visual_amplitude",
     radius: r,
+    visual_amplitude: envelope,
     amplitude: envelope,
     phase_value: sign * (phase + r),
   };

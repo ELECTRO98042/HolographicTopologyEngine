@@ -10,19 +10,22 @@ def _step_simulation_jit(state: jnp.ndarray, kappa: float, sigma: float, v: floa
     JIT-compiled state evolution kernel across the 6 interleaved CH-04 spectral layers.
     """
     metric_base = state[0] * (1.0 + phi)
-    connection_flow = state[1] + v * jnp.gradient(metric_base)[0]
-    
+    grad_x, grad_y = jnp.gradient(metric_base, axis=(0, 1))
+    grad_mag = jnp.sqrt(jnp.abs(grad_x) ** 2 + jnp.abs(grad_y) ** 2 + 1e-30)
+    connection_flow = state[1] + v * grad_mag
+
     hamiltonian_mesh = state[2] + kappa * connection_flow
-    entropy_layer = state[3] + sigma * jnp.abs(jnp.fft.fft2(hamiltonian_mesh))
-    
-    stream_dynamics = state[4] * v - jnp.roll(entropy_layer, shift=1, axis=1)
+    fft_ortho = jnp.fft.fft2(hamiltonian_mesh, norm="ortho")
+    spectral_energy = state[3] + sigma * (jnp.abs(fft_ortho) ** 2)
+
+    stream_dynamics = state[4] * v - jnp.roll(spectral_energy, shift=1, axis=1)
     boundary_layer = state[5] + jnp.tanh(hamiltonian_mesh * kappa)
 
     return jnp.stack([
         metric_base,
         connection_flow,
         hamiltonian_mesh,
-        entropy_layer,
+        spectral_energy,
         stream_dynamics,
         boundary_layer
     ])
@@ -66,6 +69,8 @@ class CH04SimulationEngine:
             "preset_id": self.preset_id,
             "step": step_idx,
             "tensor_norms": [float(jnp.linalg.norm(self.state_tensor[i])) for i in range(6)],
-            "max_entropy": float(jnp.max(jnp.abs(self.state_tensor[3]))),
-            "status": "active"
+            "max_spectral_energy": float(jnp.max(jnp.real(self.state_tensor[3]))),
+            "provenance": "unpopulated",
+            "status": "unpopulated",
+            "notes": "Zero-initialized state_tensor under homogeneous/linear layer updates produces zero norms/entropy; CHG-121 pending."
         }

@@ -22,7 +22,9 @@ export function evaluateHiggsBosonState({
     particle: "higgs_boson",
     spec: HIGGS_BOSON_SPEC,
     radius: r,
+    provenance: "visual_amplitude",
     vev_gev: HIGGS_BOSON_SPEC.vev_gev,
+    visual_amplitude: scalarField,
     field_value: scalarField,
   };
 }

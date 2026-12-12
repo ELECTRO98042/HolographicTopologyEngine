@@ -97,7 +97,7 @@ export class ElectronRenderer {
         this.group.add(this.tensorLines);
     }
 
-    update(time, delta, layerStates, distanceToCamera, palette, nodeCol) {
+    update(time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
         if (nodeCol && this.surfaceMat) {
             this.surfaceMat.color.copy(nodeCol);
         }

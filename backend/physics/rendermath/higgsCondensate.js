@@ -24,7 +24,7 @@ export class HiggsCondensateRenderer {
         this.group.add(this.aura);
     }
 
-    update(time, delta, layerStates, nodeCol) {
+    update(time, delta, layerStates, distanceToCamera = 10, palette = null, nodeCol = null) {
         if (nodeCol && this.mat) { // (or appropriate material reference)
             this.mat.color.copy(nodeCol);
         }

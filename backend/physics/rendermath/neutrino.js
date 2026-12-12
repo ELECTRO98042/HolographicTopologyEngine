@@ -28,11 +28,11 @@ export const NEUTRINO_FLAVORS = Object.freeze({
     },
 });
 
-const THETA_12 = 0.587;
-const THETA_23 = 0.785;
-const THETA_13 = 0.149;
-const DM2_21 = 7.53e-5;
-const DM2_32 = 2.453e-3;
+const THETA_12 = 0.587; // rad
+const THETA_23 = 0.785; // rad
+const THETA_13 = 0.149; // rad
+const DM2_21 = 7.53e-5; // eV^2
+const DM2_32 = 2.453e-3; // eV^2
 
 export function evaluateNeutrinoOscillation({
     flavor = "electron",
@@ -91,6 +91,9 @@ export function evaluateNeutrinoOscillation({
         charge_e: 0,
         spin: 0.5,
         lepton_number: isAntineutrino ? -1 : 1,
+        approximation: "approximate_two_flavor",
+        provenance: "reduced_order",
+        omits_delta_cp: true,
         baseline_km: safeL,
         energy_gev: safeE,
         probabilities,

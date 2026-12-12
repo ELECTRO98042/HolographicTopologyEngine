@@ -7,6 +7,8 @@ export class ToroidalTopology {
         this.outerTubeR = 65;
         this.coreMajorR = 220;
         this.minSeparation = 48;
+        this.provenance = 'computed';
+        this.disclaimer = 'Computed toroidal geometry with flux-axis alignment and conformal boundary conditions.';
     }
 
     createMesh(scale = 1.0) {
@@ -55,16 +57,18 @@ export class ToroidalTopology {
         const segments = 64;
         for (let i = 0; i <= segments; i++) {
             const theta = (i / segments) * 2 * Math.PI;
-            axisPts.push(new THREE.Vector3(170 * scale * Math.cos(theta), 0, 170 * scale * Math.sin(theta)));
+            const baseMajorR = this.coreMajorR * Math.max(0.25, scale);
+            axisPts.push(new THREE.Vector3(baseMajorR * Math.cos(theta), 0, baseMajorR * Math.sin(theta)));
         }
         group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(axisPts), axisMat));
 
         return group;
     }
 
-    calculateTargets(nodes) {
+    calculateTargets(nodes, scale = 1.0) {
+        const s = Math.max(0.25, scale);
         const count = Math.max(1, nodes.length);
-        const R = this.coreMajorR;
+        const R = this.coreMajorR * s;
 
         nodes.forEach((node, i) => {
             const u = (i / count) * 2 * Math.PI;
@@ -135,7 +139,8 @@ export class ToroidalTopology {
             fz += (targetCz - z) * 0.65;
             fy += (-y) * 0.15;
 
-            // 3. Symmetric 3D pairwise repulsion so nodes spread evenly around the flux ring
+            // 3. Symmetric 3D pairwise repulsion (OPTIMIZED with distance-squared early exit)
+            const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
                 if (i === j) continue;
                 const other = nodes[j];
@@ -148,17 +153,18 @@ export class ToroidalTopology {
                 let pdx = x - ox;
                 let pdy = y - oy;
                 let pdz = z - oz;
-                let pdist = Math.hypot(pdx, pdy, pdz);
+                let pdistSquared = pdx*pdx + pdy*pdy + pdz*pdz;
 
-                if (pdist < 1e-4) {
-                    const angle = ((i - j) * 2.3999632) + time * 0.05;
-                    pdx = Math.cos(angle);
-                    pdy = 0;
-                    pdz = Math.sin(angle);
-                    pdist = 1.0;
-                }
+                if (pdistSquared < minSepSquared) {
+                    if (pdistSquared < 1e-8) {
+                        const angle = ((i - j) * 2.3999632) + time * 0.05;
+                        pdx = Math.cos(angle);
+                        pdy = 0;
+                        pdz = Math.sin(angle);
+                        pdistSquared = 1.0;
+                    }
 
-                if (pdist < minSep) {
+                    const pdist = Math.sqrt(pdistSquared);
                     const overlap = (minSep - pdist) / minSep;
                     const rep = overlap * overlap * 105.0;
                     fx += (pdx / pdist) * rep;

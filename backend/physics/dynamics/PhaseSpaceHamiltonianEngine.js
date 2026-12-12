@@ -7,7 +7,8 @@ class PhaseSpaceHamiltonianEngine {
         this.mass = options.mass || 1.0;
         this.omega = options.omega || 1.5; // Natural frequency
         this.lambda = options.lambda || 0.2; // Non-linear coupling anharmonicity
-        this.damping = options.damping || 0.01; // Anti-ringing damping factor
+        this.damping = Math.max(0.0, Number.isFinite(options.damping) ? options.damping : 0.01); // Anti-ringing damping factor
+        this.provenance = this.damping > 0 ? "damped_rk4" : "undamped_rk4";
     }
 
     /**

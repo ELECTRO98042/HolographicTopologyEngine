@@ -7,33 +7,100 @@
 
 export const VALID_PROVENANCE = new Set([
   "exact",
+  "derived",
   "reduced_order",
   "unpopulated",
   "degenerate",
 ]);
 
+export const PROVENANCE_TIERS = new Set([
+  "exact",
+  "derived",
+  "reduced_order",
+  "visual",
+  "degenerate",
+  "unpopulated",
+]);
+
+export function normalizeProvenance(rawProv, fallbackNotes = "") {
+  const rawObj = rawProv && typeof rawProv === "object" ? rawProv : null;
+  const rawStatus = typeof rawProv === "string"
+    ? rawProv
+    : (typeof rawObj?.status === "string" ? rawObj.status : "");
+  const normalized = rawStatus.trim().toLowerCase().replace(/\s+/g, "_");
+
+  let status = "unpopulated";
+  let tier = "unpopulated";
+
+  if (!normalized || normalized === "unpopulated" || normalized === "no_data") {
+    status = normalized === "no_data" ? "no_data" : "unpopulated";
+    tier = "unpopulated";
+  } else if (normalized === "exact") {
+    status = "exact";
+    tier = "exact";
+  } else if (normalized === "derived") {
+    status = "derived";
+    tier = "derived";
+  } else if (normalized === "reduced_order" || normalized === "approximate" || normalized === "approx") {
+    status = "reduced_order";
+    tier = "reduced_order";
+  } else if (
+    normalized === "visual_only" ||
+    normalized === "visual_amplitude" ||
+    normalized === "visual" ||
+    normalized === "heuristic"
+  ) {
+    status = normalized;
+    tier = "visual";
+  } else if (normalized === "degenerate") {
+    status = "degenerate";
+    tier = "degenerate";
+  } else {
+    status = normalized;
+    tier = "unpopulated";
+  }
+
+  return {
+    ...(rawObj || {}),
+    status,
+    tier,
+    missing_inputs: Array.isArray(rawObj?.missing_inputs) ? rawObj.missing_inputs : [],
+    notes: rawObj?.notes ?? fallbackNotes,
+  };
+}
+
 export function formatObservableValue(val, provenance, { decimals = 4, unit = "" } = {}) {
-  const status = provenance?.status || "unpopulated";
-  if (status === "unpopulated") {
+  const normProv = normalizeProvenance(provenance);
+  const status = normProv.status;
+  const tier = normProv.tier;
+  const isVisual = tier === "visual";
+
+  if (status === "unpopulated" || status === "no_data") {
     return {
-      display: "UNPOPULATED",
+      display: status === "no_data" ? "NO DATA" : "UNPOPULATED",
       status,
+      tier,
+      isVisual: false,
       isNumeric: false,
-      missingInputs: provenance?.missing_inputs || [],
+      missingInputs: normProv.missing_inputs || [],
     };
   }
   if (status === "degenerate") {
     return {
       display: "DEGENERATE",
       status,
+      tier,
+      isVisual: false,
       isNumeric: false,
-      notes: provenance?.notes || "",
+      notes: normProv.notes || "",
     };
   }
   if (typeof val !== "number" || !Number.isFinite(val)) {
     return {
       display: "UNPOPULATED",
       status: "unpopulated",
+      tier: "unpopulated",
+      isVisual: false,
       isNumeric: false,
     };
   }
@@ -41,6 +108,8 @@ export function formatObservableValue(val, provenance, { decimals = 4, unit = ""
   return {
     display: formatted,
     status,
+    tier,
+    isVisual,
     isNumeric: true,
     numericValue: val,
   };
@@ -98,6 +167,16 @@ export class ChannelAlignmentRegistry {
     const projection = projections[channelId] || null;
     const observables = frame?.observables || projections?.HUD?.observables || {};
 
+    const normalizedObservables = {
+      ...observables,
+      ...(observables?.momentum_provenance !== undefined
+        ? { momentum_provenance: normalizeProvenance(observables.momentum_provenance) }
+        : {}),
+    };
+    const normalizedProjection = projection && typeof projection === "object" && projection.provenance !== undefined
+      ? { ...projection, provenance: normalizeProvenance(projection.provenance) }
+      : projection;
+
     return {
       schemaVersion: frame?.schema_version,
       frameContractVersion: frame?.frame_contract_version,
@@ -111,8 +190,8 @@ export class ChannelAlignmentRegistry {
       referenceFrame: frame?.reference_frame || "lab_inertial",
       units: frame?.units || {},
       domainBounds: frame?.domain_bounds || { x: [-10, 10], y: [-10, 10], z: [-10, 10] },
-      observables,
-      projection,
+      observables: normalizedObservables,
+      projection: normalizedProjection,
     };
   }
 
