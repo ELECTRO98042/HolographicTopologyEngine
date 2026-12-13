@@ -3,8 +3,9 @@ import * as THREE from '/js/vendor/graphics/three.js';
 export class CubicLatticeTopology {
     constructor() {
         this.name = 'cubed';
-        this.halfExtent = 162.5;
+        this.halfExtent = 240;
         this.minSeparation = 46;
+        this.transitionDuration = 5.0;
         this.provenance = 'computed';
         this.disclaimer = 'Computed cubic lattice with boundary containment and pairwise equilibrium.';
     }
@@ -14,12 +15,12 @@ export class CubicLatticeTopology {
         group.name = 'manifold_cubed';
 
         const cubeConfig = [
-            { size: 50, color: 0xffffff, opacity: 0.07 },
-            { size: 95, color: 0xfacc15, opacity: 0.09 },
-            { size: 145, color: 0xf97316, opacity: 0.12 },
-            { size: 200, color: 0xef4444, opacity: 0.14 },
-            { size: 260, color: 0xa855f7, opacity: 0.11 },
-            { size: 325, color: 0x3b82f6, opacity: 0.09 }
+            { size: 64, color: 0xffffff, opacity: 0.07 },
+            { size: 130, color: 0xfacc15, opacity: 0.09 },
+            { size: 204, color: 0xf97316, opacity: 0.12 },
+            { size: 286, color: 0xef4444, opacity: 0.14 },
+            { size: 378, color: 0xa855f7, opacity: 0.11 },
+            { size: 480, color: 0x3b82f6, opacity: 0.09 }
         ];
 
         cubeConfig.forEach((cfg, index) => {
@@ -46,7 +47,7 @@ export class CubicLatticeTopology {
             blending: THREE.AdditiveBlending
         });
 
-        const maxS = 325 * scale / 2;
+        const maxS = (this.halfExtent || 240) * scale;
         const axes = [
             [new THREE.Vector3(-maxS, 0, 0), new THREE.Vector3(maxS, 0, 0)],
             [new THREE.Vector3(0, -maxS, 0), new THREE.Vector3(0, maxS, 0)],
@@ -62,35 +63,46 @@ export class CubicLatticeTopology {
     }
 
     calculateTargets(nodes, scale = 1.0) {
-        const s = Math.max(0.25, scale);
+        if (!Array.isArray(nodes) || nodes.length === 0) return;
+
         const count = nodes.length;
-        const spacing = 45 * s;
+        const spacing = 60;
         const side = Math.ceil(Math.cbrt(count));
         const offset = ((side - 1) * spacing) / 2;
 
         nodes.forEach((node, i) => {
+            if (!node) return;
             const x = (i % side) * spacing - offset;
             const y = (Math.floor(i / side) % side) * spacing - offset;
             const z = (Math.floor(i / (side * side))) * spacing - offset;
             node.targetX = x;
             node.targetY = y;
             node.targetZ = z;
+            if (!node.isPinned && !node.pinned && !node.fixed && node !== window.selectedNode) {
+                node.transitionRemaining = this.transitionDuration;
+            }
         });
     }
 
     applyBoundaryForces(nodes, dt = 0.016, scale = 1.0, time = 0) {
         if (!Array.isArray(nodes) || nodes.length === 0) return;
 
+        const stepDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
         const s = Math.max(0.25, scale);
-        const halfExtent = this.halfExtent || 162.5;
+        const halfExtent = this.halfExtent || 240;
         const maxE = halfExtent * s;
         const softE = maxE * 0.85;
         const span = Math.max(1.0, maxE - softE);
-        const minSep = (this.minSeparation || 46) * Math.max(0.5, Math.min(2.0, s));
+        const minSep = this.minSeparation || 46;
 
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
-            if (!node || node.isPinned || node === window.selectedNode) continue;
+            if (!node) continue;
+
+            if (node.isPinned || node.pinned || node.fixed || node === window.selectedNode) {
+                node.transitionRemaining = 0;
+                continue;
+            }
 
             const x = node.position ? node.position.x : (node.x ?? 0);
             const y = node.position ? node.position.y : (node.y ?? 0);
@@ -113,6 +125,27 @@ export class CubicLatticeTopology {
                 fz -= Math.sign(z) * Math.min(180.0, 18.0 * t + 85.0 * t * t);
             }
 
+            if (typeof node.transitionRemaining === 'number' && node.transitionRemaining > 0) {
+                node.transitionRemaining = Math.max(0, node.transitionRemaining - stepDt);
+                if (
+                    typeof node.targetX === 'number' && Number.isFinite(node.targetX) &&
+                    typeof node.targetY === 'number' && Number.isFinite(node.targetY) &&
+                    typeof node.targetZ === 'number' && Number.isFinite(node.targetZ)
+                ) {
+                    const tx = node.targetX * s;
+                    const ty = node.targetY * s;
+                    const tz = node.targetZ * s;
+                    fx += (tx - x) * 1.8;
+                    fy += (ty - y) * 1.8;
+                    fz += (tz - z) * 1.8;
+                }
+                if (node.transitionRemaining === 0) {
+                    node.targetX = undefined;
+                    node.targetY = undefined;
+                    node.targetZ = undefined;
+                }
+            }
+
             // Pairwise repulsion (OPTIMIZED with distance-squared early exit)
             const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
@@ -127,7 +160,7 @@ export class CubicLatticeTopology {
                 let dx = x - ox;
                 let dy = y - oy;
                 let dz = z - oz;
-                let distSquared = dx*dx + dy*dy + dz*dz;
+                let distSquared = dx * dx + dy * dy + dz * dz;
 
                 if (distSquared < minSepSquared) {
                     if (distSquared < 1e-8) {
@@ -140,7 +173,7 @@ export class CubicLatticeTopology {
 
                     const dist = Math.sqrt(distSquared);
                     const overlap = (minSep - dist) / minSep;
-                    const rep = overlap * overlap * 100.0;
+                    const rep = overlap * overlap * 120.0;
                     fx += (dx / dist) * rep;
                     fy += (dy / dist) * rep;
                     fz += (dz / dist) * rep;
@@ -156,13 +189,11 @@ export class CubicLatticeTopology {
     enforceConstraints(nodePositions, scale = 1.0) {
         if (!Array.isArray(nodePositions) || nodePositions.length === 0) return nodePositions;
 
-        const maxE = (this.halfExtent || 162.5) * Math.max(0.25, scale);
+        const maxE = (this.halfExtent || 240) * Math.max(0.25, scale);
 
         for (let i = 0; i < nodePositions.length; i++) {
             const node = nodePositions[i];
             if (!node || node.isPinned || node.pinned || node.fixed || node === window.selectedNode) continue;
-
-            if (!node) continue;
 
             let x = node.position ? node.position.x : (node.x ?? 0);
             let y = node.position ? node.position.y : (node.y ?? 0);

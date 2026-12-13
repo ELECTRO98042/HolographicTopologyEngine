@@ -3,10 +3,11 @@ import * as THREE from '/js/vendor/graphics/three.js';
 export class ToroidalTopology {
     constructor() {
         this.name = 'toroidal';
-        this.outerMajorR = 275;
-        this.outerTubeR = 65;
-        this.coreMajorR = 220;
-        this.minSeparation = 48;
+        this.outerMajorR = 185;
+        this.outerTubeR = 55;
+        this.coreMajorR = 145;
+        this.minSeparation = 46;
+        this.transitionDuration = 5.0;
         this.provenance = 'computed';
         this.disclaimer = 'Computed toroidal geometry with flux-axis alignment and conformal boundary conditions.';
     }
@@ -16,12 +17,12 @@ export class ToroidalTopology {
         group.name = 'manifold_toroidal';
 
         const torusConfig = [
-            { majorR: 50, tube: 15, color: 0xffffff, opacity: 0.02 },
-            { majorR: 85, tube: 25, color: 0xfacc15, opacity: 0.03 },
-            { majorR: 125, tube: 35, color: 0xf97316, opacity: 0.04 },
-            { majorR: 170, tube: 45, color: 0xef4444, opacity: 0.07 },
-            { majorR: 220, tube: 55, color: 0xa855f7, opacity: 0.09 },
-            { majorR: 275, tube: 65, color: 0x3b82f6, opacity: 0.08 }
+            { majorR: 34, tube: 10, color: 0xffffff, opacity: 0.02 },
+            { majorR: 58, tube: 17, color: 0xfacc15, opacity: 0.03 },
+            { majorR: 85, tube: 25, color: 0xf97316, opacity: 0.04 },
+            { majorR: 115, tube: 34, color: 0xef4444, opacity: 0.07 },
+            { majorR: 148, tube: 44, color: 0xa855f7, opacity: 0.09 },
+            { majorR: 185, tube: 55, color: 0x3b82f6, opacity: 0.08 }
         ];
 
         torusConfig.forEach((cfg, index) => {
@@ -57,7 +58,7 @@ export class ToroidalTopology {
         const segments = 64;
         for (let i = 0; i <= segments; i++) {
             const theta = (i / segments) * 2 * Math.PI;
-            const baseMajorR = this.coreMajorR * Math.max(0.25, scale);
+            const baseMajorR = this.coreMajorR * scale;
             axisPts.push(new THREE.Vector3(baseMajorR * Math.cos(theta), 0, baseMajorR * Math.sin(theta)));
         }
         group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(axisPts), axisMat));
@@ -66,15 +67,20 @@ export class ToroidalTopology {
     }
 
     calculateTargets(nodes, scale = 1.0) {
-        const s = Math.max(0.25, scale);
+        if (!Array.isArray(nodes) || nodes.length === 0) return;
+
         const count = Math.max(1, nodes.length);
-        const R = this.coreMajorR * s;
+        const R = this.coreMajorR;
 
         nodes.forEach((node, i) => {
+            if (!node) return;
             const u = (i / count) * 2 * Math.PI;
             node.targetX = R * Math.cos(u);
             node.targetY = 0;
             node.targetZ = R * Math.sin(u);
+            if (!node.isPinned && !node.pinned && !node.fixed && node !== window.selectedNode) {
+                node.transitionRemaining = this.transitionDuration;
+            }
         });
     }
 
@@ -96,17 +102,23 @@ export class ToroidalTopology {
     applyBoundaryForces(nodes, dt = 0.016, scale = 1.0, time = 0) {
         if (!Array.isArray(nodes) || nodes.length === 0) return;
 
+        const stepDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
         const s = Math.max(0.25, scale);
-        const outerMajorR = (this.outerMajorR || 275) * s;
-        const maxTubeR = (this.outerTubeR || 65) * s;
+        const outerMajorR = (this.outerMajorR || 185) * s;
+        const maxTubeR = (this.outerTubeR || 55) * s;
         const softTubeR = maxTubeR * 0.82;
         const span = Math.max(1.0, maxTubeR - softTubeR);
-        const channelMajorR = (this.coreMajorR || 220) * s;
-        const minSep = (this.minSeparation || 48) * Math.max(0.5, Math.min(2.0, s));
+        const channelMajorR = (this.coreMajorR || 145) * s;
+        const minSep = this.minSeparation || 46;
 
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
-            if (!node || node.isPinned || node === window.selectedNode) continue;
+            if (!node) continue;
+
+            if (node.isPinned || node.pinned || node.fixed || node === window.selectedNode) {
+                node.transitionRemaining = 0;
+                continue;
+            }
 
             const x = node.position ? node.position.x : (node.x ?? 0);
             const y = node.position ? node.position.y : (node.y ?? 0);
@@ -139,6 +151,27 @@ export class ToroidalTopology {
             fz += (targetCz - z) * 0.65;
             fy += (-y) * 0.15;
 
+            if (typeof node.transitionRemaining === 'number' && node.transitionRemaining > 0) {
+                node.transitionRemaining = Math.max(0, node.transitionRemaining - stepDt);
+                if (
+                    typeof node.targetX === 'number' && Number.isFinite(node.targetX) &&
+                    typeof node.targetY === 'number' && Number.isFinite(node.targetY) &&
+                    typeof node.targetZ === 'number' && Number.isFinite(node.targetZ)
+                ) {
+                    const tx = node.targetX * s;
+                    const ty = node.targetY * s;
+                    const tz = node.targetZ * s;
+                    fx += (tx - x) * 1.8;
+                    fy += (ty - y) * 1.8;
+                    fz += (tz - z) * 1.8;
+                }
+                if (node.transitionRemaining === 0) {
+                    node.targetX = undefined;
+                    node.targetY = undefined;
+                    node.targetZ = undefined;
+                }
+            }
+
             // 3. Symmetric 3D pairwise repulsion (OPTIMIZED with distance-squared early exit)
             const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
@@ -153,7 +186,7 @@ export class ToroidalTopology {
                 let pdx = x - ox;
                 let pdy = y - oy;
                 let pdz = z - oz;
-                let pdistSquared = pdx*pdx + pdy*pdy + pdz*pdz;
+                let pdistSquared = pdx * pdx + pdy * pdy + pdz * pdz;
 
                 if (pdistSquared < minSepSquared) {
                     if (pdistSquared < 1e-8) {
@@ -166,7 +199,7 @@ export class ToroidalTopology {
 
                     const pdist = Math.sqrt(pdistSquared);
                     const overlap = (minSep - pdist) / minSep;
-                    const rep = overlap * overlap * 105.0;
+                    const rep = overlap * overlap * 120.0;
                     fx += (pdx / pdist) * rep;
                     fy += (pdy / pdist) * rep * 0.85;
                     fz += (pdz / pdist) * rep;
@@ -183,13 +216,12 @@ export class ToroidalTopology {
         if (!Array.isArray(nodePositions) || nodePositions.length === 0) return nodePositions;
 
         const s = Math.max(0.25, scale);
-        const majorR = (this.outerMajorR || 275) * s;
-        const maxTubeR = (this.outerTubeR || 65) * s;
+        const majorR = (this.outerMajorR || 185) * s;
+        const maxTubeR = (this.outerTubeR || 55) * s;
 
         for (let i = 0; i < nodePositions.length; i++) {
             const node = nodePositions[i];
             if (!node || node.isPinned || node.pinned || node.fixed || node === window.selectedNode) continue;
-            if (!node) continue;
 
             let x = node.position ? node.position.x : (node.x ?? 0);
             let y = node.position ? node.position.y : (node.y ?? 0);

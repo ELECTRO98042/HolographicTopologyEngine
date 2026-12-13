@@ -31,7 +31,7 @@ export class ReferenceFrameManager {
         this.empUniforms = {
             uEmpCenters: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) },
             uEmpRadii: { value: new Float32Array(16) },
-            uEmpOpacities: { value: new Float32Array(16) }, // Added opacity tracking per ring
+            uEmpOpacities: { value: new Float32Array(16) },
             uEmpActive: { value: 0 }
         };
         this.dopplerUniforms = {
@@ -44,8 +44,8 @@ export class ReferenceFrameManager {
             uBeamSpreads: { value: new Float32Array(8).fill(0.25) },
             uBeamLengths: { value: new Float32Array(8) },
             uBeamCount: { value: 0 },
-            uRefStrength: { value: 0.68 },   // [↑] Deeper frame tint     | [↓] Lighter frame tint
-            uRefAlphaBoost: { value: 0.28 }  // [↑] Brighter frame lines  | [↓] Softer line boost
+            uRefStrength: { value: 0.68 },
+            uRefAlphaBoost: { value: 0.28 }
         };
     }
 
@@ -54,11 +54,11 @@ export class ReferenceFrameManager {
         const scale = Math.max(0.1, this.currentScale || 1.0);
         const topo = this.topologies?.[frameType] || null;
 
-        let fallbackRadius = 260 * scale;
-        if (frameType === 'spheroid') fallbackRadius = (topo?.outerRadius || 275) * scale;
-        else if (frameType === 'cubed') fallbackRadius = (topo?.halfExtent || 180) * scale;
-        else if (frameType === 'toroidal') fallbackRadius = ((topo?.outerMajorR || 275) + (topo?.outerTubeR || 65)) * scale;
-        else if (frameType === 'hyperbolic') fallbackRadius = Math.max((topo?.outerThroat || 230) * 1.6, topo?.outerHeight || 295) * scale;
+        let fallbackRadius = 240 * scale;
+        if (frameType === 'spheroid') fallbackRadius = (topo?.outerRadius || 240) * scale;
+        else if (frameType === 'cubed') fallbackRadius = (topo?.halfExtent || 240) * scale;
+        else if (frameType === 'toroidal') fallbackRadius = ((topo?.outerMajorR || 185) + (topo?.outerTubeR || 55)) * scale;
+        else if (frameType === 'hyperbolic') fallbackRadius = Math.max((topo?.outerThroat || 145) * 1.67, topo?.outerHeight || 240) * scale;
 
         const box = new THREE.Box3();
         const size = new THREE.Vector3();
@@ -89,7 +89,6 @@ export class ReferenceFrameManager {
         const boundingRadius = hasMeshBounds ? halfExtents.length() : fallbackRadius;
         const avgAxis = (halfExtents.x + halfExtents.y + halfExtents.z) / 3;
 
-        // Axis ratios relative to average extent (clamped to prevent extreme distortion)
         const aspect = {
             x: THREE.MathUtils.clamp(halfExtents.x / Math.max(1.0, avgAxis), 0.5, 1.6),
             y: THREE.MathUtils.clamp(halfExtents.y / Math.max(1.0, avgAxis), 0.45, 1.6),
@@ -111,11 +110,13 @@ export class ReferenceFrameManager {
     }
 
     setMode(mode, nodes) {
-        this.activeFrameType = mode;
-        this.activeMode = mode;
+        const targetMode = this.topologies[mode] ? mode : 'open';
+        this.activeFrameType = targetMode;
+        this.activeMode = targetMode;
 
-        if (this.topologies[mode] && typeof this.topologies[mode].calculateTargets === 'function') {
-            this.topologies[mode].calculateTargets(nodes);
+        const topo = this.topologies[targetMode];
+        if (topo && typeof topo.calculateTargets === 'function' && Array.isArray(nodes)) {
+            topo.calculateTargets(nodes, this.currentScale || 1.0);
         }
     }
 
@@ -132,7 +133,6 @@ export class ReferenceFrameManager {
 
     triggerEmpShockwave(centerPos, maxRadius = 60.0) {
         this.empUniforms.uEmpActive.value = 1;
-        // Find an available slot in the 16-element rolling buffer
         const centers = this.empUniforms.uEmpCenters.value;
         const radii = this.empUniforms.uEmpRadii.value;
 
@@ -150,19 +150,18 @@ export class ReferenceFrameManager {
         }
 
         centers[targetIdx].copy(centerPos);
-        radii[targetIdx] = 1.0; // Initial radius
+        radii[targetIdx] = 1.0;
     }
 
     update(time = 0) {
-        // Animate active EMP shockwave radii outward in the shader uniform array
         const radii = this.empUniforms.uEmpRadii.value;
         let activeCount = 0;
         for (let i = 0; i < 16; i++) {
             if (radii[i] > 0.0 && radii[i] < 100.0) {
-                radii[i] += 0.8; // Expansion speed
+                radii[i] += 0.8;
                 activeCount++;
             } else if (radii[i] >= 100.0) {
-                radii[i] = 0.0; // Reset expired wave
+                radii[i] = 0.0;
             }
         }
         if (activeCount === 0 && this.empUniforms.uEmpActive.value === 1) {
@@ -236,11 +235,10 @@ export class ReferenceFrameManager {
                                     child.material.side = THREE.DoubleSide;
                                 }
 
-                                // Clean, single-pass unified shader injection for reference frame mesh reactions
                                 child.material.onBeforeCompile = (shader) => {
                                     shader.uniforms.uEmpCenters = this.empUniforms.uEmpCenters;
                                     shader.uniforms.uEmpRadii = this.empUniforms.uEmpRadii;
-                                    shader.uniforms.uEmpOpacities = this.empUniforms.uEmpOpacities; // Added: connects ring opacity to frame shader
+                                    shader.uniforms.uEmpOpacities = this.empUniforms.uEmpOpacities;
                                     shader.uniforms.uEmpActive = this.empUniforms.uEmpActive;
                                     shader.uniforms.uThermalCenters = this.thermalUniforms.uThermalCenters;
                                     shader.uniforms.uThermalHeats = this.thermalUniforms.uThermalHeats;
@@ -256,7 +254,6 @@ export class ReferenceFrameManager {
                                     shader.uniforms.uBeamCount = this.dopplerUniforms.uBeamCount;
                                     shader.uniforms.uRefStrength = this.dopplerUniforms.uRefStrength;
                                     shader.uniforms.uRefAlphaBoost = this.dopplerUniforms.uRefAlphaBoost;
-
 
                                     shader.vertexShader = shader.vertexShader.replace(
                                         '#include <common>',
@@ -311,18 +308,15 @@ export class ReferenceFrameManager {
 
                                                 if (radius > 0.0 && ringOpacity > 0.001) {
                                                     float dist = distance(vWorldPosition, uEmpCenters[i]);
-                                                    // [↑] Wider shockwave band on frame | [↓] Sharper wavefront ring
                                                     float bandWidth = 10.0;
                                                     float ringDist = abs(dist - radius);
 
                                                     if (ringDist < bandWidth) {
                                                         float shock = pow(1.0 - ringDist / bandWidth, 1.8);
-                                                        // [↑] Brighter EMP frame reflection | [↓] Subtler frame highlight (~12% trim from 2.2 -> 1.92)
                                                         float empRefGain = 1.92;
                                                         float intensity = shock * ringOpacity * empRefGain;
 
                                                         gl_FragColor.rgb += vec3(0.0, 0.94, 1.0) * intensity;
-                                                        // [↑] Stronger alpha lift on frame lines | [↓] Softer line alpha contribution (~12% trim from 0.65 -> 0.57)
                                                         gl_FragColor.a = min(1.0, gl_FragColor.a + intensity * 0.57);
                                                     }
                                                 }
@@ -345,24 +339,21 @@ export class ReferenceFrameManager {
                                                 if (b >= uBeamCount) break;
                                                 vec3 toFrag = vWorldPosition - uBeamOrigins[b];
                                                 float along = dot(toFrag, uBeamDirs[b]);
-                                                // [↑] Raise floor to reach further along beam | [↓] Lower floor to keep reflection tighter to source
                                                 float maxReach = max(uBeamLengths[b], 320.0);
                                                 if (along > 0.0 && along < maxReach) {
-                                                    // [↑] Wider cone footprint on mesh | [↓] Tighter beam path tied closer to node trajectory
                                                     float coneRadius = 6.0 + along * (uBeamSpreads[b] * 1.05);
                                                     vec3 closestOnAxis = uBeamOrigins[b] + uBeamDirs[b] * along;
                                                     float radialDist = distance(vWorldPosition, closestOnAxis);
 
                                                     if (radialDist < coneRadius) {
-                                                        // Higher exponents keep highlight tighter near node & along beam centerline
                                                         float radialSoft = pow(clamp(1.0 - radialDist / coneRadius, 0.0, 1.0), 1.45);
                                                         float axialDiffusion = pow(clamp(1.0 - along / maxReach, 0.0, 1.0), 1.35);
                                                         float sweep = 0.84 + 0.16 * sin(along * 0.045 - uDopplerTime * 4.0);
 
                                                         float reflection = radialSoft * axialDiffusion * sweep;
                                                         vec3 beaconCol = uBeamPolarities[b] >= 0.0
-                                                            ? vec3(0.02, 0.78, 0.90) // Teal (#06b6d4)
-                                                            : vec3(0.98, 0.25, 0.38); // Red  (#f43f5e)
+                                                            ? vec3(0.02, 0.78, 0.90)
+                                                            : vec3(0.98, 0.25, 0.38);
 
                                                         gl_FragColor.rgb = mix(gl_FragColor.rgb, beaconCol, clamp(reflection * uRefStrength, 0.0, 0.85));
                                                         gl_FragColor.a = min(1.0, gl_FragColor.a + reflection * uRefAlphaBoost);
@@ -390,6 +381,6 @@ export class ReferenceFrameManager {
         if (this.activeFrameType === 'open' || !this.topologies[this.activeFrameType]) {
             return nodePositions;
         }
-        return this.topologies[this.activeFrameType].enforceConstraints(nodePositions);
+        return this.topologies[this.activeFrameType].enforceConstraints(nodePositions, this.currentScale || 1.0);
     }
 }

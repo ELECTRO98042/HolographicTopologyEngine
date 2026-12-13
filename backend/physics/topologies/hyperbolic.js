@@ -3,10 +3,11 @@ import * as THREE from '/js/vendor/graphics/three.js';
 export class HyperbolicTopology {
     constructor() {
         this.name = 'hyperbolic';
-        this.outerThroat = 230;
-        this.outerHeight = 295;
-        this.guideThroat = 115;
-        this.minSeparation = 42;
+        this.outerThroat = 145;
+        this.outerHeight = 240;
+        this.guideThroat = 85;
+        this.minSeparation = 46;
+        this.transitionDuration = 5.0;
         this.provenance = 'computed';
         this.disclaimer = 'Computed hyperbolic geometry with conformal boundary conditions.';
     }
@@ -16,13 +17,14 @@ export class HyperbolicTopology {
         group.name = 'manifold_hyperbolic';
         group.position.set(0, 0, 0);
 
+        // With cosh(1.1) ≈ 1.668, outerThroat = 145 gives peak radius ≈ 241.9 at scale = 1.0
         const hyperConfig = [
-            { throat: 30, height: 70, color: 0xffffff, opacity: 0.03 },
-            { throat: 60, height: 105, color: 0xfacc15, opacity: 0.04 },
-            { throat: 95, height: 145, color: 0xf97316, opacity: 0.05 },
-            { throat: 135, height: 190, color: 0xef4444, opacity: 0.07 },
-            { throat: 180, height: 240, color: 0xa855f7, opacity: 0.09 },
-            { throat: 230, height: 295, color: 0x3b82f6, opacity: 0.08 }
+            { throat: 22, height: 55, color: 0xffffff, opacity: 0.03 },
+            { throat: 42, height: 85, color: 0xfacc15, opacity: 0.04 },
+            { throat: 65, height: 120, color: 0xf97316, opacity: 0.05 },
+            { throat: 90, height: 158, color: 0xef4444, opacity: 0.07 },
+            { throat: 116, height: 198, color: 0xa855f7, opacity: 0.09 },
+            { throat: 145, height: 240, color: 0x3b82f6, opacity: 0.08 }
         ];
 
         hyperConfig.forEach((cfg, index) => {
@@ -31,8 +33,8 @@ export class HyperbolicTopology {
 
             for (let j = 0; j <= segments; j++) {
                 const v = (j / segments) * 2.0 - 1.0;
-                const yCoord = v * cfg.height;
-                const radius = cfg.throat * Math.cosh(v * 1.1);
+                const yCoord = v * cfg.height * scale;
+                const radius = cfg.throat * Math.cosh(v * 1.1) * scale;
                 points.push(new THREE.Vector2(radius, yCoord));
             }
 
@@ -62,7 +64,7 @@ export class HyperbolicTopology {
             blending: THREE.AdditiveBlending
         });
 
-        const waistR = 30 * Math.max(0.25, scale);
+        const waistR = 22 * Math.max(0.25, scale);
         const waistPts = [];
         const segs = 48;
         for (let i = 0; i <= segs; i++) {
@@ -73,38 +75,48 @@ export class HyperbolicTopology {
         const waistLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(waistPts), waistMat);
         group.add(waistLine);
 
-        group.scale.set(scale, scale, scale);
         group.updateMatrixWorld(true);
         return group;
     }
 
     calculateTargets(nodes, scale = 1.0) {
-        const s = Math.max(0.25, scale);
+        if (!Array.isArray(nodes) || nodes.length === 0) return;
+
         const count = Math.max(1, nodes.length);
-        const r = this.guideThroat * s;
+        const r = this.guideThroat;
         nodes.forEach((node, i) => {
+            if (!node) return;
             const u = (i / count) * 2 * Math.PI;
             node.targetX = r * Math.cos(u);
             node.targetY = 0;
             node.targetZ = r * Math.sin(u);
+            if (!node.isPinned && !node.pinned && !node.fixed && node !== window.selectedNode) {
+                node.transitionRemaining = this.transitionDuration;
+            }
         });
     }
 
     applyBoundaryForces(nodes, dt = 0.016, scale = 1.0, time = 0) {
         if (!Array.isArray(nodes) || nodes.length === 0) return;
 
+        const stepDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
         const s = Math.max(0.25, scale);
-        const outerH = this.outerHeight || 295;
+        const outerH = this.outerHeight || 240;
         const maxH = outerH * s;
         const softH = maxH * 0.85;
         const hSpan = Math.max(1.0, maxH - softH);
-        const throat = this.outerThroat || 230;
-        const guideThroat = (this.guideThroat || 115) * s;
-        const minSep = (this.minSeparation || 42) * Math.max(0.5, Math.min(2.0, s));
+        const throat = this.outerThroat || 145;
+        const guideThroat = (this.guideThroat || 85) * s;
+        const minSep = this.minSeparation || 46;
 
         for (let i = 0; i < nodes.length; i++) {
             const node = nodes[i];
-            if (!node || node.isPinned || node === window.selectedNode) continue;
+            if (!node) continue;
+
+            if (node.isPinned || node.pinned || node.fixed || node === window.selectedNode) {
+                node.transitionRemaining = 0;
+                continue;
+            }
 
             const x = node.position ? node.position.x : (node.x ?? 0);
             const y = node.position ? node.position.y : (node.y ?? 0);
@@ -146,6 +158,27 @@ export class HyperbolicTopology {
             // Level axial restoring force toward y = 0 (horizontal floor/waist alignment)
             fy += (-y) * 0.15;
 
+            if (typeof node.transitionRemaining === 'number' && node.transitionRemaining > 0) {
+                node.transitionRemaining = Math.max(0, node.transitionRemaining - stepDt);
+                if (
+                    typeof node.targetX === 'number' && Number.isFinite(node.targetX) &&
+                    typeof node.targetY === 'number' && Number.isFinite(node.targetY) &&
+                    typeof node.targetZ === 'number' && Number.isFinite(node.targetZ)
+                ) {
+                    const tx = node.targetX * s;
+                    const ty = node.targetY * s;
+                    const tz = node.targetZ * s;
+                    fx += (tx - x) * 1.8;
+                    fy += (ty - y) * 1.8;
+                    fz += (tz - z) * 1.8;
+                }
+                if (node.transitionRemaining === 0) {
+                    node.targetX = undefined;
+                    node.targetY = undefined;
+                    node.targetZ = undefined;
+                }
+            }
+
             // 4. Symmetric pairwise repulsion (OPTIMIZED with distance-squared early exit)
             const minSepSquared = minSep * minSep;
             for (let j = 0; j < nodes.length; j++) {
@@ -160,7 +193,7 @@ export class HyperbolicTopology {
                 let dx = x - ox;
                 let dy = y - oy;
                 let dz = z - oz;
-                let distSquared = dx*dx + dy*dy + dz*dz;
+                let distSquared = dx * dx + dy * dy + dz * dz;
 
                 if (distSquared < minSepSquared) {
                     if (distSquared < 1e-8) {
@@ -173,7 +206,7 @@ export class HyperbolicTopology {
 
                     const dist = Math.sqrt(distSquared);
                     const overlap = (minSep - dist) / minSep;
-                    const rep = overlap * overlap * 95.0;
+                    const rep = overlap * overlap * 120.0;
                     fx += (dx / dist) * rep;
                     fy += (dy / dist) * rep;
                     fz += (dz / dist) * rep;
@@ -190,14 +223,13 @@ export class HyperbolicTopology {
         if (!Array.isArray(nodePositions) || nodePositions.length === 0) return nodePositions;
 
         const s = Math.max(0.25, scale);
-        const outerH = this.outerHeight || 295;
+        const outerH = this.outerHeight || 240;
         const maxH = outerH * s;
-        const throat = this.outerThroat || 230;
+        const throat = this.outerThroat || 145;
 
         for (let i = 0; i < nodePositions.length; i++) {
             const node = nodePositions[i];
             if (!node || node.isPinned || node.pinned || node.fixed || node === window.selectedNode) continue;
-            if (!node) continue;
 
             let x = node.position ? node.position.x : (node.x ?? 0);
             let y = node.position ? node.position.y : (node.y ?? 0);

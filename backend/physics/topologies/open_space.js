@@ -3,9 +3,10 @@ import * as THREE from '/js/vendor/graphics/three.js';
 export class OpenSpaceTopology {
     constructor() {
         this.name = 'open';
-        this.outerRadius = 260;
+        this.outerRadius = 240;
         this.equilibriumDist = 90;
         this.minSeparation = 46;
+        this.transitionDuration = 5.0;
         this.provenance = 'computed';
         this.disclaimer = 'Computed open space with dynamic equilibrium and boundary containment.';
     }
@@ -15,12 +16,12 @@ export class OpenSpaceTopology {
         group.name = 'manifold_open';
 
         const shellConfig = [
-            { radius: 35, color: 0xffffff, opacity: 0.02 },
-            { radius: 70, color: 0xfacc15, opacity: 0.03 },
-            { radius: 110, color: 0xf97316, opacity: 0.04 },
-            { radius: 155, color: 0xef4444, opacity: 0.06 },
-            { radius: 205, color: 0xa855f7, opacity: 0.09 },
-            { radius: 260, color: 0x3b82f6, opacity: 0.08 }
+            { radius: 32, color: 0xffffff, opacity: 0.02 },
+            { radius: 65, color: 0xfacc15, opacity: 0.03 },
+            { radius: 102, color: 0xf97316, opacity: 0.04 },
+            { radius: 143, color: 0xef4444, opacity: 0.06 },
+            { radius: 189, color: 0xa855f7, opacity: 0.09 },
+            { radius: 240, color: 0x3b82f6, opacity: 0.08 }
         ];
 
         shellConfig.forEach((cfg, index) => {
@@ -43,43 +44,45 @@ export class OpenSpaceTopology {
     }
 
     calculateTargets(nodes, scale = 1.0) {
-        // Scale-aware target calculation for open space equilibrium
+        if (!Array.isArray(nodes) || nodes.length === 0) return;
+
         const s = Math.max(0.25, scale);
         const count = nodes.length;
-        if (count === 0) return;
-
-        // Distribute nodes in a cubic lattice centered at origin
         const spacing = this.equilibriumDist * s;
         const side = Math.ceil(Math.cbrt(count));
         const offset = ((side - 1) * spacing) / 2;
 
         nodes.forEach((node, i) => {
+            if (!node) return;
             const x = (i % side) * spacing - offset;
             const y = (Math.floor(i / side) % side) * spacing - offset;
             const z = (Math.floor(i / (side * side))) * spacing - offset;
             node.targetX = x;
             node.targetY = y;
             node.targetZ = z;
+            if (!node.isPinned && !node.pinned && !node.fixed && node !== window.selectedNode) {
+                node.transitionRemaining = this.transitionDuration;
+            }
         });
     }
 
     applyBoundaryForces(nodes, dt = 0.016, scale = 1.0, time = 0) {
         if (!Array.isArray(nodes) || nodes.length === 0) return;
 
+        const stepDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
         const s = Math.max(0.25, scale);
         const maxR = this.outerRadius * s;
         const softR = maxR * 0.85;
-        const targetDist = this.equilibriumDist * Math.max(0.5, Math.min(2.0, s));
+        const minSep = this.minSeparation || 46;
+        const minSepSquared = minSep * minSep;
 
-        // OPTIMIZATION: Use spatial bucketing for large node counts
         const NODE_COUNT_THRESHOLD = 100;
         const USE_BUCKETING = nodes.length > NODE_COUNT_THRESHOLD;
         let grid = null;
         let buckets = null;
 
         if (USE_BUCKETING) {
-            const bucketSize = targetDist * 1.5;
-            const gridSize = Math.ceil((maxR * 2) / bucketSize);
+            const bucketSize = Math.max(minSep * 1.5, 60);
             grid = new Map();
             buckets = new Array(nodes.length).fill(null);
 
@@ -102,12 +105,14 @@ export class OpenSpaceTopology {
             }
         }
 
-        const minSep = (this.minSeparation || 46) * Math.max(0.5, Math.min(2.0, s));
-        const minSepSquared = minSep * minSep;
-
         for (let i = 0; i < nodes.length; i++) {
             const a = nodes[i];
-            if (!a || a.isPinned || a === window.selectedNode) continue;
+            if (!a) continue;
+
+            if (a.isPinned || a.pinned || a.fixed || a === window.selectedNode) {
+                a.transitionRemaining = 0;
+                continue;
+            }
 
             const ax = a.position ? a.position.x : (a.x ?? 0);
             const ay = a.position ? a.position.y : (a.y ?? 0);
@@ -117,7 +122,6 @@ export class OpenSpaceTopology {
             let fy = a.fy || 0;
             let fz = a.fz || 0;
 
-            // Pairwise forces with spatial bucketing optimization
             if (USE_BUCKETING) {
                 const { bx, by, bz } = buckets[i];
                 for (let dbx = -1; dbx <= 1; dbx++) {
@@ -139,9 +143,9 @@ export class OpenSpaceTopology {
                                 let dx = ax - bx2;
                                 let dy = ay - by2;
                                 let dz = az - bz2;
-                                let distSquared = dx*dx + dy*dy + dz*dz;
+                                let distSquared = dx * dx + dy * dy + dz * dz;
 
-                                if (distSquared < minSepSquared) {
+                                if (distSquared < minSepSquared * 2.56) {
                                     if (distSquared < 1e-8) {
                                         const angle = ((i - j) * 2.3999632) + time * 0.05;
                                         dx = Math.cos(angle);
@@ -156,12 +160,12 @@ export class OpenSpaceTopology {
                                     const nz = dz / dist;
 
                                     if (dist < minSep) {
-                                        const push = ((minSep - dist) / minSep) * 75.0;
+                                        const push = ((minSep - dist) / minSep) * 120.0;
                                         fx += nx * push;
                                         fy += ny * push;
                                         fz += nz * push;
                                     } else if (dist > minSep * 1.6) {
-                                        const pull = Math.min(36.0, ((dist - minSep * 1.6) / minSep) * 24.0);
+                                        const pull = Math.min(18.0, ((dist - minSep * 1.6) / minSep) * 10.0);
                                         fx -= nx * pull;
                                         fy -= ny * pull;
                                         fz -= nz * pull;
@@ -172,7 +176,6 @@ export class OpenSpaceTopology {
                     }
                 }
             } else {
-                // Direct pairwise for small node counts
                 for (let j = 0; j < nodes.length; j++) {
                     if (i === j) continue;
                     const b = nodes[j];
@@ -185,7 +188,7 @@ export class OpenSpaceTopology {
                     let dx = ax - bx;
                     let dy = ay - by;
                     let dz = az - bz;
-                    let distSquared = dx*dx + dy*dy + dz*dz;
+                    let distSquared = dx * dx + dy * dy + dz * dz;
 
                     if (distSquared < 1e-8) {
                         const angle = ((i - j) * 2.3999632) + time * 0.05;
@@ -201,12 +204,12 @@ export class OpenSpaceTopology {
                     const nz = dz / dist;
 
                     if (dist < minSep) {
-                        const push = ((minSep - dist) / minSep) * 75.0;
+                        const push = ((minSep - dist) / minSep) * 120.0;
                         fx += nx * push;
                         fy += ny * push;
                         fz += nz * push;
                     } else if (dist > minSep * 1.6) {
-                        const pull = Math.min(36.0, ((dist - minSep * 1.6) / minSep) * 24.0);
+                        const pull = Math.min(18.0, ((dist - minSep * 1.6) / minSep) * 10.0);
                         fx -= nx * pull;
                         fy -= ny * pull;
                         fz -= nz * pull;
@@ -214,7 +217,27 @@ export class OpenSpaceTopology {
                 }
             }
 
-            // Boundary containment
+            if (typeof a.transitionRemaining === 'number' && a.transitionRemaining > 0) {
+                a.transitionRemaining = Math.max(0, a.transitionRemaining - stepDt);
+                if (
+                    typeof a.targetX === 'number' && Number.isFinite(a.targetX) &&
+                    typeof a.targetY === 'number' && Number.isFinite(a.targetY) &&
+                    typeof a.targetZ === 'number' && Number.isFinite(a.targetZ)
+                ) {
+                    const tx = a.targetX * s;
+                    const ty = a.targetY * s;
+                    const tz = a.targetZ * s;
+                    fx += (tx - ax) * 1.8;
+                    fy += (ty - ay) * 1.8;
+                    fz += (tz - az) * 1.8;
+                }
+                if (a.transitionRemaining === 0) {
+                    a.targetX = undefined;
+                    a.targetY = undefined;
+                    a.targetZ = undefined;
+                }
+            }
+
             const r = Math.hypot(ax, ay, az);
             if (r > softR && r > 1e-4) {
                 const excess = (r - softR) / Math.max(1.0, maxR - softR);
@@ -238,7 +261,6 @@ export class OpenSpaceTopology {
         for (let i = 0; i < nodePositions.length; i++) {
             const node = nodePositions[i];
             if (!node || node.isPinned || node.pinned || node.fixed || node === window.selectedNode) continue;
-            if (!node) continue;
 
             let x = node.position ? node.position.x : (node.x ?? 0);
             let y = node.position ? node.position.y : (node.y ?? 0);
