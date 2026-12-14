@@ -6,14 +6,15 @@
 
 const SYNC_CHANNEL_NAME = 'holographic_sync_channel';
 const TELEMETRY_CHANNEL_NAME = 'holographic_telemetry_channel';
+const MAX_STATE6D_ROWS = 32;
 
 const DEFAULT_LAYERS = [
-    { name: 'Metric Base', color: '#6366f1', visible: true, operators: ['g_μν', 'x^μ', 'η_μν'] },
-    { name: 'Connection', color: '#06b6d4', visible: true, operators: ['∇_μ', 'Γ^λ_μν', '∂_ν'] },
-    { name: 'Hamiltonian', color: '#10b981', visible: true, operators: ['H', 'a†', 'a'] },
-    { name: 'Entropy', color: '#f59e0b', visible: true, operators: ['δS', '<σ>', 'Δx'] },
-    { name: 'Velocity', color: '#3b82f6', visible: true, operators: ['v·∇', '∂_t', 'J_ij'] },
-    { name: 'Holographic', color: '#d946ef', visible: true, operators: ['<O>', 'T_μν', 'c'] },
+    { name: 'Metric Base', color: '#6366f1', visible: true, solo: false, value: 1.0, operators: ['g_μν', 'x^μ', 'η_μν'] },
+    { name: 'Connection', color: '#06b6d4', visible: true, solo: false, value: 0.5, operators: ['∇_μ', 'Γ^λ_μν', '∂_ν'] },
+    { name: 'Hamiltonian', color: '#10b981', visible: true, solo: false, value: 1.25, operators: ['H', 'a†', 'a'] },
+    { name: 'Entropy', color: '#f59e0b', visible: true, solo: false, value: 0.35, operators: ['δS', '<σ>', 'Δx'] },
+    { name: 'Velocity', color: '#3b82f6', visible: true, solo: false, value: 0.25, operators: ['v·∇', '∂_t', 'J_ij'] },
+    { name: 'Holographic', color: '#d946ef', visible: true, solo: false, value: 0.65, operators: ['<O>', 'T_μν', 'c'] },
 ];
 
 function finiteNum(val, fallback = 0) {
@@ -23,6 +24,17 @@ function finiteNum(val, fallback = 0) {
 
 function clamp01(val) {
     return Math.max(0, Math.min(1, finiteNum(val, 0)));
+}
+
+function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, finiteNum(val, min)));
+}
+
+function normalizeOperatorType(rawOp) {
+    const val = String(rawOp || '').trim().toLowerCase();
+    if (val.includes('gauge')) return 'Topological Gauge';
+    if (val.includes('hermitian')) return 'Non-Hermitian Hamiltonian';
+    return 'Berry Curvature';
 }
 
 export class TopologyEngineViewer {
@@ -55,7 +67,7 @@ export class TopologyEngineViewer {
         this.lastMouseY = 0;
 
         // Live 6D model & telemetry state
-        this.modelId = 'ring_12_baseline';
+        this.modelId = null;
         this.step = 0;
         this.seq = 0;
         this.mode = 'live';
@@ -64,15 +76,7 @@ export class TopologyEngineViewer {
         this.state6d = [];
         this.nodes = [];
         this.edges = [];
-        this.observables = {
-            node_count: 0,
-            edge_count: 0,
-            mean_degree: 0,
-            total_coupling_weight: 0,
-            mean_phase_rad: 0,
-            phase_coherence_r: 0,
-            kinetic_or_momentum_norm: null,
-        };
+        this.observables = null;
 
         // Cached DOM refs for smooth loop updates
         this._fcEl = null;
@@ -93,6 +97,7 @@ export class TopologyEngineViewer {
         this.initCanvas();
         this.bindEvents();
         this._bindBroadcasts();
+        this._update6dReadout();
         this.animate();
     }
 
@@ -118,7 +123,7 @@ export class TopologyEngineViewer {
                         CH-05 // HOLOGRAPHIC TOPOLOGY ENGINE · <span id="ch05-op-label" style="color:#f0abfc;">${this.operatorType.toUpperCase()}</span>
                     </div>
                     <div id="ch05-6d-bar" style="font-size:10px;color:#99f6e4;">
-                        model: ring_12_baseline · step 0 · r=0.00 · 6D rms=[0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
+                        model: none · step 0 · N=0 · r=0.00 · 6D rms=[0.00, 0.00, 0.00, 0.00, 0.00, 0.00]
                     </div>
                 </div>
 
@@ -237,34 +242,212 @@ export class TopologyEngineViewer {
         }
     }
 
-    _deriveParamsFromTelemetry() {
-        if (this._manualOverride) return;
-        const obs = this.observables || {};
-        const nNodes = Math.max(1, this.state6d.length || obs.node_count || 1);
+    _resolveEdgeEndpoint(ref, nodeById, nodes) {
+        if (ref === null || ref === undefined) return null;
+        if (typeof ref === 'object') {
+            if (ref.id !== undefined && nodeById.has(String(ref.id))) {
+                return nodeById.get(String(ref.id));
+            }
+            return null;
+        }
+        const key = String(ref);
+        if (nodeById.has(key)) return nodeById.get(key);
+        const idx = Number(ref);
+        if (Number.isInteger(idx) && idx >= 0 && idx < nodes.length) {
+            return nodes[idx];
+        }
+        return null;
+    }
 
-        const couplingNorm = clamp01((finiteNum(obs.total_coupling_weight, 0) / nNodes) / 2.0);
-        const dispersionNorm = clamp01(1.0 - finiteNum(obs.phase_coherence_r, 0));
-        const momNorm = finiteNum(obs.kinetic_or_momentum_norm, NaN);
-        const velNorm = Number.isFinite(momNorm)
-            ? clamp01(momNorm / Math.max(1.0, Math.sqrt(nNodes) * 1.5))
-            : 0.25;
+    _computeGraphCouplingStats(nodes, edges) {
+        const nodeById = new Map();
+        const degByNode = new Map();
+        const weightSumByNode = new Map();
+
+        nodes.forEach((n, i) => {
+            const id = String(n?.id ?? `node_${i}`);
+            nodeById.set(id, { node: n, index: i, id });
+            degByNode.set(id, 0);
+            weightSumByNode.set(id, 0);
+        });
+
+        let totalWeight = 0;
+        let maxWeight = 0;
+        let phaseFluxSum = 0;
+        let validEdgeCount = 0;
+
+        if (Array.isArray(edges)) {
+            for (const edge of edges) {
+                if (!edge || typeof edge !== 'object') continue;
+                const a = this._resolveEdgeEndpoint(edge.source ?? edge.from ?? edge.a, nodeById, nodes);
+                const b = this._resolveEdgeEndpoint(edge.target ?? edge.to ?? edge.b, nodeById, nodes);
+                if (!a || !b) continue;
+
+                const rawW = edge.weight ?? edge.coupling ?? edge.tension ?? edge.strain ?? 1.0;
+                const w = Math.abs(finiteNum(rawW, 1.0));
+                totalWeight += w;
+                if (w > maxWeight) maxWeight = w;
+                validEdgeCount += 1;
+
+                degByNode.set(a.id, (degByNode.get(a.id) || 0) + 1);
+                degByNode.set(b.id, (degByNode.get(b.id) || 0) + 1);
+                weightSumByNode.set(a.id, (weightSumByNode.get(a.id) || 0) + w);
+                weightSumByNode.set(b.id, (weightSumByNode.get(b.id) || 0) + w);
+
+                const pA = finiteNum(a.node?.phase, 0);
+                const pB = finiteNum(b.node?.phase, 0);
+                let dPhi = pB - pA;
+                while (dPhi > Math.PI) dPhi -= Math.PI * 2;
+                while (dPhi < -Math.PI) dPhi += Math.PI * 2;
+                phaseFluxSum += Math.abs(dPhi) * w;
+            }
+        }
+
+        const meanWeight = validEdgeCount > 0 ? totalWeight / validEdgeCount : 0;
+        const meanPhaseFlux = validEdgeCount > 0 ? phaseFluxSum / validEdgeCount : 0;
+
+        return {
+            validEdgeCount,
+            totalWeight,
+            maxWeight,
+            meanWeight,
+            meanPhaseFlux,
+            degByNode,
+            weightSumByNode,
+        };
+    }
+
+    _deriveParamsFromObservablesAndGraph(obs = null) {
+        const o = obs && typeof obs === 'object' ? obs : (this.observables || {});
+        const stats = this._computeGraphCouplingStats(this.nodes, this.edges);
+
+        let energySum = 0;
+        let phaseCos = 0;
+        let phaseSin = 0;
+        let speedSum = 0;
+        let fieldSum = 0;
+
+        for (const n of this.nodes) {
+            const e = finiteNum(n?.energy, 1.0);
+            const ph = finiteNum(n?.phase, 0.0);
+            const fInt = finiteNum(n?.fieldIntensity ?? n?.field_intensity ?? n?.amplitude, 0.5);
+            const vx = finiteNum(n?.vx ?? n?.velocity?.[0] ?? n?.momentum?.[0], 0);
+            const vy = finiteNum(n?.vy ?? n?.velocity?.[1] ?? n?.momentum?.[1], 0);
+            const vz = finiteNum(n?.vz ?? n?.velocity?.[2] ?? n?.momentum?.[2], 0);
+
+            energySum += e;
+            phaseCos += Math.cos(ph);
+            phaseSin += Math.sin(ph);
+            speedSum += Math.hypot(vx, vy, vz);
+            fieldSum += fInt;
+        }
+
+        const count = Math.max(1, this.nodes.length);
+        const coherence = this.nodes.length > 0 ? Math.hypot(phaseCos, phaseSin) / this.nodes.length : 0;
+        const meanEnergy = energySum / count;
+        const meanSpeed = speedSum / count;
+        const meanField = fieldSum / count;
+
+        const derivedKappa = o.curvature !== undefined
+            ? finiteNum(o.curvature, 1.0)
+            : clamp(0.4 + stats.meanPhaseFlux * 1.35 + meanField * 0.6, 0, 4);
+
+        const derivedSigma = o.coupling !== undefined
+            ? finiteNum(o.coupling, stats.meanWeight || 0.5)
+            : clamp(stats.meanWeight * 0.75 + (1 - coherence) * 0.65, 0, 3);
+
+        const derivedVelocity = o.flow_velocity !== undefined
+            ? finiteNum(o.flow_velocity, meanSpeed)
+            : clamp(meanSpeed * 0.8 + (stats.totalWeight > 0 ? Math.tanh(stats.totalWeight * 0.1) * 0.35 : 0), -3, 3);
+
+        const derivedPhiRad = o.phase_offset !== undefined
+            ? finiteNum(o.phase_offset, Math.atan2(phaseSin, phaseCos))
+            : clamp(Math.atan2(phaseSin, phaseCos), -3.14, 3.14);
 
         const tau = Math.PI * 2;
-        const wrappedPhase = (((finiteNum(obs.mean_phase_rad, 0) % tau) + tau) % tau) / tau;
+        const wrappedPhaseNorm = clamp01((((derivedPhiRad % tau) + tau) % tau) / tau);
+        const nextKappaNorm = clamp01(derivedKappa / 4);
+        const nextSigmaNorm = clamp01(derivedSigma / 3);
+        const nextVelNorm = clamp01(Math.abs(derivedVelocity) / 3);
 
-        this._setSliderValues(
-            couplingNorm > 0 ? couplingNorm : 0.45,
-            dispersionNorm > 0 ? dispersionNorm : 0.25,
-            velNorm > 0 ? velNorm : 0.25,
-            wrappedPhase
-        );
+        if (!this._manualOverride) {
+            this._setSliderValues(
+                nextKappaNorm > 0 ? nextKappaNorm : 0.45,
+                nextSigmaNorm > 0 ? nextSigmaNorm : 0.25,
+                nextVelNorm > 0 ? nextVelNorm : 0.25,
+                wrappedPhaseNorm
+            );
+        }
+
+        const hamiltonianMean = meanEnergy + stats.meanWeight * 0.25;
+        const entropyEst = clamp((1 - coherence) * 0.7 + stats.meanPhaseFlux * 0.25, 0, 1);
+
+        if (this.layerStates[0]) this.layerStates[0].value = derivedKappa;
+        if (this.layerStates[1]) this.layerStates[1].value = stats.meanWeight;
+        if (this.layerStates[2]) this.layerStates[2].value = hamiltonianMean;
+        if (this.layerStates[3]) this.layerStates[3].value = entropyEst;
+        if (this.layerStates[4]) this.layerStates[4].value = Math.abs(derivedVelocity);
+        if (this.layerStates[5]) this.layerStates[5].value = clamp(coherence * 0.6 + Math.tanh(stats.totalWeight * 0.15) * 0.4, 0, 1);
+
+        return {
+            stats,
+            coherence,
+            meanEnergy,
+            meanField,
+            hamiltonianMean,
+            entropyEst,
+        };
+    }
+
+    _toStructuredState6d(items, prefix = 'S') {
+        if (!Array.isArray(items)) return [];
+        const seen = new Set();
+        const rows = [];
+        for (let idx = 0; idx < items.length && rows.length < MAX_STATE6D_ROWS; idx++) {
+            const item = items[idx];
+            let x = 0;
+            let y = 0;
+            let z = 0;
+            let px = 0;
+            let py = 0;
+            let pz = 0;
+            let rowId = `${prefix}-${idx + 1}`;
+
+            if (Array.isArray(item)) {
+                x = finiteNum(item[0]);
+                y = finiteNum(item[1]);
+                z = finiteNum(item[2]);
+                px = finiteNum(item[3]);
+                py = finiteNum(item[4]);
+                pz = finiteNum(item[5]);
+            } else if (item && typeof item === 'object') {
+                if (item.id !== undefined && item.id !== null && String(item.id).trim() !== '') {
+                    rowId = String(item.id);
+                }
+                const pos = Array.isArray(item.position) ? item.position : [];
+                const mom = Array.isArray(item.momentum) ? item.momentum : [];
+                x = finiteNum(item.x ?? pos[0]);
+                y = finiteNum(item.y ?? pos[1]);
+                z = finiteNum(item.z ?? pos[2]);
+                px = finiteNum(item.px ?? mom[0] ?? item.vx);
+                py = finiteNum(item.py ?? mom[1] ?? item.vy);
+                pz = finiteNum(item.pz ?? mom[2] ?? item.vz ?? item.phase);
+            }
+
+            const key = `${x.toFixed(4)}|${y.toFixed(4)}|${z.toFixed(4)}|${px.toFixed(4)}|${py.toFixed(4)}|${pz.toFixed(4)}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                rows.push({ id: rowId, x, y, z, px, py, pz });
+            }
+        }
+        return rows;
     }
 
     bindEvents() {
         const opSelect = this.container.querySelector('#operator-type-select');
         const opLabel = this.container.querySelector('#ch05-op-label');
         opSelect?.addEventListener('change', (e) => {
-            this.operatorType = String(e.target.value || 'Berry Curvature');
+            this.operatorType = normalizeOperatorType(e.target.value);
             if (opLabel) opLabel.textContent = this.operatorType.toUpperCase();
         });
 
@@ -272,7 +455,9 @@ export class TopologyEngineViewer {
         const statusDiv = this.container.querySelector('#compiler-status');
         compileBtn?.addEventListener('click', async () => {
             const presetId = String(this.container.querySelector('#preset-id-input')?.value || 'custom_operator_01').trim();
-            const operatorType = String(this.container.querySelector('#operator-type-select')?.value || this.operatorType);
+            const operatorType = normalizeOperatorType(
+                String(this.container.querySelector('#operator-type-select')?.value || this.operatorType)
+            );
             this.operatorType = operatorType;
             if (opLabel) opLabel.textContent = operatorType.toUpperCase();
             if (statusDiv) {
@@ -346,7 +531,8 @@ export class TopologyEngineViewer {
 
         this.container.querySelector('#btn-sync-telemetry')?.addEventListener('click', () => {
             this._manualOverride = false;
-            this._deriveParamsFromTelemetry();
+            this._deriveParamsFromObservablesAndGraph(this.observables);
+            this._update6dReadout();
         });
 
         this.container.querySelector('#btn-reset-sliders')?.addEventListener('click', () => {
@@ -453,10 +639,25 @@ export class TopologyEngineViewer {
         if (!frame || typeof frame !== 'object') return;
         const proj = frame.projections?.['CH-05'] || frame.projection || frame;
 
+        if (frame.model_id && frame.model_id !== this.modelId) {
+            this.state6d = [];
+        }
         this.modelId = frame.model_id || this.modelId;
         this.step = finiteNum(proj.step ?? frame.step, this.step);
         this.seq = finiteNum(proj.seq ?? frame.seq, this.seq);
         this.mode = frame.mode || this.mode;
+
+        if (proj.operator_type || proj.operatorType || frame.operator_type) {
+            this.operatorType = normalizeOperatorType(
+                proj.operator_type ?? proj.operatorType ?? frame.operator_type
+            );
+            const opLabel = this.container.querySelector('#ch05-op-label');
+            const opSelect = this.container.querySelector('#operator-type-select');
+            if (opLabel) opLabel.textContent = this.operatorType.toUpperCase();
+            if (opSelect && opSelect.value !== this.operatorType) {
+                opSelect.value = this.operatorType;
+            }
+        }
 
         if (frame.units && typeof frame.units === 'object') {
             this.units = { ...this.units, ...frame.units };
@@ -469,76 +670,71 @@ export class TopologyEngineViewer {
             };
         }
         if (frame.observables && typeof frame.observables === 'object') {
-            this.observables = { ...this.observables, ...frame.observables };
-        }
-
-        if (Array.isArray(proj.state_6d)) {
-            const seen = new Set();
-            this.state6d = [];
-            for (const n of rawNodes) {
-                const pos = Array.isArray(n?.position) ? n.position : [n?.x, n?.y, n?.z];
-                const mom = Array.isArray(n?.momentum) ? n.momentum : [0, 0, finiteNum(n?.phase)];
-                const clean = [
-                    finiteNum(pos?.[0]),
-                    finiteNum(pos?.[1]),
-                    finiteNum(pos?.[2]),
-                    finiteNum(mom?.[0]),
-                    finiteNum(mom?.[1]),
-                    finiteNum(mom?.[2]),
-                ];
-                const key = clean.map((v) => v.toFixed(4)).join('|');
-                if (!seen.has(key)) {
-                    seen.add(key);
-                    this.state6d.push(clean);
-                }
-            }
+            this.observables = { ...(this.observables || {}), ...frame.observables };
         }
 
         const ch02Nodes = frame.projections?.['CH-02']?.nodes;
         const ch02Edges = frame.projections?.['CH-02']?.edges;
-        if (Array.isArray(ch02Nodes)) {
+        if (Array.isArray(proj.nodes)) {
+            this.nodes = proj.nodes;
+        } else if (Array.isArray(ch02Nodes)) {
             this.nodes = ch02Nodes;
+        } else if (Array.isArray(frame.nodes)) {
+            this.nodes = frame.nodes;
         }
-        if (Array.isArray(ch02Edges)) {
+
+        if (Array.isArray(proj.edges)) {
+            this.edges = proj.edges;
+        } else if (Array.isArray(ch02Edges)) {
             this.edges = ch02Edges;
+        } else if (Array.isArray(frame.edges)) {
+            this.edges = frame.edges;
         }
 
-        if (!Array.isArray(proj.state_6d) && Array.isArray(this.nodes) && this.nodes.length > 0) {
-            this.state6d = this.nodes.map((n) => {
-                const pos = Array.isArray(n?.position) ? n.position : [n?.x, n?.y, n?.z];
-                const mom = Array.isArray(n?.momentum) ? n.momentum : [0, 0, finiteNum(n?.phase)];
-                return [
-                    finiteNum(pos?.[0]),
-                    finiteNum(pos?.[1]),
-                    finiteNum(pos?.[2]),
-                    finiteNum(mom?.[0]),
-                    finiteNum(mom?.[1]),
-                    finiteNum(mom?.[2]),
-                ];
-            });
+        if (Array.isArray(proj.state_6d)) {
+            this.state6d = this._toStructuredState6d(proj.state_6d, 'S');
+        } else if (Array.isArray(this.nodes) && this.nodes.length > 0) {
+            this.state6d = this._toStructuredState6d(this.nodes, 'N');
         }
 
-        this._deriveParamsFromTelemetry();
+        this._deriveParamsFromObservablesAndGraph(frame.observables);
         this._update6dReadout();
     }
 
-    ingestNodes(rawNodes, edges = []) {
+    ingestNodes(rawNodes, edges = [], observables = null) {
         if (!Array.isArray(rawNodes)) return;
         this.nodes = rawNodes;
         this.edges = Array.isArray(edges) ? edges : this.edges;
-        this.state6d = rawNodes.map((n) => {
-            const pos = Array.isArray(n?.position) ? n.position : [n?.x, n?.y, n?.z];
-            const mom = Array.isArray(n?.momentum) ? n.momentum : [0, 0, finiteNum(n?.phase)];
-            return [
-                finiteNum(pos?.[0]),
-                finiteNum(pos?.[1]),
-                finiteNum(pos?.[2]),
-                finiteNum(mom?.[0]),
-                finiteNum(mom?.[1]),
-                finiteNum(mom?.[2]),
-            ];
-        });
+        if (observables && typeof observables === 'object') {
+            this.observables = { ...(this.observables || {}), ...observables };
+        }
+        this.state6d = this._toStructuredState6d(rawNodes, 'N');
+        this._deriveParamsFromObservablesAndGraph(this.observables);
         this._update6dReadout();
+    }
+
+    _stateRowToTuple(row) {
+        if (Array.isArray(row)) {
+            return [
+                finiteNum(row[0]),
+                finiteNum(row[1]),
+                finiteNum(row[2]),
+                finiteNum(row[3]),
+                finiteNum(row[4]),
+                finiteNum(row[5]),
+            ];
+        }
+        if (row && typeof row === 'object') {
+            return [
+                finiteNum(row.x),
+                finiteNum(row.y),
+                finiteNum(row.z),
+                finiteNum(row.px),
+                finiteNum(row.py),
+                finiteNum(row.pz),
+            ];
+        }
+        return [0, 0, 0, 0, 0, 0];
     }
 
     _computeRms6d() {
@@ -546,8 +742,9 @@ export class TopologyEngineViewer {
         if (!n) return [0, 0, 0, 0, 0, 0];
         const sumSq = [0, 0, 0, 0, 0, 0];
         for (let r = 0; r < n; r++) {
+            const tuple = this._stateRowToTuple(this.state6d[r]);
             for (let c = 0; c < 6; c++) {
-                const v = finiteNum(this.state6d[r][c]);
+                const v = tuple[c];
                 sumSq[c] += v * v;
             }
         }
@@ -558,11 +755,12 @@ export class TopologyEngineViewer {
         const bar = this.container.querySelector('#ch05-6d-bar');
         const rVal = finiteNum(this.observables?.phase_coherence_r, 0).toFixed(2);
         const rms = this._computeRms6d();
-        const n0 = this.state6d[0] || [0, 0, 0, 0, 0, 0];
+        const n0 = this._stateRowToTuple(this.state6d[0]);
+        const modelLabel = this.modelId || 'none';
 
         if (bar) {
             bar.textContent =
-                `model: ${this.modelId} · step ${this.step} · N=${this.state6d.length} · r=${rVal} · ` +
+                `model: ${modelLabel} · step ${this.step} · N=${this.state6d.length} · r=${rVal} · ` +
                 `6D rms=[${rms.map((v) => v.toFixed(2)).join(', ')}] · n0=[${n0.map((v) => v.toFixed(2)).join(', ')}]`;
         }
     }
@@ -572,17 +770,19 @@ export class TopologyEngineViewer {
         this.latestMeshFrame = floatData;
         if (floatData.length % 6 === 0) {
             const rows = [];
-            for (let i = 0; i < floatData.length; i += 6) {
-                rows.push([
-                    finiteNum(floatData[i]),
-                    finiteNum(floatData[i + 1]),
-                    finiteNum(floatData[i + 2]),
-                    finiteNum(floatData[i + 3]),
-                    finiteNum(floatData[i + 4]),
-                    finiteNum(floatData[i + 5]),
-                ]);
+            for (let i = 0; i < floatData.length && rows.length < MAX_STATE6D_ROWS; i += 6) {
+                rows.push({
+                    id: `M-${rows.length + 1}`,
+                    x: finiteNum(floatData[i]),
+                    y: finiteNum(floatData[i + 1]),
+                    z: finiteNum(floatData[i + 2]),
+                    px: finiteNum(floatData[i + 3]),
+                    py: finiteNum(floatData[i + 4]),
+                    pz: finiteNum(floatData[i + 5]),
+                });
             }
             this.state6d = rows;
+            this._deriveParamsFromObservablesAndGraph(this.observables);
             this._update6dReadout();
         }
     }
@@ -607,6 +807,27 @@ export class TopologyEngineViewer {
         this._lastFrameMs = nowMs;
         const dtMs = Math.max(0, Math.min(40, rawDt));
 
+        const opMode = normalizeOperatorType(this.operatorType);
+        const obs = this.observables || {};
+        const graphStats = this._computeGraphCouplingStats(this.nodes, this.edges);
+
+        // Real main.py observables with deterministic fallbacks from active state
+        const nCount = Math.max(1, this.state6d.length || finiteNum(obs.node_count, 1));
+        const coherenceR = clamp01(finiteNum(obs.phase_coherence_r, 0));
+        const totalCoupling = finiteNum(obs.total_coupling_weight, graphStats.totalWeight);
+        const meanDegree = finiteNum(
+            obs.mean_degree,
+            this.nodes.length > 0 ? (2 * graphStats.validEdgeCount) / this.nodes.length : 0
+        );
+        const meanPhaseRad = finiteNum(obs.mean_phase_rad, 0);
+        const momNormRaw = obs.kinetic_or_momentum_norm;
+        const momNorm = Number.isFinite(Number(momNormRaw))
+            ? finiteNum(momNormRaw, 0)
+            : this.state6d.reduce((acc, r) => {
+                const t = this._stateRowToTuple(r);
+                return acc + Math.hypot(t[3], t[4], t[5]);
+            }, 0) / nCount;
+
         // Continuous phase progression without step-jump resets
         const rate = 0.0002 + this.velocity * 0.0018;
         this._simPhase = (this._simPhase + dtMs * rate) % (Math.PI * 200);
@@ -621,21 +842,27 @@ export class TopologyEngineViewer {
         const cosX = Math.cos(this.rotX);
         const sinX = Math.sin(this.rotX);
 
-        const spanBX = Math.max(1e-3, (this.bounds.x[1] - this.bounds.x[0]) * 0.5);
-        const midBX = (this.bounds.x[0] + this.bounds.x[1]) * 0.5;
-        const spanBY = Math.max(1e-3, (this.bounds.y[1] - this.bounds.y[0]) * 0.5);
-        const midBY = (this.bounds.y[0] + this.bounds.y[1]) * 0.5;
-        const spanBZ = Math.max(1e-3, (this.bounds.z[1] - this.bounds.z[0]) * 0.5);
-        const midBZ = (this.bounds.z[0] + this.bounds.z[1]) * 0.5;
-
         const scalarPhaseRad = this.phi * Math.PI * 2;
-        const stratumSpacing = 18 + this.kappa * 76;
-        const dispersionRadius = 8 + this.sigma * 24;
+        const couplingNorm = clamp01((totalCoupling / nCount) / 2.0);
+        const degreeNorm = clamp01(meanDegree / 4.0);
+        const momScale = clamp01(momNorm / Math.max(1.0, Math.sqrt(nCount) * 1.5));
 
-        const rows = this.state6d.length > 0 ? this.state6d : [[0, 0, 0, 0, 0, 0]];
+        const stratumSpacing = opMode === 'Topological Gauge'
+            ? 18 + clamp01(this.kappa * 0.7 + couplingNorm * 0.3) * 76
+            : 18 + this.kappa * 76;
+        const dispersionRadius = opMode === 'Topological Gauge'
+            ? 8 + clamp01(this.sigma * 0.65 + degreeNorm * 0.35) * 24
+            : 8 + this.sigma * 24;
+
+        const rows = this.state6d.length > 0
+            ? this.state6d.map((r) => this._stateRowToTuple(r))
+            : [[0, 0, 0, 0, 0, 0]];
         const activeLayers = this.layerStates
             .map((layer, idx) => ({ layer, idx }))
             .filter(({ layer }) => layer.visible);
+
+        const hamiltonianVal = finiteNum(this.layerStates[2]?.value, 1.0);
+        const entropyVal = clamp01(finiteNum(this.layerStates[3]?.value, 1.0 - coherenceR));
 
         const fieldCols = 14;
         const fieldRows = 10;
@@ -646,12 +873,26 @@ export class TopologyEngineViewer {
 
         for (const { layer, idx: layerIdx } of activeLayers) {
             const zStratum = (layerIdx - 2.5) * stratumSpacing;
-            const layerPhase = this._simPhase + scalarPhaseRad + layerIdx * 0.35;
+
+            // Operator-grounded layer phase & corner gauge angle
+            let layerPhase = this._simPhase + scalarPhaseRad + layerIdx * 0.35;
+            if (opMode === 'Berry Curvature') {
+                layerPhase += graphStats.meanPhaseFlux * (0.4 + this.kappa) * (layerIdx - 2.5) * 0.25;
+            } else if (opMode === 'Topological Gauge') {
+                const holonomyShift = meanPhaseRad + (this.sigma * 0.6 + couplingNorm * 0.4) * (layerIdx * 0.42);
+                layerPhase = this._simPhase * 0.65 + scalarPhaseRad + holonomyShift;
+            } else {
+                // Non-Hermitian Hamiltonian: coherence-modulated phase drift across strata
+                const nonUnitaryDrift = (1.0 - coherenceR) * 0.85 + momScale * 0.5;
+                layerPhase += nonUnitaryDrift * Math.sin(this._simPhase * 0.5 + layerIdx * 0.4);
+            }
 
             // Stratum pane frame (c0..c3)
             this.ctx.strokeStyle = layer.color;
             this.ctx.lineWidth = 1;
-            this.ctx.globalAlpha = 0.24;
+            this.ctx.globalAlpha = opMode === 'Topological Gauge'
+                ? clamp(0.20 + couplingNorm * 0.16, 0.18, 0.42)
+                : 0.24;
             const corners = [
                 this._project3D(-spanX * 0.75, -spanY * 0.75, zStratum, cosY, sinY, cosX, sinX, centerX, centerY),
                 this._project3D(spanX * 0.75, -spanY * 0.75, zStratum, cosY, sinY, cosX, sinX, centerX, centerY),
@@ -677,14 +918,18 @@ export class TopologyEngineViewer {
             // Coupled corner ruler guide: circle + center dot + rotating radius spoke & tip dot
             const cornerX = topLeftCorner.px + dispersionRadius + 6;
             const cornerY = topLeftCorner.py + dispersionRadius + 6;
-            const tipX = cornerX + Math.cos(layerPhase) * dispersionRadius;
-            const tipY = cornerY + Math.sin(layerPhase) * dispersionRadius;
+            const gaugeScale = opMode === 'Non-Hermitian Hamiltonian'
+                ? clamp(0.75 + 0.35 * coherenceR * Math.cos(layerPhase * 0.5), 0.55, 1.15)
+                : 1.0;
+            const effectiveRadius = dispersionRadius * gaugeScale;
+            const tipX = cornerX + Math.cos(layerPhase) * effectiveRadius;
+            const tipY = cornerY + Math.sin(layerPhase) * effectiveRadius;
 
             this.ctx.strokeStyle = layer.color;
             this.ctx.fillStyle = layer.color;
             this.ctx.globalAlpha = 0.62;
             this.ctx.beginPath();
-            this.ctx.arc(cornerX, cornerY, dispersionRadius, 0, Math.PI * 2);
+            this.ctx.arc(cornerX, cornerY, effectiveRadius, 0, Math.PI * 2);
             this.ctx.stroke();
 
             this.ctx.beginPath();
@@ -709,19 +954,74 @@ export class TopologyEngineViewer {
                 const fu = fieldCols > 1 ? (fi / (fieldCols - 1)) * 2 - 1 : 0;
                 for (let fj = 0; fj < fieldRows; fj++) {
                     const fv = fieldRows > 1 ? (fj / (fieldRows - 1)) * 2 - 1 : 0;
-                    const sampleRow = rows[(fi * fieldRows + fj) % rows.length];
+                    const cellIdx = fi * fieldRows + fj;
+                    const sampleRow = rows[cellIdx % rows.length];
+                    const nextRow = rows[(cellIdx + 1) % rows.length];
                     const radialDist = Math.hypot(fu, fv);
-                    const ripple = Math.sin(
-                        radialDist * (4.0 + this.kappa * 2.5) -
-                        layerPhase +
-                        (finiteNum(sampleRow[3]) + finiteNum(sampleRow[4])) * 0.25
-                    );
-                    const fx = fu * spanX * 0.68 + Math.cos(layerPhase + fu * 2) * (this.sigma * 5);
-                    const fy = fv * spanY * 0.68 + Math.sin(layerPhase + fv * 2) * (this.sigma * 5);
-                    const fz = zStratum + ripple * (3.0 + this.kappa * 5.5);
+                    const cellAngle = Math.atan2(fv, fu);
+
+                    // Wrapped phase gradient between adjacent 6D state rows
+                    let dPhase = finiteNum(nextRow[5]) - finiteNum(sampleRow[5]);
+                    while (dPhase > Math.PI) dPhase -= Math.PI * 2;
+                    while (dPhase < -Math.PI) dPhase += Math.PI * 2;
+
+                    const rowMomMag = Math.hypot(finiteNum(sampleRow[3]), finiteNum(sampleRow[4]), finiteNum(sampleRow[5]));
+                    const momCoupling = (finiteNum(sampleRow[3]) + finiteNum(sampleRow[4])) * 0.25;
+
+                    let fx;
+                    let fy;
+                    let fz;
+                    let alpha;
+
+                    if (opMode === 'Berry Curvature') {
+                        // Phase-gradient circulation & Berry flux twist concentrated where phase turns sharply
+                        const berryTwist = (graphStats.meanPhaseFlux + Math.abs(dPhase)) * (0.5 + this.kappa * 1.4);
+                        const curlAngle = cellAngle + berryTwist * Math.exp(-radialDist * 0.85);
+                        const ripple = Math.sin(
+                            radialDist * (4.0 + this.kappa * 2.8) -
+                            layerPhase +
+                            dPhase * (1.0 + this.kappa) +
+                            momCoupling
+                        );
+                        fx = fu * spanX * 0.68 + Math.cos(curlAngle + layerPhase * 0.4) * (this.sigma * 5.5 + berryTwist * 1.6);
+                        fy = fv * spanY * 0.68 + Math.sin(curlAngle + layerPhase * 0.4) * (this.sigma * 5.5 + berryTwist * 1.6);
+                        fz = zStratum + ripple * (3.0 + this.kappa * 6.5) * (0.65 + 0.35 * Math.tanh(berryTwist));
+                        alpha = clamp(0.26 + 0.50 * (0.5 + 0.5 * ripple) * clamp01(0.45 + berryTwist * 0.45), 0.14, 0.88);
+                    } else if (opMode === 'Topological Gauge') {
+                        // Parallel-transport holonomy rotation weighted by edge coupling & sigma
+                        const gaugeTheta = (this.sigma * 0.45 + couplingNorm * 0.55) * (fu - fv) * 0.85 + meanPhaseRad * 0.2;
+                        const cosG = Math.cos(gaugeTheta);
+                        const sinG = Math.sin(gaugeTheta);
+                        const baseX = fu * spanX * 0.68;
+                        const baseY = fv * spanY * 0.68;
+                        const ripple = Math.sin(
+                            (fu * cosG - fv * sinG) * (3.6 + degreeNorm * 3.0) -
+                            layerPhase +
+                            momCoupling
+                        );
+                        fx = baseX * cosG - baseY * sinG + Math.cos(layerPhase + fu * 2) * (this.sigma * 4.5);
+                        fy = baseX * sinG + baseY * cosG + Math.sin(layerPhase + fv * 2) * (this.sigma * 4.5);
+                        fz = zStratum + ripple * (2.6 + (this.kappa * 0.6 + couplingNorm * 0.4) * 5.2);
+                        alpha = clamp(0.28 + 0.46 * (0.5 + 0.5 * ripple) * (0.6 + 0.4 * couplingNorm), 0.16, 0.86);
+                    } else {
+                        // Non-Hermitian Hamiltonian: gain/loss spatial envelope from coherence_r, entropy & momentum norm
+                        const gainLossSign = (layerIdx % 2 === 0 ? 1 : -1) * (1.0 - coherenceR * 0.65);
+                        const envelope = Math.exp(-radialDist * (0.35 + entropyVal * 0.95) * gainLossSign * 0.55);
+                        const clampedEnv = clamp(envelope, 0.45, 1.55);
+                        const ripple = Math.sin(
+                            radialDist * (3.8 + hamiltonianVal * 1.4) -
+                            layerPhase * (0.8 + this.velocity * 0.6) +
+                            rowMomMag * 0.45
+                        );
+                        fx = fu * spanX * 0.68 + finiteNum(sampleRow[3]) * 4.0 * (0.4 + this.velocity);
+                        fy = fv * spanY * 0.68 - finiteNum(sampleRow[4]) * 4.0 * (0.4 + this.velocity);
+                        fz = zStratum + ripple * clampedEnv * (2.8 + this.kappa * 4.8);
+                        alpha = clamp((0.24 + 0.46 * (0.5 + 0.5 * ripple)) * clamp(clampedEnv, 0.35, 1.25), 0.12, 0.90);
+                    }
+
                     const fpt = this._project3D(fx, fy, fz, cosY, sinY, cosX, sinX, centerX, centerY);
                     const fGlyph = layer.operators[(fi + fj + layerIdx) % layer.operators.length];
-                    this.ctx.globalAlpha = 0.34 + 0.42 * (0.5 + 0.5 * ripple);
+                    this.ctx.globalAlpha = alpha;
                     this.ctx.fillText(fGlyph, fpt.px, fpt.py);
                 }
             }

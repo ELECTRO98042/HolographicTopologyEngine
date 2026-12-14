@@ -595,18 +595,66 @@ export function clearSelectionHUD() {
     window.dispatchEvent(new CustomEvent('hud:node-selection-cleared'));
 }
 
+function isNodePinned(node) {
+    if (!node || typeof node !== 'object') return false;
+    return Boolean(
+        node.isPinned ||
+        node.pinned ||
+        node.fixed ||
+        node.flags?.pinned
+    );
+}
+
+function setNodePinnedState(node, pinned) {
+    if (!node || typeof node !== 'object') return;
+    const nextPinned = Boolean(pinned);
+
+    node.isPinned = nextPinned;
+    if ('pinned' in node || nextPinned) node.pinned = nextPinned;
+    if ('fixed' in node || nextPinned) node.fixed = nextPinned;
+
+    if (node.flags && typeof node.flags === 'object') {
+        node.flags.pinned = nextPinned;
+    } else if (nextPinned) {
+        node.flags = { pinned: true };
+    }
+
+    if (nextPinned) {
+        node.vx = 0;
+        node.vy = 0;
+        node.vz = 0;
+        if (node.velocity && typeof node.velocity === 'object') {
+            node.velocity.x = 0;
+            node.velocity.y = 0;
+            node.velocity.z = 0;
+        }
+    }
+}
+
 export function releaseAllPinnedNodesHUD(nodes = window.nodes) {
     const targetNodes = Array.isArray(nodes) ? nodes : [];
     let releasedCount = 0;
 
     for (const node of targetNodes) {
         if (!node || typeof node !== 'object') continue;
-        if (node.isPinned || node.pinned || node.fixed) {
-            node.isPinned = false;
-            if ('pinned' in node) node.pinned = false;
-            if ('fixed' in node) node.fixed = false;
+        const wasPinned = isNodePinned(node);
+        setNodePinnedState(node, false);
+        if (node.flags && typeof node.flags === 'object') {
+            node.flags.pinned = false;
+        }
+        node.fx = 0;
+        node.fy = 0;
+        node.fz = 0;
+        if (wasPinned) {
             releasedCount += 1;
         }
+    }
+
+    if (typeof window.broadcastHUDStateToBuilder === 'function' && Array.isArray(window.nodes)) {
+        window.broadcastHUDStateToBuilder(window.nodes);
+    }
+    if (typeof window.syncModelToTelemetryStream === 'function' && Array.isArray(window.nodes)) {
+        window.syncModelToTelemetryStream(window.nodes, window.edges || []);
     }
 
     return releasedCount;
@@ -1332,7 +1380,7 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
                 else qftType = 'QUARK_TRIAD';
             }
 
-            subatomicFactory.attachRenderer(renderGroup, qftType);
+            subatomicFactory.attachRenderer(renderGroup, qftType, node);
             renderGroup.scale.setScalar(7.0 * worldScale);
             nodeRenderGroups.set(key, renderGroup);
         }
@@ -2835,7 +2883,7 @@ function clampContextMenuPosition(menu, clientX, clientY, margin = 8) {
 function openNodeContextMenu(node, clientX, clientY) {
     const menu = ensureNodeContextMenu();
     const opts = getNodeMeshOptions(node);
-    const isPinned = Boolean(node.isPinned || node.pinned || node.fixed);
+    const isPinned = Boolean(node && (node.isPinned || node.pinned || node.fixed));
     const nodeId = node.id || node.name || 'Node';
 
     menu.innerHTML = '';
@@ -2874,10 +2922,22 @@ function openNodeContextMenu(node, clientX, clientY) {
 
     addAction(isPinned ? 'Unpin Node' : 'Pin Node', () => {
         const nextPinned = !isPinned;
-        node.isPinned = nextPinned;
-        if ('pinned' in node) node.pinned = nextPinned;
-        if ('fixed' in node) node.fixed = nextPinned;
-        applyNodeVisualOverrides(node);
+        if (typeof setNodePinnedState === 'function') {
+            setNodePinnedState(node, nextPinned);
+        } else if (node) {
+            node.isPinned = nextPinned;
+            node.pinned = nextPinned;
+            node.fixed = nextPinned;
+        }
+
+        if (typeof window.hudPhysicsStep === 'function') {
+            window.hudPhysicsStep({ reason: 'pin-toggle', node });
+        }
+        if (typeof broadcastNodePinState === 'function') {
+            broadcastNodePinState(node, nextPinned);
+        }
+        // [UPDATE] Use hideNodeContextMenu() defined in hud_render_2.js
+        hideNodeContextMenu();
     });
 
     addAction(window.selectedNode === node ? 'Close Provenance' : 'Provenance', () => {
@@ -2984,9 +3044,6 @@ function attachMainCanvasEvents(canvas) {
                 movingNode.velocity.y = 0;
                 movingNode.velocity.z = 0;
             }
-            movingNode.isPinned = true;
-            if ('pinned' in movingNode) movingNode.pinned = true;
-            if ('fixed' in movingNode) movingNode.fixed = true;
 
             if (window.selectedNode === movingNode) {
                 updateProvenanceWindow(movingNode);
@@ -3039,6 +3096,14 @@ function attachMainCanvasEvents(canvas) {
             return;
         }
 
+        if (isNodePinned(node)) {
+            selectNodeHUD(node);
+            pointerDownPos = null;
+            didDragNode = false;
+            dragNode = null;
+            return;
+        }
+
         pointerDownPos = { x: event.clientX, y: event.clientY };
         didDragNode = false;
         dragNode = node;
@@ -3060,7 +3125,15 @@ function attachMainCanvasEvents(canvas) {
     canvas.addEventListener('pointermove', (event) => {
         if (!dragNode) {
             const hovered = pickNodeAt(event.clientX, event.clientY, canvas);
-            canvas.style.cursor = hovered ? 'grab' : 'default';
+            canvas.style.cursor = hovered && !isNodePinned(hovered) ? 'grab' : 'default';
+            return;
+        }
+
+        if (isNodePinned(dragNode)) {
+            dragNode = null;
+            pointerDownPos = null;
+            didDragNode = false;
+            canvas.style.cursor = 'default';
             return;
         }
 
@@ -3107,11 +3180,23 @@ export function releaseImportedConfigToPhysics(nodes = window.nodes) {
         if ('fixed' in node) node.fixed = false;
         if ('modelLocked' in node) node.modelLocked = false;
         if ('staticConfig' in node) node.staticConfig = false;
+        // Also release core/locked status to allow full physical interaction
+        if (node.tier === 'BULK_CORE') node.tier = 'PARTICLE';
+        if (node.isCore) node.isCore = false;
+
+        node.fx = 0;
+        node.fy = 0;
+        node.fz = 0;
+        node.transitionRemaining = 0;
 
         if (node.velocity && typeof node.velocity === 'object') {
             node.velocity.x = Number.isFinite(node.velocity.x) ? node.velocity.x : 0;
             node.velocity.y = Number.isFinite(node.velocity.y) ? node.velocity.y : 0;
             node.velocity.z = Number.isFinite(node.velocity.z) ? node.velocity.z : 0;
+        } else {
+            node.vx = Number.isFinite(node.vx) ? node.vx : 0;
+            node.vy = Number.isFinite(node.vy) ? node.vy : 0;
+            node.vz = Number.isFinite(node.vz) ? node.vz : 0;
         }
     }
 
@@ -3124,17 +3209,26 @@ export function releaseImportedConfigToPhysics(nodes = window.nodes) {
     return targetNodes;
 }
 
+function resolveHudConfig(rawConfig = {}) {
+    const cfg = { ...rawConfig, ...(window.hudConfig || {}) };
+    return {
+        ...cfg,
+        noiseThresh: cfg.noiseThresh ?? cfg.noiseThreshold ?? 0.0,
+        colorPalette: cfg.colorPalette ?? cfg.palette ?? 'default',
+        interpolationMode: cfg.interpolationMode ?? cfg.interpolation ?? 'linear',
+    };
+}
 // -----------------------------------------------------------------------------
 // Animation loopGlobal delta timing, physics steps, overlay state unpacking (qeActive, thermalActive, empActive), and pushing active values down to material uniforms.
 // -----------------------------------------------------------------------------
-const clock = new THREE.Clock();
+// const clock = new THREE.Clock();
 function animationLoop(timestamp = performance.now()) {
     if (!renderer) return;
 
     const dt = Math.min(0.05, Math.max(0, (timestamp - lastTimestamp) * 0.001));
     lastTimestamp = timestamp;
 
-    const config = window.hudConfig || (window.hudConfig = {});
+    const config = resolveHudConfig(window.hudConfig);
     const motionSpeed = config.motionSpeed ?? 1.0;
     simulationTime += dt * motionSpeed;
     config.simulationTime = simulationTime;
@@ -3148,7 +3242,7 @@ function animationLoop(timestamp = performance.now()) {
 
     const isLockedOrPaused = Boolean(worldFrameLocked || config.simulationPaused || motionSpeed <= 0);
     if (activeTopo && liveNodes.length > 0 && !isLockedOrPaused) {
-        const movableNodes = dragNode ? liveNodes.filter((n) => n !== dragNode) : liveNodes;
+        const movableNodes = liveNodes.filter((n) => n && n !== dragNode && !isNodePinned(n));
         if (typeof activeTopo.applyBoundaryForces === 'function') {
             activeTopo.applyBoundaryForces(movableNodes, dt, worldScale, simulationTime);
         }

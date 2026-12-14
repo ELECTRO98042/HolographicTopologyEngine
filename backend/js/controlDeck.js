@@ -228,6 +228,35 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         });
     }
 
+    function setNodePinState(node, pinned, { clearSevered = false } = {}) {
+        if (!node || typeof node !== "object") return;
+        const next = Boolean(pinned);
+
+        node.isPinned = next;
+        if ("pinned" in node || next) node.pinned = next;
+        if ("fixed" in node || next) node.fixed = next;
+
+        if (node.flags && typeof node.flags === "object") {
+            node.flags.pinned = next;
+            if (clearSevered) {
+                node.flags.is_severed = false;
+            }
+        } else if (next) {
+            node.flags = { pinned: true };
+        }
+
+        if (next) {
+            node.vx = 0;
+            node.vy = 0;
+            node.vz = 0;
+            if (node.velocity && typeof node.velocity === "object") {
+                node.velocity.x = 0;
+                node.velocity.y = 0;
+                node.velocity.z = 0;
+            }
+        }
+    }
+
     // 6. Pin All & Release All synced with main.py PipelineAuthority
     const pinAllBtn = document.getElementById("btn-pin-all");
     if (pinAllBtn && !pinAllBtn.dataset.bound) {
@@ -239,11 +268,7 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
                 if (!n || typeof n !== "object") return;
                 const isCore = Boolean(n.isCore ?? n.flags?.is_core);
                 if (!isCore) {
-                    n.isPinned = true;
-                    if ("pinned" in n) n.pinned = true;
-                }
-                if (n.flags && typeof n.flags === "object" && !isCore) {
-                    n.flags.pinned = true;
+                    setNodePinState(n, true);
                 }
             });
             if (typeof window.broadcastHUDStateToBuilder === "function") {
@@ -268,21 +293,21 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
             let released = nodes;
             if (typeof window.releaseImportedConfigToPhysics === "function") {
                 released = window.releaseImportedConfigToPhysics(nodes) || nodes;
-            } else {
-                nodes.forEach((n) => {
-                    if (!n || typeof n !== "object") return;
-                    const isCore = Boolean(n.isCore ?? n.flags?.is_core);
-                    if (!isCore) {
-                        n.isPinned = false;
-                        if ("pinned" in n) n.pinned = false;
-                        if ("fixed" in n) n.fixed = false;
-                    }
-                    if (n.flags && typeof n.flags === "object") {
-                        n.flags.pinned = false;
-                        n.flags.is_severed = false;
-                    }
-                });
             }
+            released.forEach((n) => {
+                if (!n || typeof n !== "object") return;
+                setNodePinState(n, false, { clearSevered: true });
+                if (n.flags && typeof n.flags === "object") {
+                    n.flags.pinned = false;
+                    n.flags.is_severed = false;
+                }
+                n.fx = 0;
+                n.fy = 0;
+                n.fz = 0;
+                delete n.targetX;
+                delete n.targetY;
+                delete n.targetZ;
+            });
             if (typeof window.broadcastHUDStateToBuilder === "function") {
                 window.broadcastHUDStateToBuilder(released);
             }
@@ -422,11 +447,6 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         return { key: "wave", diagnostic: "phaseFlux", active: Boolean(active), config: cfg };
     }
 
-    function handlePinLocksToggle(active, config) {
-        // Isolated hook for Pin Locks (pinned / core / free node constraint visual)
-        return { key: "emp", diagnostic: "constraintLocks", active, config };
-    }
-
     function handleHighCouplingToggle(active, config) {
         // Isolated hook for High Coupling (strong entanglement / high-tension links)
         return { key: "atmos", diagnostic: "highCoupling", active, config };
@@ -435,11 +455,6 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
     function handlePathDivergenceToggle(active, config) {
         // Isolated hook for Path Div. (alternate / multi-hop path divergence)
         return { key: "doppler", diagnostic: "pathDivergence", active, config };
-    }
-
-    function handleBaseDeltaToggle(active, config) {
-        // Isolated hook for Base Delta (drift / displacement vs. baseline state)
-        return { key: "multipath", diagnostic: "baselineDelta", active, config };
     }
 
     const overlayHandlers = {

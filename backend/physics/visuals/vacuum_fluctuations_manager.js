@@ -98,7 +98,13 @@ export class VacuumFluctuationsManager {
         const cfg = this.cfg;
 
         const telemetry = this.engine
-            ? this.engine.evaluate({ nodes, pairs, worldScale, referenceFrameManager, hudConfig })
+            ? this.engine.evaluate({
+                nodes,
+                pairs,
+                worldScale,
+                referenceFrameManager: referenceFrameManager || this.referenceFrameManager || null,
+                hudConfig: hudConfig || window.hudConfig || null
+            })
             : null;
 
         const lambdaDensity = telemetry?.lambdaDensity ?? cfg.lambdaDensity;
@@ -133,6 +139,7 @@ export class VacuumFluctuationsManager {
         this.uniforms.uIntensity.value = intensity * shimmerBrightnessBoost;
 
         this.foamShell.position.copy(center);
+        this.foamShell.scale.setScalar(worldScale);
         this.foamShell.rotation.y += safeDt * 0.05 * lambdaDensity;
 
         // Vacuum density governs baseline pulse rate across all node ghost auras

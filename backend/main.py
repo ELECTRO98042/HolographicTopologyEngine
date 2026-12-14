@@ -43,7 +43,7 @@ SCHEMA_VERSION = "1.0.0"
 FRAME_CONTRACT_VERSION = "3.0.0"
 
 PIPELINE_MODES = ("live", "benchmark/synthetic")
-PROVENANCE_STATUSES = ("exact", "reduced_order", "unpopulated", "degenerate")
+HBAR_C_GEV_FM = 0.1973269804
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = REPO_ROOT / "frontend"
@@ -228,53 +228,11 @@ def normalize_edge(raw: Dict[str, Any], index: int, valid_node_ids: set[str]) ->
 
 
 def build_default_canonical_model() -> Dict[str, Any]:
-    """Construct a deterministic 12-node ring baseline model with explicit provenance."""
-    n = 12
-    radius = 4.0
-    nodes: List[Dict[str, Any]] = []
-    edges: List[Dict[str, Any]] = []
-
-    for idx in range(n):
-        angle = (2.0 * math.pi * idx) / n
-        x = radius * math.cos(angle)
-        y = radius * math.sin(angle)
-        z = 0.0
-        node_id = f"q_{idx:02d}"
-        nodes.append(
-            normalize_node(
-                {
-                    "id": node_id,
-                    "label": f"Qubit {idx}",
-                    "species": "qubit_register_node",
-                    "tier": "BOUNDARY" if idx % 3 == 0 else "BULK_CORE",
-                    "flags": {"is_core": idx % 3 != 0, "is_severed": False, "pinned": False},
-                    "position": [x, y, z],
-                    "momentum": [-math.sin(angle), math.cos(angle), 0.0],
-                    "spin": 0.5,
-                    "phase": angle,
-                },
-                idx,
-            )
-        )
-
-    for idx in range(n):
-        nxt = (idx + 1) % n
-        edges.append(
-            {
-                "id": f"e_{idx:02d}_{nxt:02d}",
-                "source": f"q_{idx:02d}",
-                "target": f"q_{nxt:02d}",
-                "interaction": "nearest_neighbor_coupling",
-                "weight": 1.0,
-                "phase": 0.0,
-                "extensions": {},
-            }
-        )
-
+    """Return an empty canonical baseline until live HUD state is synced."""
     return {
         "schema_version": SCHEMA_VERSION,
-        "model_id": "ring_12_baseline",
-        "title": "12-Node Ring Topology Baseline",
+        "model_id": "hud_baseline",
+        "title": "HUD Topology Baseline",
         "mode": "live",
         "seq": 1,
         "step": 0,
@@ -286,11 +244,11 @@ def build_default_canonical_model() -> Dict[str, Any]:
             "y": list(DEFAULT_BOUNDS["y"]),
             "z": list(DEFAULT_BOUNDS["z"]),
         },
-        "nodes": nodes,
-        "edges": edges,
+        "nodes": [],
+        "edges": [],
         "metric_spec": None,
         "state_manifold_spec": None,
-        "extensions": {"origin": "default_baseline"},
+        "extensions": {"origin": "hud_baseline"},
     }
 
 
@@ -350,6 +308,33 @@ class ComputeRequest(BaseModel):
     dt: float = Field(default=0.05, gt=0.0, le=10.0)
     mode: Optional[str] = None
     grid_size: int = Field(default=32, ge=8, le=128)
+
+def _is_node_pinned(node: Any) -> bool:
+    if not isinstance(node, dict):
+        return False
+    flags = node.get("flags")
+    if isinstance(flags, dict) and bool(flags.get("pinned", False)):
+        return True
+    return bool(node.get("isPinned") or node.get("pinned") or node.get("fixed"))
+
+
+def _apply_pinned_node_state(norm_node: Dict[str, Any], existing_node: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    incoming_pinned = _is_node_pinned(norm_node)
+    existing_pinned = _is_node_pinned(existing_node)
+    if not (incoming_pinned or existing_pinned):
+        return norm_node
+
+    merged = dict(norm_node)
+    merged_flags = dict(merged.get("flags")) if isinstance(merged.get("flags"), dict) else {}
+    merged_flags["pinned"] = True
+    merged["flags"] = merged_flags
+
+    if isinstance(existing_node, dict):
+        if "position" in existing_node:
+            merged["position"] = _sanitize_vec3(existing_node.get("position"))
+        if "phase" in existing_node:
+            merged["phase"] = _finite_float(existing_node.get("phase"), 0.0)
+    return merged
 
 
 class PipelineAuthority:
@@ -731,10 +716,22 @@ class PipelineAuthority:
             elif channel == "CH-05":
                 blob, meta = pack_typed_tensor_binary(proj.get("state_6d", []), dtype_str="float32")
             elif channel == "CH-04":
-                pts = [
-                    p.get("position", [0.0, 0.0, 0.0]) + (p.get("momentum") or [0.0, 0.0, 0.0])
-                    for p in proj.get("points", [])
-                ]
+                raw_pts = proj.get("points", [])
+                pts = []
+                for p in raw_pts:
+                    pos_raw = p.get("position")
+                    mom_raw = p.get("momentum")
+                    pos = [
+                        _finite_float(pos_raw[i], 0.0) if isinstance(pos_raw, (list, tuple)) and len(pos_raw) > i else 0.0
+                        for i in range(3)
+                    ]
+                    mom = [
+                        _finite_float(mom_raw[i], 0.0) if isinstance(mom_raw, (list, tuple)) and len(mom_raw) > i else 0.0
+                        for i in range(3)
+                    ]
+                    pts.append(pos + mom)
+                if not pts:
+                    pts = np.empty((0, 6), dtype=np.float32)
                 blob, meta = pack_typed_tensor_binary(pts, dtype_str="float32")
             else:
                 pos_list = [n.get("position", [0.0, 0.0, 0.0]) for n in self._model.get("nodes", [])]
@@ -762,9 +759,21 @@ class PipelineAuthority:
             mode = req.mode if req.mode in PIPELINE_MODES else current["mode"]
             step = req.step if req.step is not None else current["step"]
 
+            existing_by_id = {
+                n["id"]: n
+                for n in current.get("nodes", [])
+                if isinstance(n, dict) and "id" in n
+            }
+
             if req.replace_graph:
                 raw_nodes = req.nodes if req.nodes is not None else []
-                nodes = [normalize_node(n, idx) for idx, n in enumerate(raw_nodes)]
+                nodes = [
+                    _apply_pinned_node_state(
+                        normalize_node(n, idx),
+                        existing_by_id.get(str(n.get("id"))) if isinstance(n, dict) else None,
+                    )
+                    for idx, n in enumerate(raw_nodes)
+                ]
                 valid_ids = {n["id"] for n in nodes}
                 raw_edges = req.edges if req.edges is not None else []
                 edges = [
@@ -778,7 +787,7 @@ class PipelineAuthority:
                     by_id = {n["id"]: n for n in nodes}
                     for idx, raw_n in enumerate(req.nodes):
                         norm_n = normalize_node(raw_n, idx)
-                        by_id[norm_n["id"]] = norm_n
+                        by_id[norm_n["id"]] = _apply_pinned_node_state(norm_n, by_id.get(norm_n["id"]))
                     nodes = list(by_id.values())
                 valid_ids = {n["id"] for n in nodes}
                 edges = [e for e in current["edges"] if e["source"] in valid_ids and e["target"] in valid_ids]
@@ -857,12 +866,15 @@ class PipelineAuthority:
         dt: float,
         mode_override: Optional[str],
         grid_size: int,
+        max_delta_t: float = 0.5,
     ) -> Dict[str, Any]:
         with self._lock:
             t0 = time.perf_counter()
             current = self._model
             next_seq = current["seq"] + 1
-            next_step = current["step"] + int(advance_steps)
+            safe_steps = max(0, int(advance_steps))
+            safe_dt = max(0.0, _finite_float(dt, 0.05))
+            next_step = current["step"] + safe_steps
             now = time.time()
             mode = mode_override if mode_override in PIPELINE_MODES else current["mode"]
 
@@ -873,15 +885,23 @@ class PipelineAuthority:
                 i = id_to_idx.get(e["source"])
                 j = id_to_idx.get(e["target"])
                 if i is not None and j is not None:
-                    w = float(e["weight"])
-                    p_diff = float(current["nodes"][j]["phase"]) - float(current["nodes"][i]["phase"])
+                    w = _finite_float(e.get("weight"), 1.0)
+                    p_diff = _finite_float(current["nodes"][j].get("phase"), 0.0) - _finite_float(
+                        current["nodes"][i].get("phase"), 0.0
+                    )
                     coupling_drive[i] += w * math.sin(p_diff)
 
             hbar_c_gev_fm = 0.1973269804
             updated_nodes: List[Dict[str, Any]] = []
-            delta_t = float(advance_steps) * float(dt)
+            raw_delta_t = float(safe_steps) * safe_dt
+            delta_t = min(raw_delta_t, float(max_delta_t)) if raw_delta_t > 0.0 else 0.0
+
             for idx, node in enumerate(current["nodes"]):
                 n_copy = dict(node)
+                if _is_node_pinned(node):
+                    updated_nodes.append(n_copy)
+                    continue
+
                 base_phase = _finite_float(node.get("phase"), 0.0)
                 raw_energy = node.get("energy")
                 if _is_finite_number(raw_energy):
@@ -890,10 +910,15 @@ class PipelineAuthority:
                     omega = 1.0
                 new_phase = (base_phase + delta_t * (omega + float(coupling_drive[idx]))) % (2.0 * math.pi)
                 n_copy["phase"] = _finite_float(new_phase, 0.0)
+
                 if isinstance(node.get("momentum"), list) and len(node["momentum"]) >= 3:
-                    pos = list(node["position"])
-                    mom = list(node["momentum"])
-                    energy_val = float(raw_energy) if (_is_finite_number(raw_energy) and abs(float(raw_energy)) > 1e-12) else None
+                    pos = _sanitize_vec3(node.get("position"))
+                    mom = _sanitize_vec3(node.get("momentum"))
+                    energy_val = (
+                        float(raw_energy)
+                        if (_is_finite_number(raw_energy) and abs(float(raw_energy)) > 1e-12)
+                        else None
+                    )
                     vx = (mom[0] / energy_val) if energy_val is not None else mom[0]
                     vy = (mom[1] / energy_val) if energy_val is not None else mom[1]
                     vz = (mom[2] / energy_val) if energy_val is not None else mom[2]
@@ -914,7 +939,7 @@ class PipelineAuthority:
             elapsed_s = max(0.0, time.perf_counter() - t0)
             self._model = updated_model
             frame = self._assemble_frame(
-                updated_model, grid_size=grid_size, dt=dt, step_wall_s=elapsed_s
+                updated_model, grid_size=grid_size, dt=safe_dt, step_wall_s=elapsed_s
             )
             self._latest_frame = frame
             self._publish_frame_unlocked(frame)

@@ -2,13 +2,17 @@ import * as THREE from 'three';
 
 const TRAIL_CAPACITY = 96;
 const ARC_SEGMENTS = 14;
-const JUMP_BREAK_THRESHOLD = 1.65;
+const JUMP_BREAK_THRESHOLD = 2.15;
 const SYNC_CHANNEL_NAME = 'holographic_sync_channel';
 const TELEMETRY_CHANNEL_NAME = 'holographic_telemetry_channel';
 
 function finiteNum(val, fallback = 0) {
     const n = Number(val);
     return Number.isFinite(n) ? n : fallback;
+}
+
+function clamp(val, min, max) {
+    return Math.max(min, Math.min(max, val));
 }
 
 function phaseHue(phaseRad) {
@@ -72,6 +76,7 @@ export class PhaseSpaceViewer {
         this._reconnectTimer = null;
         this._disposed = false;
         this.animFrameId = null;
+        this._lastTickMs = null;
         this._lastReadoutMs = 0;
 
         // Primary geometric lenses & modes
@@ -89,6 +94,8 @@ export class PhaseSpaceViewer {
         this.modelId = null;
         this.step = 0;
         this.seq = 0;
+        this._lastIngestedStep = null;
+        this._motionClock = 0;
         this.units = { length: 'fm', momentum: 'GeV/c', phase: 'rad' };
         this.bounds = { x: [-10, 10], y: [-10, 10], z: [-10, 10] };
         this.observables = null;
@@ -221,7 +228,6 @@ export class PhaseSpaceViewer {
         keyLight.position.set(10, 14, 10);
         this.scene.add(keyLight);
 
-        // --- Distinct per-lens scale & measure rulers ---
         const torusRulerMat = new THREE.LineBasicMaterial({
             color: 0x22d3ee,
             transparent: true,
@@ -239,7 +245,6 @@ export class PhaseSpaceViewer {
         });
         const segs = 48;
 
-        // 1. Torus lattice guide (majorR = 3.4, minorR = 1.35) + meridian & minor-radius rings
         const torusGeo = new THREE.TorusGeometry(3.4, 1.35, 16, 48);
         torusGeo.rotateX(Math.PI / 2);
         this.torusGuide = new THREE.LineSegments(
@@ -274,7 +279,6 @@ export class PhaseSpaceViewer {
         this.torusRulers = new THREE.LineSegments(torusRulerGeo, torusRulerMat);
         this.scene.add(this.torusRulers);
 
-        // 2. Poincaré Ball boundary wireframe + radial shell rings (0.25R..1.0R) & axes
         const ballGeo = new THREE.SphereGeometry(4.4, 24, 18);
         this.ballGuide = new THREE.LineSegments(
             new THREE.WireframeGeometry(ballGeo),
@@ -307,7 +311,6 @@ export class PhaseSpaceViewer {
         this.ballRulers.visible = false;
         this.scene.add(this.ballRulers);
 
-        // 3. Conjugate Orbit reference frame + graduated x, Px, y ticks & origin zero-axes
         const orbitBoxGeo = new THREE.BoxGeometry(8, 8, 8);
         this.orbitGuide = new THREE.LineSegments(
             new THREE.EdgesGeometry(orbitBoxGeo),
@@ -337,7 +340,6 @@ export class PhaseSpaceViewer {
         this.conjRulers.visible = false;
         this.scene.add(this.conjRulers);
 
-        // 4. InstancedMesh nodes
         this._nodeCapacity = 64;
         const nodeSphereGeo = new THREE.SphereGeometry(0.24, 16, 12);
         const nodeMat = new THREE.MeshStandardMaterial({
@@ -349,7 +351,6 @@ export class PhaseSpaceViewer {
         this.nodeInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.scene.add(this.nodeInstanced);
 
-        // 5. Trajectory trails
         this.trailsGeo = new THREE.BufferGeometry();
         this.trailsMat = new THREE.LineBasicMaterial({
             color: 0x00ffcc,
@@ -359,7 +360,6 @@ export class PhaseSpaceViewer {
         this.trailsMesh = new THREE.LineSegments(this.trailsGeo, this.trailsMat);
         this.scene.add(this.trailsMesh);
 
-        // 6. Curved geodesic coupling chords
         this.chordsGeo = new THREE.BufferGeometry();
         this.chordsMat = new THREE.LineBasicMaterial({
             color: 0xff00ff,
@@ -369,7 +369,6 @@ export class PhaseSpaceViewer {
         this.chordsMesh = new THREE.LineSegments(this.chordsGeo, this.chordsMat);
         this.scene.add(this.chordsMesh);
 
-        // 7. Momentum vectors
         this.vectorsGeo = new THREE.BufferGeometry();
         this.vectorsMat = new THREE.LineBasicMaterial({
             color: 0xffaa00,
@@ -379,7 +378,6 @@ export class PhaseSpaceViewer {
         this.vectorsMesh = new THREE.LineSegments(this.vectorsGeo, this.vectorsMat);
         this.scene.add(this.vectorsMesh);
 
-        // 8. Poincaré section plane & crossing markers
         const planeGeo = new THREE.PlaneGeometry(8.5, 8.5);
         planeGeo.rotateX(Math.PI / 2);
         const planeMat = new THREE.MeshBasicMaterial({
@@ -423,7 +421,7 @@ export class PhaseSpaceViewer {
 
     _updateCameraOrbit() {
         if (!this.camera) return;
-        const clampedPitch = Math.max(-1.35, Math.min(1.35, this._pitch));
+        const clampedPitch = clamp(this._pitch, -1.35, 1.35);
         this.camera.position.set(
             this._radius * Math.cos(clampedPitch) * Math.sin(this._yaw),
             this._radius * Math.sin(clampedPitch),
@@ -460,7 +458,7 @@ export class PhaseSpaceViewer {
             this.canvas.addEventListener('pointercancel', stopDrag);
             this.canvas.addEventListener('wheel', (e) => {
                 e.preventDefault();
-                this._radius = Math.max(5.5, Math.min(36, this._radius + e.deltaY * 0.01));
+                this._radius = clamp(this._radius + e.deltaY * 0.01, 5.5, 36);
                 this._updateCameraOrbit();
             }, { passive: false });
         }
@@ -581,11 +579,11 @@ export class PhaseSpaceViewer {
         const explainEl = this.container.querySelector('#psLensExplain');
         if (explainEl) {
             if (this.geometryLens === 'poincare_ball') {
-                explainEl.innerHTML = `<strong style="color:#38bdf8;">Poincaré Ball Embedding:</strong><br>Maps radial/phase state inside a unit ball with curved interior coupling chords. Rulers mark 0.25R–1.0R shells and X/Y/Z axes.`;
+                explainEl.innerHTML = `<strong style="color:#38bdf8;">Poincaré Ball Embedding:</strong><br>Maps radial and phase state inside a unit ball with orbital precessions and 3D momentum vectors. Rulers mark 0.25R–1.0R shells and X/Y/Z axes.`;
             } else if (this.geometryLens === 'conjugate_orbit') {
-                explainEl.innerHTML = `<strong style="color:#00ffcc;">Conjugate State (x, Px, y):</strong><br>Plots position against conjugate momentum Px and spatial y with orbital phase drift. Rulers mark edge ticks and zero-axes.`;
+                explainEl.innerHTML = `<strong style="color:#00ffcc;">Conjugate State (x, Px, y):</strong><br>Plots position against conjugate momentum Px and spatial y with continuous phase-space orbits and 3D conjugate vectors.`;
             } else {
-                explainEl.innerHTML = `<strong style="color:#00ffcc;">Torus Oscillator Lattice (T²):</strong><br>Distinct anchors (u0, v0) prevent clumping; precession u, poloidal spin v, and radial breathing r track live excitation. Rulers mark meridians and minor radii.`;
+                explainEl.innerHTML = `<strong style="color:#00ffcc;">Torus Oscillator Lattice (T²):</strong><br>Distinct anchors (u0, v0) prevent clumping; precession u, poloidal spin v, and radial breathing r track live excitation with 3D momentum vectors.`;
             }
         }
     }
@@ -598,7 +596,7 @@ export class PhaseSpaceViewer {
             if (msg.frame) {
                 this.ingestFrame(msg.frame);
             } else if (Array.isArray(msg.nodes)) {
-                this.ingestNodes(msg.nodes, msg.edges || this.edges);
+                this.ingestNodes(msg.nodes, msg.edges || this.edges, msg.observables || this.observables);
             }
         };
 
@@ -616,6 +614,24 @@ export class PhaseSpaceViewer {
         }
     }
 
+    _advanceMotionClock(nextStep) {
+        const prevStep = this._lastIngestedStep;
+        if (prevStep === null || prevStep === undefined) {
+            this._lastIngestedStep = nextStep;
+            this._motionClock += 0.65;
+            return;
+        }
+        const deltaStep = nextStep - prevStep;
+        this._lastIngestedStep = nextStep;
+        if (deltaStep > 0) {
+            this._motionClock += Math.min(4.0, Math.max(0.55, deltaStep * 0.65));
+        } else if (deltaStep === 0) {
+            this._motionClock += 0.45;
+        } else {
+            this._motionClock += 0.25;
+        }
+    }
+
     ingestFrame(frame) {
         if (!frame || typeof frame !== 'object') return;
         const proj = frame.projections?.['CH-04'] || frame.projection || frame;
@@ -623,19 +639,26 @@ export class PhaseSpaceViewer {
         if (frame.model_id && frame.model_id !== this.modelId) {
             this.trails.clear();
             this.prevMapped.clear();
+            this._lastIngestedStep = null;
         }
         this.modelId = frame.model_id || this.modelId;
         this.step = finiteNum(proj.step ?? frame.step, this.step);
         this.seq = finiteNum(proj.seq ?? frame.seq, this.seq);
+        this._advanceMotionClock(this.step);
+
         if (frame.observables && typeof frame.observables === 'object') {
             this.observables = frame.observables;
         }
 
         if (frame.units && typeof frame.units === 'object') {
-            this.units = { ...this.units, ...frame.units };
+            this.units = {
+                length: frame.units.position || frame.units.length || this.units.length,
+                momentum: frame.units.momentum || this.units.momentum,
+                phase: frame.units.phase || this.units.phase,
+            };
         }
         if (proj.units && typeof proj.units === 'object') {
-            this.units.length = proj.units.position || this.units.length;
+            this.units.length = proj.units.position || proj.units.length || this.units.length;
             this.units.momentum = proj.units.momentum || this.units.momentum;
             this.units.phase = proj.units.phase || this.units.phase;
         }
@@ -651,7 +674,7 @@ export class PhaseSpaceViewer {
             }
         }
 
-        const rawProv = proj.provenance ?? frame.observables?.momentum_provenance;
+        const rawProv = proj.provenance ?? frame.provenance ?? frame.observables?.momentum_provenance;
         if (rawProv !== undefined && rawProv !== null) {
             this.momentumProvenance = normalizeProvenance(rawProv);
         }
@@ -665,13 +688,16 @@ export class PhaseSpaceViewer {
 
         const points = Array.isArray(proj.points)
             ? proj.points
-            : Array.isArray(frame.nodes)
-                ? frame.nodes
-                : null;
+            : Array.isArray(frame.points)
+                ? frame.points
+                : Array.isArray(frame.nodes)
+                    ? frame.nodes
+                    : null;
 
         if (points) {
             this.ingestNodes(points, edges, frame.observables);
         } else {
+            this._rebuildSceneBuffers();
             this._updateReadouts(frame.observables);
         }
     }
@@ -705,9 +731,12 @@ export class PhaseSpaceViewer {
                 : [finiteNum(n?.x), finiteNum(n?.y), finiteNum(n?.z)];
 
             const hasMom = Array.isArray(n?.momentum) && n.momentum.length >= 3;
+            const hasVel = Number.isFinite(Number(n?.vx)) || Number.isFinite(Number(n?.vy)) || Number.isFinite(Number(n?.vz));
             const mom = hasMom
                 ? [finiteNum(n.momentum[0]), finiteNum(n.momentum[1]), finiteNum(n.momentum[2])]
-                : null;
+                : hasVel
+                    ? [finiteNum(n?.vx), finiteNum(n?.vy), finiteNum(n?.vz)]
+                    : null;
             const momMag = mom ? Math.hypot(mom[0], mom[1], mom[2]) : 0;
 
             return {
@@ -765,25 +794,37 @@ export class PhaseSpaceViewer {
 
     _mapNodeToScene(node, totalNodes) {
         const [x, y, z] = node.position;
-        const [px, , pz] = node.momentum || [0, 0, 0];
+        const mom = node.momentum || [0, 0, 0];
+        const [px, py, pz] = mom;
+        const clock = this._motionClock || 0;
+        const basePhase = this._unwrapPhase(node.id, node.phase);
+        const contPhase = basePhase + clock * 0.55;
 
         if (this.geometryLens === 'poincare_ball') {
-            const contPhase = this._unwrapPhase(node.id, node.phase);
             const spanX = Math.max(1e-3, (this.bounds.x[1] - this.bounds.x[0]) * 0.5);
             const spanY = Math.max(1e-3, (this.bounds.y[1] - this.bounds.y[0]) * 0.5);
             const spanZ = Math.max(1e-3, (this.bounds.z[1] - this.bounds.z[0]) * 0.5);
 
-            const radialPos = Math.hypot(x / spanX, y / spanY);
-            const momSpeed = Math.hypot(px, pz);
-            const rNorm = 0.18 + 0.72 * Math.tanh(radialPos * 0.65 + momSpeed * 0.22);
+            const radialPos = Math.hypot(x / spanX, y / spanY, z / spanZ);
+            const momSpeed = Math.hypot(px, py, pz);
+            const shellBias = 0.34 + 0.14 * ((node.index % 3) - 1);
+            const rNorm = clamp(
+                shellBias + 0.42 * Math.tanh(radialPos * 0.65 + momSpeed * 0.22) + 0.16 * Math.sin(contPhase * 0.9 + node.index * 0.5),
+                0.15,
+                0.92
+            );
 
-            const baseAngle = Math.hypot(x, y) > 1e-5
-                ? Math.atan2(y, x)
+            const baseAngle = Math.hypot(x, z) > 1e-5
+                ? Math.atan2(z, x)
                 : (Math.PI * 2 * node.index) / Math.max(1, totalNodes);
-            const theta = baseAngle + contPhase * 0.25;
-            const elev = 0.78 * Math.tanh(Math.sin(contPhase) * 0.65 + (z / spanZ) * 0.55);
+            const theta = baseAngle + contPhase * 0.85 + clock * 0.22;
+            const elev = clamp(
+                0.78 * Math.sin(contPhase * 0.78 + node.index * 0.65) + (y / spanY) * 0.5 + py * 0.15,
+                -0.92,
+                0.92
+            );
 
-            const scale = 3.9;
+            const scale = 3.95;
             const cosElev = Math.sqrt(Math.max(1e-4, 1 - elev * elev));
             return [
                 Math.cos(theta) * cosElev * rNorm * scale,
@@ -793,36 +834,35 @@ export class PhaseSpaceViewer {
         }
 
         if (this.geometryLens === 'conjugate_orbit') {
-            const contPhase = this._unwrapPhase(node.id, node.phase);
             const spanX = Math.max(1e-3, (this.bounds.x[1] - this.bounds.x[0]) * 0.5);
             const midX = (this.bounds.x[0] + this.bounds.x[1]) * 0.5;
             const spanY = Math.max(1e-3, (this.bounds.y[1] - this.bounds.y[0]) * 0.5);
             const midY = (this.bounds.y[0] + this.bounds.y[1]) * 0.5;
 
-            const [mpx, mpy, mpz] = node.momentum || [0, 0, 0];
-            const phaseHarmonic = Math.sin(contPhase + node.index * 0.4);
-            const conjHarmonic = Math.cos(contPhase * 0.85 + node.couplingSum * 0.2);
+            const orbitPhase = contPhase + node.index * 0.55;
+            const ampScale = 0.85 + 0.35 * ((node.index % 3) * 0.35);
+            const effectivePx = node.momentum ? px : Math.cos(orbitPhase) * 1.15;
+            const effectivePy = node.momentum ? py : Math.sin(orbitPhase) * 1.05;
 
-            const qx = ((x - midX) / spanX) * 2.6 + phaseHarmonic * (0.45 + 0.25 * Math.abs(mpx));
-            const pConj = (mpx / 1.5) * 2.4 + conjHarmonic * (0.45 + 0.2 * Math.abs(mpy));
-            const qy = ((y - midY) / spanY) * 2.6 + Math.sin(contPhase * 0.6 + mpz * 0.3) * 0.45;
+            const qx = ((x - midX) / spanX) * 2.2 + Math.cos(orbitPhase) * (1.25 * ampScale + 0.25 * Math.abs(effectivePx));
+            const pConj = (effectivePx / 1.4) * 1.8 + Math.sin(orbitPhase * 1.15) * (1.35 * ampScale + 0.2 * Math.abs(effectivePy));
+            const qy = ((y - midY) / spanY) * 2.2 + Math.sin(orbitPhase * 0.85 + pz * 0.3 + clock * 0.25) * (1.45 * ampScale);
 
             return [
-                Math.max(-3.8, Math.min(3.8, qx)),
-                Math.max(-3.8, Math.min(3.8, pConj)),
-                Math.max(-3.8, Math.min(3.8, qy)),
+                clamp(qx, -3.75, 3.75),
+                clamp(pConj, -3.75, 3.75),
+                clamp(qy, -3.75, 3.75),
             ];
         }
 
-        const contPhase = this._unwrapPhase(node.id, node.phase);
         const majorRadius = 3.4;
         const minorRadius = 1.35;
         const { u0, v0 } = this._computeTorusAnchors(node.index, totalNodes);
 
-        const globalPrecession = this.step * 0.035;
-        const u = u0 + globalPrecession + 0.15 * Math.sin(contPhase);
+        const globalPrecession = this.step * 0.035 + clock * 0.14;
+        const u = u0 + globalPrecession + 0.22 * Math.sin(contPhase);
 
-        const poloidalSpin = this.step * 0.06 + contPhase * 0.65;
+        const poloidalSpin = this.step * 0.06 + contPhase * 0.85 + clock * 0.18;
         const v = v0 + poloidalSpin;
 
         const excitation = Math.tanh(
@@ -831,12 +871,52 @@ export class PhaseSpaceViewer {
             node.couplingSum * 0.12
         );
         const radialExcitation = (excitation - 0.35) * 0.65;
-        const r = Math.max(0.55, Math.min(2.15, minorRadius + radialExcitation));
+        const r = clamp(minorRadius + radialExcitation, 0.55, 2.15);
 
         const tx = (majorRadius + r * Math.cos(v)) * Math.cos(u);
         const tz = (majorRadius + r * Math.cos(v)) * Math.sin(u);
         const ty = r * Math.sin(v);
         return [tx, ty, tz];
+    }
+
+    _computeMomentumVector3D(node, mappedPt) {
+        if (!node.momentum) return null;
+        const [mx, my, mz] = node.momentum;
+        const [sx, sy, sz] = mappedPt;
+        const gain = 0.85;
+
+        if (this.geometryLens === 'poincare_ball') {
+            const radialLen = Math.hypot(sx, sy, sz) || 1;
+            const rx = sx / radialLen;
+            const ry = sy / radialLen;
+            const rz = sz / radialLen;
+            const radialPush = mx * 0.45 + my * 0.25;
+            return [
+                clamp(sx + mx * gain * 0.7 + rx * radialPush * 0.35, -4.4, 4.4),
+                clamp(sy + my * gain * 0.7 + ry * radialPush * 0.35, -4.4, 4.4),
+                clamp(sz + mz * gain * 0.7 + rz * radialPush * 0.35, -4.4, 4.4),
+            ];
+        }
+
+        if (this.geometryLens === 'conjugate_orbit') {
+            return [
+                clamp(sx + mx * gain * 0.75, -3.9, 3.9),
+                clamp(sy + my * gain * 0.75, -3.9, 3.9),
+                clamp(sz + mz * gain * 0.75, -3.9, 3.9),
+            ];
+        }
+
+        const horizDist = Math.hypot(sx, sz) || 1;
+        const ux = sx / horizDist;
+        const uz = sz / horizDist;
+        const tx = -uz;
+        const tz = ux;
+
+        const dx = ux * (mx * 0.55) + tx * (mz * 0.75);
+        const dy = my * 0.8;
+        const dz = uz * (mx * 0.55) + tz * (mz * 0.75);
+
+        return [sx + dx * gain, sy + dy * gain, sz + dz * gain];
     }
 
     _applyTetherAndHardCore(positions, idToIndex) {
@@ -854,7 +934,7 @@ export class PhaseSpaceViewer {
                 const j = idToIndex.get(String(edge?.target ?? ''));
                 if (i === undefined || j === undefined || i === j) continue;
 
-                const weight = Math.max(0.05, Math.min(2.5, Math.abs(finiteNum(edge?.weight, 1.0))));
+                const weight = clamp(Math.abs(finiteNum(edge?.weight, 1.0)), 0.05, 2.5);
                 const dx = positions[j][0] - positions[i][0];
                 const dy = positions[j][1] - positions[i][1];
                 const dz = positions[j][2] - positions[i][2];
@@ -955,7 +1035,7 @@ export class PhaseSpaceViewer {
                 if (jumpDist > JUMP_BREAK_THRESHOLD) {
                     history.length = 0;
                     history.push([sx, sy, sz]);
-                } else if (jumpDist > 0.004) {
+                } else if (jumpDist > 0.002) {
                     history.push([sx, sy, sz]);
                 }
             } else {
@@ -975,12 +1055,12 @@ export class PhaseSpaceViewer {
                 }
             } else if (this.viewMode === 'poincare') {
                 const prev = this.prevMapped.get(node.id);
-                if (prev && Math.hypot(sx - prev[0], sy - prev[1], sz - prev[2]) <= JUMP_BREAK_THRESHOLD) {
+                if (prev) {
                     const d0 = prev[1] - sliceY;
                     const d1 = sy - sliceY;
                     if ((d0 <= 0 && d1 >= 0) || (d0 >= 0 && d1 <= 0)) {
                         const denom = Math.abs(d1 - d0) > 1e-6 ? Math.abs(d1 - d0) : 1;
-                        const t = Math.max(0, Math.min(1, Math.abs(d0) / denom));
+                        const t = clamp(Math.abs(d0) / denom, 0, 1);
                         crossingPts.push(
                             prev[0] + (sx - prev[0]) * t,
                             sliceY,
@@ -988,7 +1068,7 @@ export class PhaseSpaceViewer {
                         );
                     }
                 }
-                if (Math.abs(sy - sliceY) < 0.35) {
+                if (Math.abs(sy - sliceY) < 0.45) {
                     crossingPts.push(sx, sliceY, sz);
                 }
             }
@@ -996,9 +1076,10 @@ export class PhaseSpaceViewer {
             this.prevMapped.set(node.id, [sx, sy, sz]);
 
             if (canRenderMomentumVectors && node.momentum) {
-                const [mx, , mz] = node.momentum;
-                const scale = 0.9;
-                vecSegs.push(sx, sy, sz, sx + mx * scale, sy, sz + mz * scale);
+                const tip = this._computeMomentumVector3D(node, [sx, sy, sz]);
+                if (tip) {
+                    vecSegs.push(sx, sy, sz, tip[0], tip[1], tip[2]);
+                }
             }
         }
 
@@ -1210,9 +1291,19 @@ export class PhaseSpaceViewer {
     }
 
     _startLoop() {
-        const tick = () => {
+        const tick = (now = performance.now()) => {
             if (this._disposed) return;
             this.animFrameId = requestAnimationFrame(tick);
+
+            if (this._lastTickMs !== null) {
+                const dt = clamp((now - this._lastTickMs) / 1000, 0, 0.05);
+                if (this.nodes.length > 0 && dt > 0) {
+                    this._motionClock += dt * 1.35;
+                    this._rebuildSceneBuffers();
+                }
+            }
+            this._lastTickMs = now;
+
             if (this.renderer && this.scene && this.camera) {
                 this.renderer.render(this.scene, this.camera);
             }

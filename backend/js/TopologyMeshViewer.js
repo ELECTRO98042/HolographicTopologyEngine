@@ -7,7 +7,7 @@ const WAVE_SPECS = {
         unit: 'cos(rad)',
         refMax: 1.0,
         gain: 1.6,
-        animated: false,
+        animated: true,
     },
     emp: {
         key: 'emp',
@@ -140,36 +140,12 @@ export class TopologyMeshViewer {
             }
         };
 
-        // 5. Read initial Main HUD model on open (opener first, then latest HUD sync cache)
-        try {
-            if (window.opener && Array.isArray(window.opener.nodes) && window.opener.nodes.length > 0) {
-                this.setModelState({
-                    type: 'OPENER_SNAPSHOT',
-                    source: 'MAIN_HUD',
-                    nodes: window.opener.nodes,
-                    edges: Array.isArray(window.opener.edges) ? window.opener.edges : [],
-                });
-            } else {
-                const saved = localStorage.getItem('holographic_latest_sync');
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    if (parsed && Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
-                        this.setModelState({
-                            type: 'STORAGE_SNAPSHOT',
-                            source: parsed.origin || 'MAIN_HUD',
-                            nodes: parsed.nodes,
-                            edges: Array.isArray(parsed.edges) ? parsed.edges : [],
-                        });
-                    }
-                }
-            }
-        } catch (err) {
-            console.warn('[TopologyMeshViewer] Initial Main HUD model check skipped:', err);
-        }
-
         // 6. Connect live stream and start render loop
         this.connect();
         this.animate();
+
+        // Debug CH-02
+        window.__ch02Viewer = this;
     }
 
     _getWaveSpec() {
@@ -631,8 +607,10 @@ export class TopologyMeshViewer {
 
         const sigma = 0.9;
         const invTwoSigmaSq = -0.5 / (sigma * sigma);
-        if (r * r >= (sigma * 3.0) * (sigma * 3.0)) return 0;
-        return Math.exp((r * r) * invTwoSigmaSq) * cosPhase * 1.6;
+        const radiusSq = (sigma * 3.0) * (sigma * 3.0);
+        if (r * r >= radiusSq) return 0;
+        const animatedPhase = Math.cos(rawPhase - 2.0 * t);
+        return Math.exp((r * r) * invTwoSigmaSq) * animatedPhase * 1.6;
     }
 
     updateCoordinates(input) {
@@ -678,8 +656,48 @@ export class TopologyMeshViewer {
         this._applyZColors();
     }
 
+    _zeroMeshBuffers() {
+        if (!this.geometry) return;
+
+        const posAttr = this.geometry.attributes?.position;
+        if (posAttr && posAttr.array) {
+            const arr = posAttr.array;
+            for (let i = 2; i < arr.length; i += 3) {
+                arr[i] = 0;
+            }
+            posAttr.needsUpdate = true;
+        }
+
+        const colorAttr = this.geometry.attributes?.color;
+        if (colorAttr && colorAttr.array) {
+            colorAttr.array.fill(0);
+            colorAttr.needsUpdate = true;
+        }
+
+        this.geometry.computeBoundingSphere();
+    }
+
+    clearModelState() {
+        this._projectedNodes = null;
+        this.latestModelState = null;
+        this.hasHudModel = false;
+        this._zeroMeshBuffers();
+    }
+
+    _logNodeIngress(methodName, count, meta = {}) {
+        if (count >= 6 || meta.type !== 'SYNC_FROM_HUD') {
+            console.groupCollapsed(`[CH-02 ${methodName}] count=${count} type=${meta.type ?? 'n/a'} source=${meta.source ?? 'n/a'}`);
+            console.log('meta:', meta);
+            console.trace('caller stack');
+            console.groupEnd();
+        }
+    }
+
     _applyActiveWaveToMesh(scale = this.zScale) {
         if (!this.geometry || !this._projectedNodes) return;
+
+        this._zeroMeshBuffers();
+
         const posAttr = this.geometry.attributes.position;
         if (!posAttr) return;
         const posArr = posAttr.array;
@@ -688,7 +706,7 @@ export class TopologyMeshViewer {
         const { flatX, flatY, phaseValArr, phaseZ, nLen } = this._projectedNodes;
         const modeKey = this.activeWaveKey;
         const t = this._rippleTime;
-        const maxCutSq = modeKey === 'phase' ? 0.9 * 0.9 * 9.0 : 9.5 * 9.5;
+        const maxCutSq = 9.5 * 9.5;
 
         for (let i = 0; i < count; i++) {
             const vx = posArr[i * 3];

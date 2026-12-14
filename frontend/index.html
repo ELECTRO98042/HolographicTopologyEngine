@@ -904,7 +904,7 @@
                         x: posX,
                         y: posY,
                         z: posZ,
-                        isPinned: true,
+                        isPinned: Boolean(n.isPinned ?? n.pinned ?? false),
                         tier: n.tier || 'BOUNDARY',
                         data: n
                     });
@@ -955,7 +955,9 @@
                     x: n.x,
                     y: n.y,
                     z: n.z || 0,
-                    color: n.color
+                    color: n.color,
+                    // [ADD] Propagate explicit pin state to builder channel
+                    isPinned: isNodePinnedState(n)
                 })),
                 edges: (window.edges || []).map((e, idx) => ({
                     ...e,
@@ -988,6 +990,7 @@
                     const rawPhase = n?.phase ?? srcData.phase;
                     const phaseVal = (typeof rawPhase === 'number' && Number.isFinite(rawPhase)) ? rawPhase : undefined;
 
+                    const pinned = isNodePinnedState(n);
                     const out = {
                         id: String(n?.id || `N-00${idx + 1}`),
                         label: String(n?.name || n?.label || srcData.label || n?.id || `Node-${idx + 1}`),
@@ -997,8 +1000,14 @@
                         z: Number(n?.z ?? n?.position?.z ?? 0),
                         isCore: Boolean(n?.isCore || n?.tier === 'BULK_CORE'),
                         isSevered: Boolean(n?.isSevered),
-                        health: Number.isFinite(n?.health) ? n.health : 100
+                        health: Number.isFinite(n?.health) ? n.health : 100,
+                        flags: {
+                            ...(typeof srcData.flags === 'object' && srcData.flags !== null ? srcData.flags : {}),
+                            ...(typeof n?.flags === 'object' && n?.flags !== null ? n.flags : {}),
+                            pinned
+                        }
                     };
+
                     if (rawMom && rawMom.length >= 3) out.momentum = rawMom.slice(0, 3);
                     else if (velMom) out.momentum = velMom;
                     if (energyVal !== undefined) out.energy = energyVal;
@@ -1068,7 +1077,7 @@
                             y: n.y !== undefined ? n.y : (n.position?.y || 0),
                             z: n.z !== undefined ? n.z : (n.position?.z || 0),
                             color: n.color || '#00ffcc',
-                            isPinned: true,
+                            isPinned: false,
                             data: n
                         }));
                         window.edges = rawEdges;
@@ -1131,9 +1140,9 @@
 
         // Default 3-node baseline synchronized with deck_render.js
         window.nodes = [
-            { id: 'N-001', name: 'AdS Boundary Shell', type: 'TOPOLOGY', tier: 'BOUNDARY', x: 0, y: 0, z: 46, color: '#8b5cf6', isPinned: true },
-            { id: 'N-002', name: 'Minkowski Space', type: 'METRIC', tier: 'BULK_CORE', x: -40, y: 0, z: -23, color: '#ffffff', isCore: true, isPinned: true },
-            { id: 'N-003', name: 'Abelian U(1) EM', type: 'FIELD', tier: 'INTERMEDIATE', x: 40, y: 0, z: -23, color: '#10b981', isPinned: true }
+            { id: 'N-001', name: 'AdS Boundary Shell', type: 'TOPOLOGY', tier: 'BOUNDARY', x: 0, y: 0, z: 46, color: '#8b5cf6', isPinned: false },
+            { id: 'N-002', name: 'Minkowski Space', type: 'METRIC', tier: 'BULK_CORE', x: -40, y: 0, z: -23, color: '#ffffff', isCore: true, isPinned: false },
+            { id: 'N-003', name: 'Abelian U(1) EM', type: 'FIELD', tier: 'INTERMEDIATE', x: 40, y: 0, z: -23, color: '#10b981', isPinned: false }
         ];
         window.edges = [
             { source: 'N-001', target: 'N-002' },
@@ -1151,6 +1160,41 @@
         if (typeof window.syncModelToTelemetryStream === 'function') {
                 window.syncModelToTelemetryStream(window.nodes, window.edges);
             }
+        function isNodePinnedState(node) {
+            if (!node || typeof node !== 'object') return false;
+            return Boolean(
+                node.isPinned ||
+                node.pinned ||
+                node.fixed ||
+                node.flags?.pinned
+            );
+        }
+
+        function applyNodePinnedState(node, pinned) {
+            if (!node || typeof node !== 'object') return;
+            const next = Boolean(pinned);
+            node.isPinned = next;
+            if ('pinned' in node || next) node.pinned = next;
+            if ('fixed' in node || next) node.fixed = next;
+            if (node.flags && typeof node.flags === 'object') {
+                node.flags.pinned = next;
+            } else if (next) {
+                node.flags = { pinned: true };
+            }
+            if (next) {
+                node.vx = 0;
+                node.vy = 0;
+                node.vz = 0;
+                if (node.velocity && typeof node.velocity === 'object') {
+                    node.velocity.x = 0;
+                    node.velocity.y = 0;
+                    node.velocity.z = 0;
+                }
+                node.fx = 0;
+                node.fy = 0;
+                node.fz = 0;
+            }
+        }
 
         window.setTopologyMode = function (mode) {
             if (!mode) return;
@@ -1171,12 +1215,8 @@
                     delete node.targetY;
                     delete node.targetZ;
 
-                    if (normalizedMode === 'open') {
-                        if (!(node.isCore || node.tier === 'BULK_CORE') && node !== window.selectedNode) {
-                            node.isPinned = false;
-                        }
-                    } else if (node !== window.selectedNode) {
-                        node.isPinned = false;
+                    if (isNodePinnedState(node)) {
+                        applyNodePinnedState(node, true);
                     }
 
                     if (node.position && typeof node.position.set === 'function') {
@@ -1214,11 +1254,10 @@
 
                 window.nodes.forEach((node) => {
                     if (node.vx === undefined) { node.vx = 0; node.vy = 0; node.vz = 0; }
-                    if (node.fx === undefined) node.fx = 0;
-                    if (node.fy === undefined) node.fy = 0;
-                    if (node.fz === undefined) node.fz = 0;
+                    if (node.fx === undefined) { node.fx = 0; node.fy = 0; node.fz = 0; }
 
-                    if (node.isPinned || node === window.selectedNode) {
+                    if (isNodePinnedState(node) || node === window.selectedNode) {
+                        node.vx = 0; node.vy = 0; node.vz = 0;
                         node.fx = 0; node.fy = 0; node.fz = 0;
                         return;
                     }
