@@ -1057,6 +1057,9 @@ if (BACKEND_DIR / "js").exists():
 if (BACKEND_DIR / "physics").exists():
     app.mount("/physics", StaticFiles(directory=str(BACKEND_DIR / "physics")), name="physics")
 
+if BACKEND_DIR.exists():
+    app.mount("/backend", StaticFiles(directory=str(BACKEND_DIR)), name="backend")
+
 
 @app.get("/favicon.ico")
 async def serve_favicon():

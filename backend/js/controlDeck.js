@@ -184,12 +184,12 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         motionSpeed: 1.0,
         noiseThreshold: 0.05,
         overlays: {
-            thermal: false,
-            wave: false,
-            emp: false,
-            atmos: false,
-            doppler: false,
-            multipath: false,
+            snrGate: false,
+            phaseFlux: false,
+            pinLocks: false,
+            highCoupling: false,
+            pathDiv: false,
+            baseDelta: false,
         },
     };
 
@@ -391,7 +391,7 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
     }
 
     // --- Isolated Diagnostic Overlay Button Handlers (1 per button, 6 total) ---
-    // 1. SNR Gate (Thermal Noise Threshold)
+    // 1. SNR Gate
     function handleSnrGateToggle(active, config) {
         const cfg = config || (window.hudConfig = {});
         const threshold = Number.isFinite(cfg.noiseThresh)
@@ -428,13 +428,13 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
 
     window.addEventListener("hud:diagnostic-overlay-toggle", (event) => {
         const detail = event?.detail;
-        if (!detail || detail.key !== "thermal") return;
+        if (!detail || detail.key !== "snr-gate") return;
         const cfg = window.hudConfig || {};
         const thresh = cfg.noiseThresh ?? cfg.noiseThreshold ?? 0.05;
         window.setSnrGateOverlay(Boolean(detail.active), thresh, cfg);
     });
 
-    // 2. Phase / Flux (Proximity / Doppler / Wave Interference)
+    // 2. Phase / Flux
     function handlePhaseFluxToggle(active, config) {
         const cfg = config || (window.hudConfig = {});
         cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
@@ -444,47 +444,36 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         if (typeof window.setPhaseFluxOverlay === "function") {
             window.setPhaseFluxOverlay(Boolean(active), cfg);
         }
-        return { key: "wave", diagnostic: "phaseFlux", active: Boolean(active), config: cfg };
-    }
-
-    function handleHighCouplingToggle(active, config) {
-        // Isolated hook for High Coupling (strong entanglement / high-tension links)
-        return { key: "atmos", diagnostic: "highCoupling", active, config };
-    }
-
-    function handlePathDivergenceToggle(active, config) {
-        // Isolated hook for Path Div. (alternate / multi-hop path divergence)
-        return { key: "doppler", diagnostic: "pathDivergence", active, config };
+        return { key: "phase-flux", diagnostic: "phaseFlux", active: Boolean(active), config: cfg };
     }
 
     const overlayHandlers = {
         "snr-gate": handleSnrGateToggle,
-        "thermal": handleSnrGateToggle,
-        "wave": handlePhaseFluxToggle,
-        "emp": handlePinLocksToggle,
-        "atmos": handleHighCouplingToggle,
-        "doppler": handlePathDivergenceToggle,
-        "multipath": handleBaseDeltaToggle,
+        "phase-flux": handlePhaseFluxToggle,
+        "pin-locks": handlePinLocksToggle,
+        "high-coupling": handleHighCouplingToggle,
+        "path-div": handlePathDivergenceToggle,
+        "base-delta": handleBaseDeltaToggle,
     };
 
     window.diagnosticOverlayHandlers = Object.assign({}, window.diagnosticOverlayHandlers || {}, overlayHandlers);
 
     const DIAG_COMPATIBILITY = {
-        "snr-gate": ["snr-gate", "atmos", "multipath"],
-        "wave": ["wave", "doppler"],
-        "emp": ["emp", "multipath"],
-        "atmos": ["atmos", "snr-gate"],
-        "doppler": ["doppler", "wave"],
-        "multipath": ["multipath", "snr-gate", "emp"]
+        "snr-gate": ["snr-gate", "high-coupling", "base-delta"],
+        "phase-flux": ["phase-flux", "path-div"],
+        "pin-locks": ["pin-locks", "base-delta"],
+        "high-coupling": ["high-coupling", "snr-gate"],
+        "path-div": ["path-div", "phase-flux"],
+        "base-delta": ["base-delta", "snr-gate", "pin-locks"]
     };
 
     const DIAG_KEY_TO_HANDLER = {
         "snr-gate": "snrGate",
-        "wave": "phaseFlux",
-        "emp": "pinLocks",
-        "atmos": "highCoupling",
-        "doppler": "pathDivergence",
-        "multipath": "baseDelta"
+        "phase-flux": "phaseFlux",
+        "pin-locks": "pinLocks",
+        "high-coupling": "highCoupling",
+        "path-div": "pathDivergence",
+        "base-delta": "baseDelta"
     };
 
     function createDiagnosticCardShell(cardId, titleText, badgeText, accentHex, borderRgba, dividerRgba) {
@@ -518,7 +507,7 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         if (typeof syncGimbalDrawerBounds === "function") syncGimbalDrawerBounds();
     }
 
-    // --- #3 PIN LOCKS (emp / constraintLocks) ---
+    // --- #3 PIN LOCKS---
     function computePinLocksStats(threshold = 0.5, getNodesFn) {
         const nodes = typeof getNodesFn === "function" ? (getNodesFn() || []) : (window.nodes || []);
         const items = nodes.map((n, idx) => {
@@ -591,21 +580,22 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
         cfg.diagnosticOverlays.pinLocks = Boolean(active);
         cfg.overlays = cfg.overlays || {};
-        cfg.overlays.emp = Boolean(active);
-        cfg.overlays.em = Boolean(active);
+        cfg.overlays.pinLocks = Boolean(active);
 
-        const stats = computePinLocksStats(threshold, getNodes);
+        const stats = computePinLocksStats(threshold, readNodes);
         cfg.diagnostics = cfg.diagnostics || {};
         cfg.diagnostics.pinLocks = { active: Boolean(active), threshold, ...stats };
 
         renderPinLocksCard(Boolean(active), threshold, stats);
-        window.dispatchEvent(new CustomEvent("hud:pin-locks-update", {
-            detail: { active: Boolean(active), threshold, stats }
-        }));
-        return { key: "emp", diagnostic: "pinLocks", active: Boolean(active), stats };
+        dispatchHudEvent("hud:pin-locks-update", {
+            active: Boolean(active),
+            threshold,
+            stats
+        });
+        return { key: "pin-locks", diagnostic: "pinLocks", active: Boolean(active), stats };
     }
 
-    // --- #4 HIGH COUPLING (atmos / highCoupling) ---
+    // --- #4 HIGH COUPLING 
     function computeHighCouplingStats(threshold = 0.55, getNodesFn, getEdgesFn) {
         const nodes = typeof getNodesFn === "function" ? (getNodesFn() || []) : (window.nodes || []);
         const edges = typeof getEdgesFn === "function" ? (getEdgesFn() || []) : (window.edges || []);
@@ -687,21 +677,22 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
         cfg.diagnosticOverlays.highCoupling = Boolean(active);
         cfg.overlays = cfg.overlays || {};
-        cfg.overlays.atmos = Boolean(active);
-        cfg.overlays.vacuum = Boolean(active);
+        cfg.overlays.highCoupling = Boolean(active);
 
-        const stats = computeHighCouplingStats(threshold, getNodes, getEdges);
+        const stats = computeHighCouplingStats(threshold, readNodes, readEdges);
         cfg.diagnostics = cfg.diagnostics || {};
         cfg.diagnostics.highCoupling = { active: Boolean(active), threshold, ...stats };
 
         renderHighCouplingCard(Boolean(active), threshold, stats);
-        window.dispatchEvent(new CustomEvent("hud:high-coupling-update", {
-            detail: { active: Boolean(active), threshold, stats }
-        }));
-        return { key: "atmos", diagnostic: "highCoupling", active: Boolean(active), stats };
+        dispatchHudEvent("hud:high-coupling-update", {
+            active: Boolean(active),
+            threshold,
+            stats
+        });
+        return { key: "high-coupling", diagnostic: "highCoupling", active: Boolean(active), stats };
     }
 
-    // --- #5 PATH DIV. (doppler / pathDivergence) ---
+    // --- #5 PATH DIV. 
     function computePathDivergenceStats(threshold = 0.4, getNodesFn) {
         const nodes = typeof getNodesFn === "function" ? (getNodesFn() || []) : (window.nodes || []);
         const items = nodes.map((n, idx) => {
@@ -771,20 +762,22 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
         cfg.diagnosticOverlays.pathDivergence = Boolean(active);
         cfg.overlays = cfg.overlays || {};
-        cfg.overlays.doppler = Boolean(active);
+        cfg.overlays.pathDiv = Boolean(active);
 
-        const stats = computePathDivergenceStats(threshold, getNodes);
+        const stats = computePathDivergenceStats(threshold, readNodes);
         cfg.diagnostics = cfg.diagnostics || {};
         cfg.diagnostics.pathDivergence = { active: Boolean(active), threshold, ...stats };
 
         renderPathDivergenceCard(Boolean(active), threshold, stats);
-        window.dispatchEvent(new CustomEvent("hud:path-divergence-update", {
-            detail: { active: Boolean(active), threshold, stats }
-        }));
-        return { key: "doppler", diagnostic: "pathDivergence", active: Boolean(active), stats };
+        dispatchHudEvent("hud:path-divergence-update", {
+            active: Boolean(active),
+            threshold,
+            stats
+        });
+        return { key: "path-div", diagnostic: "pathDivergence", active: Boolean(active), stats };
     }
 
-    // --- #6 BASE DELTA (multipath / baselineDelta) ---
+    // --- #6 BASE DELTA
     function computeBaseDeltaStats(threshold = 12.0, getNodesFn) {
         const nodes = typeof getNodesFn === "function" ? (getNodesFn() || []) : (window.nodes || []);
         const items = nodes.map((n, idx) => {
@@ -859,18 +852,19 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
         cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
         cfg.diagnosticOverlays.baseDelta = Boolean(active);
         cfg.overlays = cfg.overlays || {};
-        cfg.overlays.multipath = Boolean(active);
-        cfg.overlays.snr = Boolean(active);
+        cfg.overlays.baseDelta = Boolean(active);
 
-        const stats = computeBaseDeltaStats(threshold, getNodes);
+        const stats = computeBaseDeltaStats(threshold, readNodes);
         cfg.diagnostics = cfg.diagnostics || {};
         cfg.diagnostics.baseDelta = { active: Boolean(active), threshold, ...stats };
 
         renderBaseDeltaCard(Boolean(active), threshold, stats);
-        window.dispatchEvent(new CustomEvent("hud:base-delta-update", {
-            detail: { active: Boolean(active), threshold, stats }
-        }));
-        return { key: "multipath", diagnostic: "baseDelta", active: Boolean(active), stats };
+        dispatchHudEvent("hud:base-delta-update", {
+            active: Boolean(active),
+            threshold,
+            stats
+        });
+        return { key: "base-delta", diagnostic: "baseDelta", active: Boolean(active), stats };
     }
 
     function applyHeightBudgetToDrawer() {
@@ -1112,14 +1106,21 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
             detail: { active: Boolean(active), threshold, stats }
         }));
 
-        return { key: "wave", diagnostic: "phaseFlux", active: Boolean(active), threshold, stats };
+        return { key: "phase-flux", diagnostic: "phaseFlux", active: Boolean(active), threshold, stats };
     }
 
 
     window.syncDiagnosticLocksAndBudget = syncDiagnosticLocksAndBudget;
     window.computePhaseFluxStats = computePhaseFluxStats;
     window.renderPhaseFluxCard = renderPhaseFluxCard;
-    window.diagnosticOverlayHandlers = window.diagnosticOverlayHandlers || {};
+    window.diagnosticOverlayHandlers = Object.assign({}, window.diagnosticOverlayHandlers || {}, {
+        snrGate: handleSnrGateToggle,
+        phaseFlux: handlePhaseFluxToggle,
+        pinLocks: handlePinLocksToggle,
+        highCoupling: handleHighCouplingToggle,
+        pathDivergence: handlePathDivergenceToggle,
+        baseDelta: handleBaseDeltaToggle,
+    });
     window.diagnosticOverlayHandlers.phaseFlux = handlePhaseFluxToggle;
     window.renderPinLocksCard = renderPinLocksCard;
     window.renderHighCouplingCard = renderHighCouplingCard;
@@ -1146,9 +1147,12 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
             window.hudConfig = window.hudConfig || {};
             window.hudConfig.overlays = window.hudConfig.overlays || {};
             window.hudConfig.overlays[key] = active;
-            if (key === "emp") window.hudConfig.overlays.em = active;
-            if (key === "atmos") window.hudConfig.overlays.vacuum = active;
-            if (key === "multipath") window.hudConfig.overlays.snr = active;
+            if (key === "snr-gate") window.hudConfig.overlays.snrGate = active;
+            if (key === "phase-flux") window.hudConfig.overlays.phaseFlux = active;
+            if (key === "pin-locks") window.hudConfig.overlays.pinLocks = active;
+            if (key === "high-coupling") window.hudConfig.overlays.highCoupling = active;
+            if (key === "path-div") window.hudConfig.overlays.pathDiv = active;
+            if (key === "base-delta") window.hudConfig.overlays.baseDelta = active;
 
             const result = handler(active, window.hudConfig);
 
@@ -1326,33 +1330,6 @@ export function attachControlDeckDOM(controller = null, { getNodes, getEdges } =
     }
 
     window.renderSnrGateCard = renderSnrGateCard;
-
-    function handleSnrGateToggle(active, config) {
-        const cfg = config || (window.hudConfig = {});
-        const threshold = Number.isFinite(cfg.noiseThresh)
-            ? cfg.noiseThresh
-            : (Number.isFinite(cfg.noiseThreshold) ? cfg.noiseThreshold : 0.05);
-        cfg.noiseThresh = threshold;
-        cfg.noiseThreshold = threshold;
-        cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
-        cfg.diagnosticOverlays.snrGate = Boolean(active);
-
-        const stats = computeSnrGateStats(threshold);
-
-        cfg.diagnostics = cfg.diagnostics || {};
-        cfg.diagnostics.snrGate = { active: Boolean(active), threshold, ...stats };
-
-        renderSnrGateCard(Boolean(active), threshold, stats);
-
-        window.dispatchEvent(new CustomEvent("hud:snr-gate-update", {
-            detail: { active: Boolean(active), threshold, stats }
-        }));
-
-        return { key: "snr-gate", diagnostic: "snrGate", active: Boolean(active), threshold, stats };
-    }
-
-    window.diagnosticOverlayHandlers = window.diagnosticOverlayHandlers || {};
-    window.diagnosticOverlayHandlers.snrGate = handleSnrGateToggle;
     window.syncGimbalDrawerBounds = syncGimbalDrawerBounds;
 
     const snapshotBtn = document.getElementById("snapshotBtn") || document.querySelector('button[data-action="snapshot"], .snapshot-trigger');

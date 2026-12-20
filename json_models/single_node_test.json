@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    {
+      "id": "TEST-001",
+      "name": "Renderer Isolation Test",
+      "type": "TOPOLOGY_NODE",
+      "tier": "BOUNDARY",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "isPinned": true,
+      "rendererKey": "preset_electron",
+      "presetId": "preset_electron",
+      "templateId": "preset_electron",
+      "scaleBoost": 6.0
+    }
+  ],
+  "edges": []
+}

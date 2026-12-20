@@ -7,6 +7,7 @@ import { ImportSanityNormalizer } from './importSanityNormalizer.js';
 import { LimboStateController } from './limboStateController.js?v=20261205_2';
 import { TetherAssistant } from './tetherAssistant.js';
 import { FreestyleDeckIntegration } from './freestyleDeckIntegration.js';
+import { captureDeckNodeIdentity, buildHudNodePayload } from './deck_witiwyg_integration.js';
 import {
     PANTRY_DRAWER_TEMPLATES,
     runDeterministicSettlementPass,
@@ -762,7 +763,7 @@ class DeckViewport {
         // --- 1. LIMBO INTERCEPTION GATE ---
         if (!isExternalSync && window.limboController && !window.limboController.isLimbo) {
             console.log("[LIMBO] Model import intercepted in applySyncedNodes. Routing to Staging Limbo.");
-            window.sessionPropertyStore.reset('synced_model')
+            window.sessionPropertyStore?.reset?.('synced_model');
             const rawModel = {
                 nodes: nodesArray,
                 edges: edgesArray
@@ -787,14 +788,16 @@ class DeckViewport {
 
             const pos = new THREE.Vector3(Number(posX), Number(posY), Number(posZ));
 
+            const captured = captureDeckNodeIdentity(n);
             const nodeData = {
-                id: n.id || `Q-00${index + 1}`,
-                name: n.name || n.label || n.id || `Node-${index + 1}`,
-                type: n.type || 'TOPOLOGY_NODE',
-                category: n.category || 'BULK_CORE',
-                tier: n.tier || 'BOUNDARY',
-                formula: n.formula || 'g_\\mu\\nu = \\eta_\\mu\\nu',
-                attrs: n.attrs || {}
+                ...captured,
+                id: n.id || captured.id || `Q-00${index + 1}`,
+                name: n.name || n.label || captured.name || n.id || `Node-${index + 1}`,
+                type: n.type || captured.type || 'TOPOLOGY_NODE',
+                category: n.category || captured.category || 'BULK_CORE',
+                tier: n.tier || captured.tier || 'BOUNDARY',
+                formula: n.formula || captured.formula || 'g_\\mu\\nu = \\eta_\\mu\\nu',
+                attrs: n.attrs || captured.attrs || {}
             };
 
             const geometry = new THREE.SphereGeometry(1.8, 24, 24);
@@ -887,19 +890,7 @@ class DeckViewport {
 
         const rawStagedModel = {
             version: '2.9.0',
-            nodes: this.nodes.map((n, index) => ({
-                id: n.data?.id || `Q-00${index + 1}`,
-                name: n.data?.name || `Node-${index + 1}`,
-                type: n.data?.type || 'TOPOLOGY_NODE',
-                category: n.data?.category || 'BULK_CORE',
-                tier: n.data?.tier || 'BOUNDARY',
-                formula: n.data?.formula || 'g_\\mu\\nu = \\eta_\\mu\\nu',
-                x: n.mesh ? n.mesh.position.x : 0,
-                y: n.mesh ? n.mesh.position.y : 0,
-                z: n.mesh ? n.mesh.position.z : 0,
-                color: n.mesh?.material?.color ? '#' + n.mesh.material.color.getHexString() : '#00ffcc',
-                attrs: n.data?.attrs || {}
-            })),
+            nodes: this.nodes.map((n, index) => buildHudNodePayload(n, index)),
             edges: this.connections.map(c => ({
                 source: c.nodeA.data?.id || c.nodeA.id,
                 target: c.nodeB.data?.id || c.nodeB.id
@@ -1026,7 +1017,7 @@ class DeckViewport {
 
     initDefaultModel() {
         // --- CHECK FOR IMPORTED MODEL STAGED FROM MAIN HUD / TESTING SUITE ---
-        window.sessionPropertyStore.reset('default_model')
+        window.sessionPropertyStore?.reset?.('default_model');
         const pendingImport = localStorage.getItem('holographic_pending_builder_import');
         if (pendingImport) {
             try {
@@ -1100,35 +1091,6 @@ class DeckViewport {
 
         canvas.addEventListener('click', (e) => this.handleClick(e));
 
-        canvas.addEventListener('contextmenu', (e) => {
-            if (!this.selectedNode || !Array.isArray(this.nodes) || this.nodes.length === 0) {
-                return;
-            }
-
-            const rect = canvas.getBoundingClientRect();
-            const ndcX = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-            const ndcY = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
-
-            const raycaster = new THREE.Raycaster();
-            raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), this.camera);
-
-            const candidateMeshes = this.nodes
-                .filter((n) => n !== this.selectedNode && n?.mesh)
-                .map((n) => n.mesh);
-
-            const hits = raycaster.intersectObjects(candidateMeshes, false);
-            if (!hits.length) return;
-
-            const targetNode = this.nodes.find((n) => n.mesh === hits[0].object);
-            if (!targetNode || targetNode === this.selectedNode) return;
-
-            e.preventDefault();
-            e.stopPropagation();
-            this._suppressNextClick = true;
-
-            this.openNodeContextMenu(targetNode, e.clientX, e.clientY);
-        });
-
         // Node Mouse Down (Check for Node Grab vs Camera Rotate)
         canvas.addEventListener('mousedown', (e) => {
             this._pointerDownPos = { x: e.clientX, y: e.clientY };
@@ -1185,17 +1147,6 @@ class DeckViewport {
             this._suppressNextClick = true;
 
             this.openNodeContextMenu(targetNode, e.clientX, e.clientY);
-            const hasExistingTether = this.findConnectionBetween(this.selectedNode, targetNode) !== -1;
-            const tetherOption = hasExistingTether
-                ? { id: 'remove-tether', label: '2. Remove Tether' }
-                : { id: 'tether-node', label: '2. Tether Node' };
-
-            const menuItems = [
-                { id: 'select-node', label: '1. Select Node' },
-                tetherOption,
-                { id: 'remove-node', label: '3. Remove Node' },
-                { id: 'exit', label: '4. Exit' },
-            ];
         });
 
         
@@ -1484,13 +1435,15 @@ class DeckViewport {
             ? position
             : new THREE.Vector3(data?.x ?? 0, data?.y ?? 0, data?.z ?? 0);
 
+        const captured = captureDeckNodeIdentity(data);
         const enrichedData = {
+            ...captured,
             id: nextId,
-            name: data.name || "Custom Node",
-            type: data.type || "METRIC",
-            formula: data.formula || "g_\\mu\\nu = \\eta_\\mu\\nu + h_\\mu\\nu",
+            name: data.name || captured.name || "Custom Node",
+            type: data.type || captured.type || "METRIC",
+            formula: data.formula || captured.formula || "g_\\mu\\nu = \\eta_\\mu\\nu",
             fieldIntensity: 1.0,
-            spin: data.name && data.name.includes('Kerr') ? 0.85 : 0.0,
+            spin: data.name && data.name.includes('Kerr') ? 0.85 : (captured.spin ?? 0.0),
             x: safePos.x,
             y: safePos.y,
             z: safePos.z
@@ -2277,7 +2230,7 @@ class DeckViewport {
                         resultText = `${vev.toFixed(3)} (VEV v)`;
                         evalApply("PASSED", "STATUS_12_VACUUM_EXPECTATION", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, Math.min(4.0, r * 0.5));
+                    const scaleFactor = Math.max(0.4, Math.min(4.0, vev * 0.5));
                     node.mesh.userData = node.mesh.userData || {};
                     node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
                     this.refreshNodeVisualStates();
@@ -2311,7 +2264,7 @@ class DeckViewport {
                     z: node.mesh.scale.z
                 };
 
-                if (window.sessionPropertyStore && node.data.id) {
+                if (window.sessionPropertyStore?.patchNodeProperties && node.data.id) {
                     window.sessionPropertyStore.patchNodeProperties(node.data.id, {
                         evaluatorParams: node.data.evaluatorParams,
                         computedMetric: resultText,
@@ -2324,7 +2277,7 @@ class DeckViewport {
                     });
                     clearTimeout(this._inspectorCheckpointTimer);
                     this._inspectorCheckpointTimer = setTimeout(() => {
-                        window.sessionPropertyStore?.recordCheckpoint(
+                        window.sessionPropertyStore?.recordCheckpoint?.(
                             `inspector_edit:${node.data.name || node.data.id}`,
                             this,
                             window.consoleManager
@@ -2370,33 +2323,6 @@ class DeckViewport {
             // Browsers often restrict getData() during dragover; fall back to active drag descriptor
         }
         return window._activePantryDragPayload || null;
-    }
-
-    syncNodeWorldPosition(node, vec3) {
-        if (!node || !node.mesh || !vec3) return;
-        node.mesh.position.copy(vec3);
-        node.mesh.matrixWorldNeedsUpdate = true;
-
-        if (node.position) {
-            node.position.x = vec3.x;
-            node.position.y = vec3.y;
-            node.position.z = vec3.z;
-        }
-        if (node.data) {
-            node.data.x = vec3.x;
-            node.data.y = vec3.y;
-            node.data.z = vec3.z;
-        }
-
-        if (typeof this.renderPlacementGuides === 'function') {
-            this.renderPlacementGuides(node);
-        }
-        if (window.updateSelectedNodeInspector) {
-            window.updateSelectedNodeInspector(node);
-        }
-        if (this.spatialState?.gloveAdapter && typeof this.spatialState.gloveAdapter.onNodeMove === 'function') {
-            this.spatialState.gloveAdapter.onNodeMove(node, vec3);
-        }
     }
     
     syncNodeWorldPosition(node, vec3, syncDragPlaneY = false) {
@@ -2765,7 +2691,7 @@ class DeckViewport {
 
         this.nodes = [];
         this.connections = [];
-        window.sessionPropertyStore.reset('cleared')
+        window.sessionPropertyStore?.reset?.('cleared');
         this.selectedNode = null;
         window.activeDeckNodes = this.nodes;
 
@@ -3172,21 +3098,6 @@ class DeckViewport {
             const nodeCount = this.nodes ? this.nodes.length : 0;
             const linkCount = this.connections ? this.connections.length : 0;
             nodesEl.textContent = `${nodeCount} (Links: ${linkCount})`;
-        }
-    }
-    removeNodeById(nodeId) {
-        const index = this.nodes.findIndex(n => (n.data ? n.data.id : n.id) === nodeId);
-        if (index !== -1) {
-            const node = this.nodes[index];
-            if (node.mesh && this.scene) {
-                this.scene.remove(node.mesh);
-                if (node.mesh.geometry) node.mesh.geometry.dispose();
-                if (node.mesh.material) node.mesh.material.dispose();
-            }
-            this.nodes.splice(index, 1);
-            window.activeDeckNodes = this.nodes;
-            this.updateNodeCountBadge();
-            this.notifyDeckEdited(`remove_node:${nodeId}`, { tetherSkipped: false });
         }
     }
 

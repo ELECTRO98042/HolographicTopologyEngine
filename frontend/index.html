@@ -405,11 +405,11 @@
                 <label class="section-label">Diagnostic Overlays / Exports / Pin Options</label>
                 <div class="overlay-grid">
                     <button class="overlay-toggle" data-overlay="snr-gate">SNR Gate</button>
-                    <button class="overlay-toggle" data-overlay="wave">Phase / Flux</button>
-                    <button class="overlay-toggle" data-overlay="emp">Pin Locks</button>
-                    <button class="overlay-toggle" data-overlay="atmos">High Coupling</button>
-                    <button class="overlay-toggle" data-overlay="doppler">Path Div.</button>
-                    <button class="overlay-toggle" data-overlay="multipath">Base Delta</button>
+                    <button class="overlay-toggle" data-overlay="phase-flux">Phase / Flux</button>
+                    <button class="overlay-toggle" data-overlay="pin-locks">Pin Locks</button>
+                    <button class="overlay-toggle" data-overlay="high-coupling">High Coupling</button>
+                    <button class="overlay-toggle" data-overlay="path-div">Path Div.</button>
+                    <button class="overlay-toggle" data-overlay="base-delta">Base Delta</button>
                 </div>
             </div>
 
@@ -474,6 +474,7 @@
     <script type="module" src="/js/telemetryStream.js"></script>
     <script type="module" src="/js/seeHelper.js"></script>
     <script type="module" src="/js/phiHelper.js"></script>
+    <script type="module" src="/js/deck_witiwyg_integration.js"></script>
     <script src="/js/snapshotEngine.js"></script>
     <script type="module" src="/js/controlDeck.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -514,10 +515,11 @@
     <!-- Unified 1:1 Pipeline Script -->
     <script type="module">
         import { ReferenceFrameManager } from '/physics/reference_frames.js';
-        // import { initHUDRenderer, setRenderMode, resetRenderCamera } from '/js/hud_render.js';
         import { initHUDRenderer, setRenderMode, resetRenderCamera, releaseImportedConfigToPhysics } from '/js/hud_render.js';
+        import { createWitiwygNodeManager, syncWitiwygNode } from '/js/hud_witiwyg_integration.js';
         window.releaseImportedConfigToPhysics = releaseImportedConfigToPhysics;
-
+        window.createWitiwygNodeManager = createWitiwygNodeManager;
+        window.syncWitiwygNode = syncWitiwygNode;
         const VALID_REF_FRAMES = new Set(['open', 'spheroid', 'cubed', 'toroidal', 'hyperbolic']);
 
             function sanitizeReferenceFrame(rawMode) {
@@ -730,7 +732,7 @@
             });
         }
 
-        const DIAGNOSTIC_KEYS = new Set(['snr-gate', 'wave', 'emp', 'atmos', 'doppler', 'multipath']);
+        const DIAGNOSTIC_KEYS = new Set(['snr-gate', 'phase-flux', 'pin-locks', 'high-coupling', 'path-div', 'base-delta']);
         // Interference Overlays Toggle Buttons
         document.querySelectorAll('.overlay-toggle').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -750,9 +752,9 @@
                 const isActive = targetBtn.classList.toggle('active');
                 activeOverlays[key] = isActive;
 
-                if (key === 'emp') activeOverlays.em = isActive;
-                if (key === 'atmos') activeOverlays.vacuum = isActive;
-                if (key === 'multipath') activeOverlays.snr = isActive;
+                if (key === 'pin-locks') activeOverlays.pinlocks = isActive;
+                if (key === 'high-coupling') activeOverlays.highcoupling = isActive;
+                if (key === 'base-delta') activeOverlays.snr = isActive;
 
                 window.hudConfig = window.hudConfig || {};
                 window.hudConfig.overlays = Object.assign({}, window.hudConfig.overlays || {}, activeOverlays);
@@ -768,7 +770,7 @@
                             total: 0, passCount: 0, gatedCount: 0, maxNoise: 0, topGated: []
                         });
                     }
-                } else if (key === 'wave') {
+                } else if (key === 'phase-flux') {
                     window.hudConfig.diagnosticOverlays.phaseFlux = isActive;
                     if (typeof window.diagnosticOverlayHandlers?.phaseFlux === 'function') {
                         window.diagnosticOverlayHandlers.phaseFlux(isActive, window.hudConfig);
@@ -779,7 +781,7 @@
                             : { total: 0, coherentCount: 0, fluxCount: 0, maxFlux: 0, topFlux: [] };
                         window.renderPhaseFluxCard(isActive, fluxThresh, stats);
                     }
-                } else if (DIAGIC_KEY_MAP_FALLBACK(key, isActive, window.hudConfig)) {
+                } else if (invokeDiagnosticFallback(key, isActive, window.hudConfig)) {
                     // handled below
                 }
 
@@ -796,7 +798,7 @@
                 window.dispatchEvent(new CustomEvent('hud:diagnostic-overlay-toggle', {
                     detail: {
                         key,
-                        diagnostic: key === 'snr-gate' ? 'snrGate' : (key === 'wave' ? 'phaseFlux' : key),
+                        diagnostic: key === 'snr-gate' ? 'snrGate' : (key === 'phase-flux' ? 'phaseFlux' : key),
                         active: isActive,
                         overlays: { ...(window.hudConfig.overlays || {}) }
                     }
@@ -804,28 +806,36 @@
             });
         });
 
-        function DIAGIC_KEY_MAP_FALLBACK(key, isActive, cfg) {
-            if (!DIAGNOSTIC_KEYS.has(key)) return false;
-            cfg.diagnosticOverlays[key] = isActive;
-            const handlerMap = {
-                emp: window.diagnosticOverlayHandlers?.emp,
-                atmos: window.diagnosticOverlayHandlers?.atmos,
-                doppler: window.diagnosticOverlayHandlers?.doppler,
-                multipath: window.diagnosticOverlayHandlers?.multipath,
-            };
-            if (typeof handlerMap[key] === 'function') {
-                handlerMap[key](isActive, cfg);
+        function invokeDiagnosticFallback(key, isActive, cfg) {
+                if (!DIAGNOSTIC_KEYS.has(key)) return false;
+                cfg.diagnosticOverlays = cfg.diagnosticOverlays || {};
+                cfg.diagnosticOverlays[key] = isActive;
+
+                const handlerKeyMap = {
+                    'snr-gate': 'snrGate',
+                    'phase-flux': 'phaseFlux',
+                    'pin-locks': 'pinLocks',
+                    'high-coupling': 'highCoupling',
+                    'path-div': 'pathDivergence',
+                    'base-delta': 'baseDelta',
+                };
+
+                const handlerName = handlerKeyMap[key];
+                const handlerFn = handlerName ? window.diagnosticOverlayHandlers?.[handlerName] : null;
+                if (typeof handlerFn === 'function') {
+                    handlerFn(isActive, cfg);
+                    return true;
+                }
+                return false;
             }
-            return true;
-        }
 
         const OVERLAY_TO_DIAG_CONFIG_KEY = {
             'snr-gate': 'snrGate',
-            'wave': 'phaseFlux',
-            'emp': 'pinLocks',
-            'atmos': 'highCoupling',
-            'doppler': 'pathDivergence',
-            'multipath': 'baseDelta'
+            'phase-flux': 'phaseFlux',
+            'pin-locks': 'pinLocks',
+            'high-coupling': 'highCoupling',
+            'path-div': 'pathDivergence',
+            'base-delta': 'baseDelta'
         };
 
         window.addEventListener('hud:diagnostic-overlay-toggle', (event) => {
@@ -838,8 +848,8 @@
             if (key in activeOverlays) {
                 activeOverlays[key] = isActive;
             }
-            if (key === 'emp') activeOverlays.em = isActive;
-            if (key === 'atmos') activeOverlays.vacuum = isActive;
+            if (key === 'pin-locks') activeOverlays.pinlocks = isActive;
+            if (key === 'high-coupling') activeOverlays.highcoupling = isActive;
             if (key === 'multipath') activeOverlays.snr = isActive;
 
             window.hudConfig = window.hudConfig || {};
@@ -878,6 +888,104 @@
                 window.hudConfig.showFloor = e.target.checked;
             });
         }
+
+        const mainTelemetryChannel = new BroadcastChannel('holographic_telemetry_channel');
+
+        window.publishModelToTelemetryStream = function (source = 'MAIN_HUD', hasUserModel = true) {
+            const payload = {
+                type: 'hud_model_state',
+                source,
+                hasUserModel,
+                timestamp: Date.now(),
+                nodes: Array.isArray(window.nodes) ? window.nodes : [],
+                edges: Array.isArray(window.edges) ? window.edges : [],
+                config: window.hudConfig || {}
+            };
+            localStorage.setItem('holographic_telemetry_model', JSON.stringify(payload));
+            mainTelemetryChannel.postMessage(payload);
+        };
+
+        function isNodePinnedState(node) {
+            if (!node || typeof node !== 'object') return false;
+            return Boolean(
+                node.isPinned ||
+                node.pinned ||
+                node.fixed ||
+                node.flags?.pinned
+            );
+        }
+
+        function applyNodePinnedState(node, pinned) {
+            if (!node || typeof node !== 'object') return;
+            const next = Boolean(pinned);
+            node.isPinned = next;
+            if ('pinned' in node || next) node.pinned = next;
+            if ('fixed' in node || next) node.fixed = next;
+            if (node.flags && typeof node.flags === 'object') {
+                node.flags.pinned = next;
+            } else if (next) {
+                node.flags = { pinned: true };
+            }
+            if (next) {
+                node.vx = 0;
+                node.vy = 0;
+                node.vz = 0;
+                if (node.velocity && typeof node.velocity === 'object') {
+                    node.velocity.x = 0;
+                    node.velocity.y = 0;
+                    node.velocity.z = 0;
+                }
+                node.fx = 0;
+                node.fy = 0;
+                node.fz = 0;
+            }
+        }
+
+        window.setTopologyMode = function (mode) {
+            if (!mode) return;
+            const normalizedMode = syncReferenceFrameSelect(mode);
+            userSelectedMode = normalizedMode;
+            window.hudMode = normalizedMode;
+            console.log(`[TopologyMode] Setting mode to: "${normalizedMode}"`);
+
+            try {
+                const nodes = Array.isArray(window.nodes) ? window.nodes : [];
+
+                for (let i = 0; i < nodes.length; i++) {
+                    const node = nodes[i];
+                    if (!node) continue;
+
+                    // Clear stale manifold targets from prior frames so physics/boundary forces own settlement
+                    delete node.targetX;
+                    delete node.targetY;
+                    delete node.targetZ;
+
+                    if (isNodePinnedState(node)) {
+                        applyNodePinnedState(node, true);
+                    }
+
+                    if (node.position && typeof node.position.set === 'function') {
+                        const nx = typeof node.x === 'number' ? node.x : (node.position.x || 0);
+                        const ny = typeof node.y === 'number' ? node.y : (node.position.y || 0);
+                        const nz = typeof node.z === 'number' ? node.z : (node.position.z || 0);
+                        node.position.set(nx, ny, nz);
+                    }
+                }
+
+                setRenderMode(normalizedMode);
+
+                const refSel = document.getElementById('ref-frame-select');
+                if (refSel && refSel.value !== normalizedMode) {
+                    refSel.value = normalizedMode;
+                }
+
+                if (typeof window.broadcastHUDStateToBuilder === 'function') {
+                    window.broadcastHUDStateToBuilder(nodes);
+                }
+            } catch (err) {
+                console.error(`[TopologyMode] EXCEPTION while setting mode "${mode}":`, err);
+            }
+        };
 
         // 1:1 Bi-Directional Synchronization Bridge with Builder Deck (deck_render.js)
         let isHUDExternalSync = false;
@@ -1121,23 +1229,6 @@
                 jsonInput.value = '';
             });
         }
-
-        const mainTelemetryChannel = new BroadcastChannel('holographic_telemetry_channel');
-
-            window.publishModelToTelemetryStream = function (source = 'MAIN_HUD', hasUserModel = true) {
-                const payload = {
-                    type: 'hud_model_state',
-                    source,
-                    hasUserModel,
-                    timestamp: Date.now(),
-                    nodes: Array.isArray(window.nodes) ? window.nodes : [],
-                    edges: Array.isArray(window.edges) ? window.edges : [],
-                    config: window.hudConfig || {}
-                };
-                localStorage.setItem('holographic_telemetry_model', JSON.stringify(payload));
-                mainTelemetryChannel.postMessage(payload);
-            };
-
         // Default 3-node baseline synchronized with deck_render.js
         window.nodes = [
             { id: 'N-001', name: 'AdS Boundary Shell', type: 'TOPOLOGY', tier: 'BOUNDARY', x: 0, y: 0, z: 46, color: '#8b5cf6', isPinned: false },
@@ -1160,87 +1251,6 @@
         if (typeof window.syncModelToTelemetryStream === 'function') {
                 window.syncModelToTelemetryStream(window.nodes, window.edges);
             }
-        function isNodePinnedState(node) {
-            if (!node || typeof node !== 'object') return false;
-            return Boolean(
-                node.isPinned ||
-                node.pinned ||
-                node.fixed ||
-                node.flags?.pinned
-            );
-        }
-
-        function applyNodePinnedState(node, pinned) {
-            if (!node || typeof node !== 'object') return;
-            const next = Boolean(pinned);
-            node.isPinned = next;
-            if ('pinned' in node || next) node.pinned = next;
-            if ('fixed' in node || next) node.fixed = next;
-            if (node.flags && typeof node.flags === 'object') {
-                node.flags.pinned = next;
-            } else if (next) {
-                node.flags = { pinned: true };
-            }
-            if (next) {
-                node.vx = 0;
-                node.vy = 0;
-                node.vz = 0;
-                if (node.velocity && typeof node.velocity === 'object') {
-                    node.velocity.x = 0;
-                    node.velocity.y = 0;
-                    node.velocity.z = 0;
-                }
-                node.fx = 0;
-                node.fy = 0;
-                node.fz = 0;
-            }
-        }
-
-        window.setTopologyMode = function (mode) {
-            if (!mode) return;
-            const normalizedMode = syncReferenceFrameSelect(mode);
-            userSelectedMode = normalizedMode;
-            window.hudMode = normalizedMode;
-            console.log(`[TopologyMode] Setting mode to: "${normalizedMode}"`);
-
-            try {
-                const nodes = Array.isArray(window.nodes) ? window.nodes : [];
-
-                for (let i = 0; i < nodes.length; i++) {
-                    const node = nodes[i];
-                    if (!node) continue;
-
-                    // Clear stale manifold targets from prior frames so physics/boundary forces own settlement
-                    delete node.targetX;
-                    delete node.targetY;
-                    delete node.targetZ;
-
-                    if (isNodePinnedState(node)) {
-                        applyNodePinnedState(node, true);
-                    }
-
-                    if (node.position && typeof node.position.set === 'function') {
-                        const nx = typeof node.x === 'number' ? node.x : (node.position.x || 0);
-                        const ny = typeof node.y === 'number' ? node.y : (node.position.y || 0);
-                        const nz = typeof node.z === 'number' ? node.z : (node.position.z || 0);
-                        node.position.set(nx, ny, nz);
-                    }
-                }
-
-                setRenderMode(normalizedMode);
-
-                const refSel = document.getElementById('ref-frame-select');
-                if (refSel && refSel.value !== normalizedMode) {
-                    refSel.value = normalizedMode;
-                }
-
-                if (typeof window.broadcastHUDStateToBuilder === 'function') {
-                    window.broadcastHUDStateToBuilder(nodes);
-                }
-            } catch (err) {
-                console.error(`[TopologyMode] EXCEPTION while setting mode "${mode}":`, err);
-            }
-        };
 
         window.resetCamera = function () {
             resetRenderCamera();
@@ -1248,11 +1258,16 @@
 
         // Tensegrity equilibrium update step
         window.hudPhysicsStep = function () {
-                if (!window.nodes) return;
+                if (!Array.isArray(window.nodes)) return;
                 const dt = 0.016;
                 const damping = 0.90;
+                const cfg = window.hudConfig || (window.hudConfig = {});
+                const speed = Number.isFinite(cfg.motionSpeed) ? cfg.motionSpeed : 1.0;
+                cfg.simulationTime = (Number.isFinite(cfg.simulationTime) ? cfg.simulationTime : 0) + dt * speed;
+                const t = cfg.simulationTime;
 
-                window.nodes.forEach((node) => {
+                window.nodes.forEach((node, idx) => {
+                    if (!node || typeof node !== 'object') return;
                     if (node.vx === undefined) { node.vx = 0; node.vy = 0; node.vz = 0; }
                     if (node.fx === undefined) { node.fx = 0; node.fy = 0; node.fz = 0; }
 
@@ -1266,6 +1281,17 @@
                         node.fx += (node.targetX - node.x) * 8.0;
                         node.fy += (node.targetY - node.y) * 8.0;
                         node.fz += (node.targetZ - node.z) * 8.0;
+                    } else if (speed > 0) {
+                        const bx = Number.isFinite(node._baseX) ? node._baseX : (node.x || 0);
+                        const by = Number.isFinite(node._baseY) ? node._baseY : (node.y || 0);
+                        const bz = Number.isFinite(node._baseZ) ? node._baseZ : (node.z || 0);
+                        const phase = t * 1.4 + idx * 1.1;
+                        const tx = bx + Math.cos(phase) * 2.5;
+                        const ty = by + Math.sin(phase * 0.8) * 1.5;
+                        const tz = bz + Math.sin(phase) * 2.5;
+                        node.fx += (tx - (node.x || 0)) * 4.0;
+                        node.fy += (ty - (node.y || 0)) * 4.0;
+                        node.fz += (tz - (node.z || 0)) * 4.0;
                     }
 
                     const mass = node.mass || 1.0;
@@ -1277,7 +1303,6 @@
                     node.y += node.vy * dt;
                     node.z += node.vz * dt;
 
-                    // Clear accumulated frame forces after integration
                     node.fx = 0;
                     node.fy = 0;
                     node.fz = 0;

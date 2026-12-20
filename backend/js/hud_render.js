@@ -6,7 +6,6 @@
 // =============================================================================
 
 import * as THREE from 'three';
-window.__THREE = THREE;
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { ReferenceFrameManager } from '/physics/reference_frames.js';
 import { SubatomicNodeFactory } from '/physics/rendermath/index.js';
@@ -19,12 +18,15 @@ import { OpenSpaceOverlay } from '/physics/visuals/open_space_overlay.js';
 import { DopplerShiftOverlay } from '/physics/visuals/doppler_shift_overlay.js';
 import { TensegrityTensionManager } from '/physics/visuals/tensegrity_tension_manager.js';
 import { VacuumFluctuationsManager } from '/physics/visuals/vacuum_fluctuations_manager.js';
-import { evaluateNodeFromSchema } from '/physics/rendermath/index.js';
+import { resolveRendererSpec } from '/backend/physics/renderers/renderer_identity.js';
+import { WITIWYG_RENDERER_CATALOG } from '/backend/physics/renderers/renderer_registry.js';
 
 
 const subatomicFactory = new SubatomicNodeFactory();
 const nodeRenderGroups = new Map();
+const nodeWitiwygRenderers = new Map();
 window.__nodeRenderGroups = nodeRenderGroups;
+window.__nodeWitiwygRenderers = nodeWitiwygRenderers;
 
 // -----------------------------------------------------------------------------
 // Constants & States
@@ -357,226 +359,9 @@ export function setWorldFrameLocked(locked) {
     }));
 }
 
-let provenanceLabel = null;
-let provenanceEl = null;
-
-function ensureProvenanceObject() {
-    if (provenanceLabel && provenanceEl) return { provenanceLabel, provenanceEl };
-
-    provenanceEl = document.createElement('div');
-    provenanceEl.className = 'hud-node-provenance';
-    provenanceEl.style.cssText = [
-        'pointer-events: none',
-        'margin-left: 14px',
-        'margin-top: 26px',
-        'padding: 6px 8px',
-        'border-radius: 4px',
-        'background: rgba(6, 12, 22, 0.92)',
-        'border: 1px solid rgba(0, 255, 204, 0.35)',
-        'color: #e6fffb',
-        'font: 11px/1.35 "Courier New", monospace',
-        'white-space: nowrap',
-        'box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55)',
-        'z-index: 25'
-    ].join(';');
-
-    provenanceLabel = new CSS2DObject(provenanceEl);
-    provenanceLabel.center.set(0, 0);
-    provenanceLabel.visible = false;
-    scene.add(provenanceLabel);
-    return { provenanceLabel, provenanceEl };
-}
-
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
-function formatNum(val, decimals = 2) {
-    return typeof val === 'number' && Number.isFinite(val) ? val.toFixed(decimals) : null;
-}
-
-const PROVENANCE_LAYER_LABELS = {
-    meshVisible: 'Mesh',
-    subModels: 'Sub Model',
-    ghostMesh: 'Ghost Mesh',
-    tensors: 'Tensors',
-    surfaceMesh: 'Surface Mesh',
-    tethers: 'Tethers',
-    referenceShells: 'Ref Shells',
-    volumetricPulses: 'Pulses',
-    observerCollapse: 'Collapse'
-};
-
-function getActiveNodeOverrides(node) {
-    const opts = node?.meshOptions;
-    if (!opts || typeof opts !== 'object') return [];
-
-    const baseLayers = window.hudConfig?.layerStates && typeof window.hudConfig.layerStates === 'object'
-        ? window.hudConfig.layerStates
-        : {};
-
-    const active = [];
-    for (const [key, label] of Object.entries(PROVENANCE_LAYER_LABELS)) {
-        const val = opts[key];
-        if (typeof val !== 'boolean') continue;
-
-        const baseline = key === 'meshVisible'
-            ? true
-            : (typeof baseLayers[key] === 'boolean' ? baseLayers[key] : true);
-
-        if (val !== baseline) {
-            active.push(`${label}: ${val ? 'On' : 'Off'}`);
-        }
-    }
-    return active;
-}
-
-function updateProvenanceWindow(node) {
-    if (!scene) return;
-    const { provenanceLabel: labelObj, provenanceEl: el } = ensureProvenanceObject();
-
-    if (!node) {
-        labelObj.visible = false;
-        return;
-    }
-
-    const meta = node.truthMeta && typeof node.truthMeta === 'object' ? node.truthMeta : {};
-    const truthObj = typeof node.truthLabel === 'object' && node.truthLabel !== null
-        ? node.truthLabel
-        : null;
-
-    // 1. Identity & role
-    const nodeId = node.id || node.name || node.nodeId || 'Node';
-    const nodeLabel = node.label && node.label !== nodeId ? node.label : '';
-    const isCore = Boolean(node.isCore || node.tier === 'BULK_CORE');
-    const isPinned = Boolean(node.isPinned || node.pinned || node.fixed);
-    const roles = [];
-    if (isCore) roles.push('BULK_CORE');
-    if (isPinned) roles.push('PINNED');
-    if (node.tier && !isCore) roles.push(String(node.tier));
-
-    // 2. Epistemic provenance
-    const truthTitle = truthObj
-        ? (truthObj.label || truthObj.key || 'Unlabeled')
-        : (node.truthLabel || 'Unlabeled');
-    const truthIcon = truthObj?.icon ? `${truthObj.icon} ` : '';
-    const truthColor = truthObj?.color || '#00ffcc';
-    const confidence = node.confidenceLevel || meta.confidenceLevel || 'unspecified';
-    const registryKey = meta.entryKey || meta.schemaKey || meta.registryKey || '';
-    const speciesOrType = node.qftType || node.species || meta.species || meta.qftType || '';
-    const referenceNote = meta.reference || meta.source || meta.benchmark || '';
-    const validatedText = typeof meta.validated === 'boolean'
-        ? (meta.validated ? 'yes' : 'no')
-        : '';
-    const description = truthObj?.description || meta.description || '';
-
-    // 3. Live physical & simulation state
-    const nx = node.position ? node.position.x : node.x;
-    const ny = node.position ? node.position.y : node.y;
-    const nz = node.position ? node.position.z : node.z;
-    const xStr = formatNum(nx, 1);
-    const yStr = formatNum(ny, 1);
-    const zStr = formatNum(nz, 1);
-    const posLine = (xStr !== null && yStr !== null && zStr !== null)
-        ? `(${xStr}, ${yStr}, ${zStr})`
-        : null;
-
-    const vx = node.vx ?? node.velocity?.x;
-    const vy = node.vy ?? node.velocity?.y;
-    const vz = node.vz ?? node.velocity?.z;
-    const speedVal = [vx, vy, vz].some((v) => typeof v === 'number' && Number.isFinite(v))
-        ? Math.hypot(vx || 0, vy || 0, vz || 0)
-        : null;
-    const speedStr = speedVal !== null ? formatNum(speedVal, 2) : null;
-
-    const phaseStr = formatNum(typeof node.phase === 'number' ? node.phase : node._phase, 2);
-    const entropyStr = formatNum(node.entropy, 3);
-    const kelvinStr = formatNum(node.kelvin, 0);
-    const heatStr = formatNum(node.totalHeat, 2);
-
-    // 4. Active per-node mesh/layer overrides
-    const activeOverrides = getActiveNodeOverrides(node);
-
-    const lines = [
-        `<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(148,163,184,0.2);padding-bottom:3px;margin-bottom:4px;">` +
-        `<strong>${escapeHtml(nodeId)}${nodeLabel ? ` · ${escapeHtml(nodeLabel)}` : ''}</strong>` +
-        (roles.length ? `<span style="color:#fbbf24;">${escapeHtml(roles.join('/'))}</span>` : '') +
-        `</div>`,
-        `<div style="font-weight:700;color:${escapeHtml(truthColor)};">${escapeHtml(truthIcon + truthTitle)}</div>`,
-        `<div>Confidence: <strong>${escapeHtml(confidence)}</strong></div>`
-    ];
-
-    if (speciesOrType) {
-        lines.push(`<div>Type/Schema: <strong>${escapeHtml(speciesOrType)}</strong></div>`);
-    }
-    if (registryKey) {
-        lines.push(`<div>Registry: <strong>${escapeHtml(registryKey)}</strong></div>`);
-    }
-    if (validatedText) {
-        lines.push(`<div>Validated: <strong>${escapeHtml(validatedText)}</strong></div>`);
-    }
-    if (referenceNote) {
-        lines.push(`<div>Ref: ${escapeHtml(referenceNote)}</div>`);
-    }
-
-    if (activeOverrides.length > 0) {
-        lines.push(
-            `<div style="margin-top:4px;padding-top:3px;border-top:1px solid rgba(148,163,184,0.18);color:#5eead4;font-size:10px;max-width:250px;white-space:normal;">` +
-            `Overrides: <strong>${escapeHtml(activeOverrides.join(', '))}</strong>` +
-            `</div>`
-        );
-    }
-
-    const telemetryParts = [];
-    if (posLine) telemetryParts.push(`Pos ${posLine}`);
-    if (speedStr !== null) telemetryParts.push(`|v| ${speedStr}`);
-    if (phaseStr !== null) telemetryParts.push(`φ ${phaseStr}`);
-    if (entropyStr !== null) telemetryParts.push(`S ${entropyStr}`);
-    if (kelvinStr !== null) telemetryParts.push(`${kelvinStr}K`);
-    if (heatStr !== null) telemetryParts.push(`Q ${heatStr}`);
-
-    if (telemetryParts.length > 0) {
-        lines.push(
-            `<div style="margin-top:4px;padding-top:3px;border-top:1px solid rgba(148,163,184,0.18);color:#93c5fd;font-size:10px;max-width:250px;white-space:normal;">` +
-            `${escapeHtml(telemetryParts.join(' · '))}` +
-            `</div>`
-        );
-    }
-
-    if (description) {
-        lines.push(
-            `<div style="margin-top:4px;max-width:250px;white-space:normal;color:#cbd5e1;font-size:10px;">${escapeHtml(description)}</div>`
-        );
-    }
-
-    el.innerHTML = lines.join('');
-
-    const worldScale = window.hudConfig?.worldScale ?? 1;
-    labelObj.position.set(
-        (nx || 0) * worldScale + 16,
-        (ny || 0) * worldScale + 2,
-        (nz || 0) * worldScale
-    );
-    labelObj.visible = true;
-}
-
 export function selectNodeHUD(node) {
     if (!node) return;
-
-    const evalMeta = evaluateNodeFromSchema(node);
-    if (evalMeta) {
-        node.truthLabel = evalMeta.truthLabel;
-        node.confidenceLevel = evalMeta.confidenceLevel;
-        node.truthMeta = evalMeta;
-    }
-
     window.selectedNode = node;
-    updateProvenanceWindow(node);
-
     if (window.updateSelectedNodeInspector) {
         window.updateSelectedNodeInspector(node);
     }
@@ -587,48 +372,10 @@ export function selectNodeHUD(node) {
 
 export function clearSelectionHUD() {
     window.selectedNode = null;
-    updateProvenanceWindow(null);
-
     if (window.updateSelectedNodeInspector) {
         window.updateSelectedNodeInspector(null);
     }
     window.dispatchEvent(new CustomEvent('hud:node-selection-cleared'));
-}
-
-function isNodePinned(node) {
-    if (!node || typeof node !== 'object') return false;
-    return Boolean(
-        node.isPinned ||
-        node.pinned ||
-        node.fixed ||
-        node.flags?.pinned
-    );
-}
-
-function setNodePinnedState(node, pinned) {
-    if (!node || typeof node !== 'object') return;
-    const nextPinned = Boolean(pinned);
-
-    node.isPinned = nextPinned;
-    if ('pinned' in node || nextPinned) node.pinned = nextPinned;
-    if ('fixed' in node || nextPinned) node.fixed = nextPinned;
-
-    if (node.flags && typeof node.flags === 'object') {
-        node.flags.pinned = nextPinned;
-    } else if (nextPinned) {
-        node.flags = { pinned: true };
-    }
-
-    if (nextPinned) {
-        node.vx = 0;
-        node.vy = 0;
-        node.vz = 0;
-        if (node.velocity && typeof node.velocity === 'object') {
-            node.velocity.x = 0;
-            node.velocity.y = 0;
-            node.velocity.z = 0;
-        }
-    }
 }
 
 export function releaseAllPinnedNodesHUD(nodes = window.nodes) {
@@ -637,24 +384,12 @@ export function releaseAllPinnedNodesHUD(nodes = window.nodes) {
 
     for (const node of targetNodes) {
         if (!node || typeof node !== 'object') continue;
-        const wasPinned = isNodePinned(node);
-        setNodePinnedState(node, false);
-        if (node.flags && typeof node.flags === 'object') {
-            node.flags.pinned = false;
-        }
-        node.fx = 0;
-        node.fy = 0;
-        node.fz = 0;
-        if (wasPinned) {
+        if (node.isPinned || node.pinned || node.fixed) {
+            node.isPinned = false;
+            if ('pinned' in node) node.pinned = false;
+            if ('fixed' in node) node.fixed = false;
             releasedCount += 1;
         }
-    }
-
-    if (typeof window.broadcastHUDStateToBuilder === 'function' && Array.isArray(window.nodes)) {
-        window.broadcastHUDStateToBuilder(window.nodes);
-    }
-    if (typeof window.syncModelToTelemetryStream === 'function' && Array.isArray(window.nodes)) {
-        window.syncModelToTelemetryStream(window.nodes, window.edges || []);
     }
 
     return releasedCount;
@@ -1242,6 +977,123 @@ function sampleContinuousEMColor(emNorm, outColor) {
     );
     return outColor;
 }
+
+function getFallbackQftType(node, isCore) {
+    if (node.qftType) return node.qftType;
+    if (node.id === 'N-001') return 'ENTANGLEMENT_PAIR';
+    if (node.id === 'N-002' || isCore) return 'GRAVITON_TENSOR';
+    if (node.id === 'N-003') return 'ELECTRON_DIRAC';
+    return 'QUARK_TRIAD';
+}
+
+function resolveNodeGroupEntry(node, activeKey = null) {
+    const groupMap = window.__nodeRenderGroups || nodeRenderGroups;
+    const regMap = window.__nodeWitiwygRenderers || nodeWitiwygRenderers;
+    const visibleNodes = typeof getVisibleNodes === 'function' ? getVisibleNodes() : [];
+    const idx = visibleNodes.indexOf(node);
+
+    const candidates = [
+        activeKey,
+        node?.id,
+        node?.name,
+        node?.key,
+        node?.data?.id,
+        node?.data?.nodeId,
+        idx >= 0 ? `node-${idx}` : null
+    ].filter(Boolean);
+
+    if (groupMap?.get) {
+        for (const k of candidates) {
+            const g = groupMap.get(k);
+            if (g) return { key: k, group: g, index: idx, groupMap, regMap };
+        }
+        for (const [k, g] of groupMap.entries()) {
+            if (g?.userData?.node === node || (node?.id && g?.userData?.nodeId === node.id)) {
+                return { key: k, group: g, index: idx, groupMap, regMap };
+            }
+        }
+    }
+
+    const fallbackKey = candidates[0] || String(idx >= 0 ? `node-${idx}` : 'node-0');
+    return { key: fallbackKey, group: null, index: idx, groupMap, regMap };
+}
+
+function syncWitiwygRendererForNode(key, renderGroup, node, spec, time = simulationTime || 0, dt = 0.016) {
+    const existing = nodeWitiwygRenderers.get(key);
+    const hasCustomRenderer = Boolean(
+        spec &&
+        spec.Renderer &&
+        spec.key !== 'observer_unclassified'
+    );
+
+    if (!hasCustomRenderer) {
+        if (existing) {
+            if (typeof existing.instance?.dispose === 'function') {
+                existing.instance.dispose();
+            }
+            if (existing.group && existing.group.parent) {
+                existing.group.parent.remove(existing.group);
+                disposeGroupResources(existing.group);
+            }
+            nodeWitiwygRenderers.delete(key);
+        }
+        return null;
+    }
+
+    if (existing && existing.key === spec.key) {
+        existing.instance.entity = node;
+        if (typeof existing.instance.update === 'function') {
+            existing.instance.update(time, dt, node);
+        } else if (typeof existing.instance.applyLiveProperties === 'function') {
+            existing.instance.applyLiveProperties(node);
+        }
+        return existing.instance;
+    }
+
+    if (existing && typeof existing.instance?.dispose === 'function') {
+        console.log('[syncWitiwygRendererForNode] Disposing old instance');
+        existing.instance.dispose();
+    }
+
+    console.log('[syncWitiwygRendererForNode] Creating new witiwyg group');
+    const witiwygGroup = new THREE.Group();
+    witiwygGroup.name = `witiwyg-${spec.key}`;
+    witiwygGroup.visible = true;
+    renderGroup.visible = true;
+    renderGroup.add(witiwygGroup);
+
+    const instance = new spec.Renderer(witiwygGroup, node);
+    if (typeof instance.init === 'function') {
+        instance.init();
+    } else {
+        if (typeof instance.initLayers === 'function') {
+            instance.initLayers();
+        }
+        if (typeof instance.applyLiveProperties === 'function') {
+            instance.applyLiveProperties(node);
+        }
+    }
+
+    const record = { key: spec.key, group: witiwygGroup, instance };
+    nodeWitiwygRenderers.set(key, record);
+    return instance;
+}
+
+function disposeGroupResources(group) {
+    group.traverse((child) => {
+        if (child.geometry && typeof child.geometry.dispose === 'function') {
+            child.geometry.dispose();
+        }
+        if (child.material) {
+            if (Array.isArray(child.material)) {
+                child.material.forEach((m) => m && typeof m.dispose === 'function' && m.dispose());
+            } else if (typeof child.material.dispose === 'function') {
+                child.material.dispose();
+            }
+        }
+    });
+}
+
 // Node & Point Sprite Color Assignment (updateNodes): Maps node positions, sizes, and point-sprite aura glow colors (nodeGlow).
 function updateNodes(nodes, worldScale, palette, overlays, intensity) {
     const count = Math.min(nodes.length, MAX_NODE_INSTANCES);
@@ -1250,16 +1102,20 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
 
     nodeMesh.count = count;
 
-    const empActive = !!(overlays.emp || palette === 'em');
-    const thermalActive = !!overlays.thermal || palette === 'thermal';
-    const waveActive = !!overlays.wave; // <--- Add this back
-    const qeActive = !!(overlays.qe || overlays.quantumEntanglement || palette === 'qe');
+    const safeOverlays = (overlays && typeof overlays === 'object')
+        ? overlays
+        : (window.hudConfig?.overlays || {});
+    const frameCfg = window.hudConfig || {};
+    const empActive = !!(safeOverlays.emp || palette === 'em');
+    const thermalActive = !!(safeOverlays.thermal || palette === 'thermal');
+    const waveActive = !!safeOverlays.wave;
+    const qeActive = !!(safeOverlays.qe || safeOverlays.quantumEntanglement || palette === 'qe');
     const compositeActive = palette === 'composite';
     const activeKeys = new Set();
 
     const cameraDistance = camera ? camera.position.distanceTo(new THREE.Vector3(0, 0, 0)) : 480;
     const time = simulationTime || 0;
-    const dt = 0.016;
+    const dt = Math.max(0.001, Math.min(0.05, (frameCfg.frameDt ?? 0.016)));
 
     const layerStates = {
         surfaceMesh: true,
@@ -1277,17 +1133,8 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
     const colorsAttr = nodeGlow.geometry.attributes.instanceColor;
     const sizesAttr = nodeGlow.geometry.attributes.instanceSize;
 
-    const seenKeyCounts = new Map();
-
     for (let i = 0; i < count; i++) {
         const node = nodes[i];
-        const rawId = node?.id ?? node?.name;
-        const baseKey = rawId !== undefined && rawId !== null && String(rawId).trim() !== ''
-            ? String(rawId).trim()
-            : `node-${i}`;
-        const dupCount = seenKeyCounts.get(baseKey) || 0;
-        seenKeyCounts.set(baseKey, dupCount + 1);
-        const key = dupCount === 0 ? baseKey : `${baseKey}__dup${dupCount}`;
         const isCore = node.tier === 'BULK_CORE' || node.isCore;
         const speed = Math.sqrt(
             (node.vx || 0) ** 2 + (node.vy || 0) ** 2 + (node.vz || 0) ** 2
@@ -1317,7 +1164,7 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
         let glowRadius = radius * 2.5;
         tempColor.copy(nodeCol);
 
-        const safeDt = Math.max(0.001, Math.min(0.05, dt || 0.016));
+        const safeDt = Math.max(0.001, Math.min(0.05, (frameCfg.frameDt ?? dt) || 0.016));
         const rawEmNorm = Math.max(0, Math.min(1, speed / 1.8));
         const prevEm = typeof node._smoothEm === 'number' ? node._smoothEm : rawEmNorm;
         const emAlpha = 1.0 - Math.exp(-safeDt * 2.4);
@@ -1366,55 +1213,51 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
         // 3. Assign color and point size to the point sprite attribute buffers
         colorsAttr.setXYZ(i, tempColor.r, tempColor.g, tempColor.b);
         sizesAttr.setX(i, glowRadius * 14.0); // Scale multiplier for point sprite pixel sizing
+
+        const key = node.id || node.name || `node-${i}`;
         activeKeys.add(key);
         let renderGroup = nodeRenderGroups.get(key);
         if (!renderGroup) {
             renderGroup = new THREE.Group();
             scene.add(renderGroup);
 
-            let qftType = node.qftType;
-            if (!qftType) {
-                if (node.id === 'N-001') qftType = 'ENTANGLEMENT_PAIR';
-                else if (node.id === 'N-002' || isCore) qftType = 'GRAVITON_TENSOR';
-                else if (node.id === 'N-003') qftType = 'ELECTRON_DIRAC';
-                else qftType = 'QUARK_TRIAD';
-            }
-
-            subatomicFactory.attachRenderer(renderGroup, qftType, node);
-            renderGroup.scale.setScalar(7.0 * worldScale);
+            const qftType = getFallbackQftType(node, isCore);
+            subatomicFactory.attachRenderer(renderGroup, qftType);
             nodeRenderGroups.set(key, renderGroup);
         }
+
         renderGroup.position.set(x, y, z);
+        renderGroup.scale.setScalar(7.0 * worldScale);
+        renderGroup.visible = true;
 
-        const opts = getNodeMeshOptions(node);
-        const effectiveLayerStates = getEffectiveNodeLayerStates(node, layerStates);
-        renderGroup.visible = opts.meshVisible !== false;
+        const specSource = node._rendererOverride
+            ? {
+                ...(node.data || node),
+                rendererKey: node._rendererOverride,
+                presetId: node._rendererOverride,
+                templateId: node._rendererOverride,
+                pantryId: node._rendererOverride
+            }
+            : node;
 
-        if (renderGroup.visible && typeof subatomicFactory?.updateNode === 'function') {
-            subatomicFactory.updateNode(
-                renderGroup,
-                time,
-                dt,
-                effectiveLayerStates,
-                cameraDistance,
-                palette,
-                nodeCol
-            );
-        }
+        const spec = resolveRendererSpec(specSource);
+        const effectiveLayerStates = typeof nodeContextMenu.stagedHooks.applyNodeOverrides === 'function'
+            ? nodeContextMenu.stagedHooks.applyNodeOverrides(node, renderGroup, layerStates, spec, i)
+            : layerStates;
+
+        subatomicFactory.updateNode(renderGroup, time, dt, effectiveLayerStates, cameraDistance, palette, nodeCol);
+        syncWitiwygRendererForNode(key, renderGroup, node, spec, time, dt);
     }
+
     nodeRenderGroups.forEach((group, key) => {
         if (!activeKeys.has(key)) {
+            const witiwygRecord = nodeWitiwygRenderers.get(key);
+            if (witiwygRecord && typeof witiwygRecord.instance?.dispose === 'function') {
+                witiwygRecord.instance.dispose();
+            }
+            nodeWitiwygRenderers.delete(key);
             scene.remove(group);
-            group.traverse((child) => {
-                if (child.geometry) child.geometry.dispose();
-                if (child.material) {
-                    if (Array.isArray(child.material)) {
-                        child.material.forEach(m => m.dispose());
-                    } else {
-                        child.material.dispose();
-                    }
-                }
-            });
+            disposeGroupResources(group);
             nodeRenderGroups.delete(key);
         }
     });
@@ -1670,6 +1513,9 @@ function updateTethers(pairs, time, interpMode, palette, overlays, intensity, no
             const amplitude = 2.5 * tension * waveScale;
             const qeActive = !!(overlays?.qe || overlays?.quantumEntanglement || palette === 'qe');
             const worldScale = window.hudConfig?.worldScale ?? 1.0;
+            if (qeTetherManager) {
+                qeTetherManager.update(pairs, simulationTime, qeActive, worldScale);
+            }
             let prevX = ax, prevY = ay, prevZ = az;
 
             for (let s = 1; s <= SEGMENTS_PER_TETHER; s++) {
@@ -2628,9 +2474,9 @@ function updateBaseDeltaTechnicalIndicators(nodes, worldScale = 1.0) {
     for (let i = 0; i < ranked.length; i++) {
         if (idx + 2 > MAX_NODES * 2) break;
         const { n } = ranked[i];
-        const x = (n.position ? n.position.x : (n.x || 0)) * worldScale;
-        const y = (n.position ? n.position.y : (n.y || 0)) * worldScale;
-        const z = (n.position ? n.position.z : (n.z || 0)) * worldScale;
+        const x = (n.position ? n.position.x : (n?.x || 0)) * worldScale;
+        const y = (n.position ? n.position.y : (n?.y || 0)) * worldScale;
+        const z = (n.position ? n.position.z : (n?.z || 0)) * worldScale;
 
         tempColor.setRGB(0.98, 0.57, 0.24);
 
@@ -2736,433 +2582,1361 @@ function pickNodeAt(clientX, clientY, canvas) {
     return best;
 }
 
-let contextMenuEl = null;
+// =============================================================================
+// Isolated Node Context Menu Controller (Non-Destructive Re-Integration)
+// -----------------------------------------------------------------------------
+// Staged slots for follow-up wiring:
+//   - stagedHooks.onPinToggle(node, isPinned, key)
+//   - stagedHooks.onProvenance(node, key)
+//   - stagedHooks.onAssignRenderer(node, key, rendererKey)
+//   - stagedHooks.onLayerToggle(node, key, layerKey, nextValue)
+//   - stagedHooks.onResetOverrides(node, key)
+//   - stagedHooks.applyNodeOverrides(node, renderGroup, layerStates, spec)
+// =============================================================================
+const NODE_MENU_LAYER_DEFS = Object.freeze([
+    ['meshVisible', 'Mesh Visible', true],
+    ['subModel', 'Sub Model', true],
+    ['ghostMesh', 'Ghost Mesh', true],
+    ['tensors', 'Tensors', true],
+    ['surfaceMesh', 'Surface Mesh', true],
+    ['tethers', 'Tethers', true],
+    ['refShells', 'Ref Shells', false]
+]);
 
-function ensureNodeContextMenu() {
-    if (contextMenuEl) return contextMenuEl;
+function createNodeContextMenuController() {
+    let menuEl = null;
+    let submenuEl = null;
+    let activeNode = null;
+    let activeKey = null;
+    let lastAnchor = { x: 0, y: 0 };
+    let abortCtrl = null;
 
-    const menu = document.createElement('div');
-    menu.className = 'hud-node-context-menu';
-    menu.style.cssText = [
-        'position: fixed',
-        'display: none',
-        'z-index: 40',
-        'min-width: 170px',
-        'padding: 4px',
-        'border-radius: 5px',
-        'background: rgba(8, 14, 24, 0.96)',
-        'border: 1px solid rgba(0, 255, 204, 0.4)',
-        'color: #e6fffb',
-        'font: 11px/1.4 "Courier New", monospace',
-        'box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65)'
-    ].join(';');
+    const stagedHooks = {
+        // Stage 2: deck sync hook for overrides/pins/renderer changes
+        onSyncDeck: null,
+        // Stage 3: per-node layer & renderer override application in updateNodes
+        applyNodeOverrides: null,
+        // Stage 4: provenance panel/modal trigger hook
+        onOpenProvenance: null,
+        // Stage 5: custom renderer assignment hook
+        onAssignRenderer: null
+    };
 
-    document.body.appendChild(menu);
-    contextMenuEl = menu;
-
-    document.addEventListener('pointerdown', (e) => {
-        if (!menu.contains(e.target)) {
-            hideNodeContextMenu();
+    function getDefaultOverrides() {
+        const defs = {};
+        for (const [prop, , defaultVal] of NODE_MENU_LAYER_DEFS) {
+            defs[prop] = defaultVal;
         }
-    });
+        return defs;
+    }
 
-    window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            hideNodeContextMenu();
-            clearSelectionHUD();
+    function ensureOverrides(node) {
+        if (!node || typeof node !== 'object') return getDefaultOverrides();
+        if (!node._nodeMenuOverrides || typeof node._nodeMenuOverrides !== 'object') {
+            node._nodeMenuOverrides = getDefaultOverrides();
         }
-    });
-
-    return menu;
-}
-
-function hideNodeContextMenu() {
-    if (contextMenuEl) {
-        contextMenuEl.style.display = 'none';
+        return node._nodeMenuOverrides;
     }
-}
 
-const NODE_LAYER_KEYS = [
-    'surfaceMesh',
-    'subModels',
-    'ghostMesh',
-    'referenceShells',
-    'tethers',
-    'tensors',
-    'volumetricPulses',
-    'observerCollapse'
-];
+    function ensureDom() {
+        if (menuEl && submenuEl) return;
 
-function getNodeMeshOptions(node) {
-    if (!node.meshOptions || typeof node.meshOptions !== 'object') {
-        node.meshOptions = { meshVisible: true };
-    } else if (typeof node.meshOptions.meshVisible !== 'boolean') {
-        node.meshOptions.meshVisible = true;
-    }
-    return node.meshOptions;
-}
+        menuEl = document.createElement('div');
+        menuEl.id = 'hud-node-context-menu';
+        menuEl.setAttribute('role', 'menu');
+        menuEl.style.cssText = [
+            'position:fixed',
+            'display:none',
+            'z-index:80',
+            'min-width:210px',
+            'padding:6px 0',
+            'background:rgba(4, 16, 22, 0.94)',
+            'border:1px solid rgba(0, 255, 204, 0.35)',
+            'border-radius:4px',
+            'box-shadow:0 10px 26px rgba(0, 0, 0, 0.7)',
+            'color:#e6fffb',
+            'font:13px/1.45 "Courier New", monospace',
+            'user-select:none'
+        ].join(';');
 
-function getEffectiveNodeLayerStates(node, baseLayerStates) {
-    const opts = getNodeMeshOptions(node);
-    const merged = { ...(baseLayerStates || {}) };
-    for (const key of NODE_LAYER_KEYS) {
-        if (typeof opts[key] === 'boolean') {
-            merged[key] = opts[key];
-        }
-    }
-    return merged;
-}
+        submenuEl = document.createElement('div');
+        submenuEl.id = 'hud-node-renderer-submenu';
+        submenuEl.setAttribute('role', 'menu');
+        submenuEl.style.cssText = [
+            'position:fixed',
+            'display:none',
+            'z-index:85',
+            'min-width:230px',
+            'max-height:300px',
+            'overflow-y:auto',
+            'padding:6px 0',
+            'background:rgba(4, 18, 25, 0.97)',
+            'border:1px solid rgba(0, 255, 204, 0.45)',
+            'border-radius:4px',
+            'box-shadow:0 12px 28px rgba(0, 0, 0, 0.78)',
+            'color:#e6fffb',
+            'font:12px/1.4 "Courier New", monospace',
+            'user-select:none'
+        ].join(';');
 
-function getNodeRenderGroup(node) {
-    if (!node || !nodeRenderGroups) return null;
+        document.body.appendChild(menuEl);
+        document.body.appendChild(submenuEl);
 
-    if (typeof nodeRenderGroups.get === 'function') {
-        const candidates = [node.key, node.id, node.nodeId, node.name, node];
-        for (const candidate of candidates) {
-            if (candidate !== undefined && candidate !== null && nodeRenderGroups.has(candidate)) {
-                return nodeRenderGroups.get(candidate);
+        abortCtrl = new AbortController();
+        const { signal } = abortCtrl;
+
+        submenuEl.style.overscrollBehavior = 'contain';
+        submenuEl.addEventListener('wheel', (e) => {
+            e.stopPropagation();
+        }, { passive: true, signal });
+
+        document.addEventListener('pointerdown', (e) => {
+            if (!menuEl || menuEl.style.display === 'none') return;
+            if (menuEl.contains(e.target) || submenuEl?.contains(e.target)) return;
+            hide();
+        }, { signal });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && menuEl && menuEl.style.display !== 'none') {
+                hide();
             }
-        }
+        }, { signal });
+
+        window.addEventListener('wheel', (e) => {
+            if (!menuEl || menuEl.style.display === 'none') return;
+            const target = e.target;
+            if (menuEl.contains(target) || submenuEl?.contains(target)) return;
+            hide();
+        }, { passive: true, signal });
     }
 
-    // Fallback: match by node reference or id across map entries
-    if (typeof nodeRenderGroups.forEach === 'function') {
-        let matched = null;
-        nodeRenderGroups.forEach((group, key) => {
-            if (matched) return;
-            if (
-                key === node ||
-                key === node.key ||
-                key === node.id ||
-                key === node.nodeId ||
-                group?.userData?.node === node ||
-                (node.id && group?.userData?.nodeId === node.id)
-            ) {
-                matched = group;
-            }
-        });
-        return matched;
+    function addDivider(parent) {
+        const div = document.createElement('div');
+        div.style.cssText = 'height:1px;margin:4px 0;background:rgba(0, 255, 204, 0.16);';
+        parent.appendChild(div);
     }
 
-    return null;
-}
-
-function applyNodeVisualOverrides(node) {
-    if (!node) return;
-    const opts = getNodeMeshOptions(node);
-    const group = getNodeRenderGroup(node);
-
-    if (group) {
-        group.visible = opts.meshVisible !== false;
-    }
-
-    if (window.selectedNode === node && typeof updateProvenanceWindow === 'function') {
-        updateProvenanceWindow(node);
-    }
-
-    if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
-        window.broadcastHUDStateToBuilder(window.nodes);
-    }
-}
-
-function clampContextMenuPosition(menu, clientX, clientY, margin = 8) {
-    const rect = menu.getBoundingClientRect();
-    const menuWidth = rect.width || menu.offsetWidth || 180;
-    const menuHeight = rect.height || menu.offsetHeight || 260;
-
-    const maxLeft = Math.max(margin, window.innerWidth - menuWidth - margin);
-    const maxTop = Math.max(margin, window.innerHeight - menuHeight - margin);
-
-    const clampedLeft = Math.min(Math.max(margin, clientX), maxLeft);
-    const clampedTop = Math.min(Math.max(margin, clientY), maxTop);
-
-    menu.style.left = `${Math.round(clampedLeft)}px`;
-    menu.style.top = `${Math.round(clampedTop)}px`;
-}
-
-function openNodeContextMenu(node, clientX, clientY) {
-    const menu = ensureNodeContextMenu();
-    const opts = getNodeMeshOptions(node);
-    const isPinned = Boolean(node && (node.isPinned || node.pinned || node.fixed));
-    const nodeId = node.id || node.name || 'Node';
-
-    menu.innerHTML = '';
-
-    const header = document.createElement('div');
-    header.textContent = nodeId;
-    header.style.cssText = 'padding:4px 8px;opacity:0.75;border-bottom:1px solid rgba(148,163,184,0.2);margin-bottom:3px;font-weight:700;';
-    menu.appendChild(header);
-
-    const addAction = (label, onClick) => {
+    function addActionItem(parent, text, onClick, { active = false, onHover = null } = {}) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = label;
+        btn.setAttribute('role', 'menuitem');
+        btn.textContent = text;
         btn.style.cssText = [
-            'display:block', 'width:100%', 'text-align:left', 'padding:5px 8px',
-            'border:0', 'border-radius:3px', 'background:transparent',
-            'color:inherit', 'font:inherit', 'cursor:pointer'
+            'display:flex',
+            'align-items:center',
+            'justify-content:space-between',
+            'width:100%',
+            'padding:5px 14px',
+            'border:0',
+            'background:transparent',
+            `color:${active ? '#00ffcc' : '#e6fffb'}`,
+            'font:inherit',
+            'text-align:left',
+            'cursor:pointer'
         ].join(';');
-        btn.addEventListener('mouseenter', () => { btn.style.background = 'rgba(0,255,204,0.14)'; });
-        btn.addEventListener('mouseleave', () => { btn.style.background = 'transparent'; });
-        btn.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            hideNodeContextMenu();
-            onClick();
-        });
-        menu.appendChild(btn);
-    };
 
-    const addLayerToggle = (label, key, defaultVal = true) => {
-        const current = typeof opts[key] === 'boolean' ? opts[key] : defaultVal;
-        addAction(`${label}: ${current ? 'On' : 'Off'}`, () => {
-            opts[key] = !current;
-            applyNodeVisualOverrides(node);
+        btn.addEventListener('pointerenter', () => {
+            btn.style.background = 'rgba(0, 255, 204, 0.14)';
+            if (typeof onHover === 'function') onHover(btn);
         });
-    };
+        btn.addEventListener('pointerleave', () => {
+            btn.style.background = 'transparent';
+        });
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onClick(e, btn);
+        });
 
-    addAction(isPinned ? 'Unpin Node' : 'Pin Node', () => {
-        const nextPinned = !isPinned;
-        if (typeof setNodePinnedState === 'function') {
-            setNodePinnedState(node, nextPinned);
-        } else if (node) {
+        parent.appendChild(btn);
+        return btn;
+    }
+
+    let submenuHoverTimer = null;
+    function clearSubmenuHoverTimer() {
+        if (submenuHoverTimer) {
+            clearTimeout(submenuHoverTimer);
+            submenuHoverTimer = null;
+        }
+    }
+
+    function closeSubmenu() {
+        if (!submenuEl) return;
+        submenuEl.style.display = 'none';
+        submenuEl.innerHTML = '';
+        clearSubmenuHoverTimer();
+    }
+
+    function openRendererSubmenu(anchorBtn) {
+        if (!submenuEl || !activeNode) return;
+        closeSubmenu();
+
+        const currentOverride = activeNode._rendererOverride || '';
+        const title = document.createElement('div');
+        title.textContent = 'Assign Node Renderer';
+        title.style.cssText = 'padding:4px 14px 6px;color:#00ffcc;font-weight:bold;border-bottom:1px solid rgba(0,255,204,0.16);';
+        submenuEl.appendChild(title);
+
+        addActionItem(submenuEl, !currentOverride ? '• Auto (Default)' : 'Auto (Default)', () => {
+            activeNode._rendererOverride = '';
+            applyStagedRendererAssignment(activeNode, '', { skipSyncDeck: true });
+            if (typeof stagedHooks.onAssignRenderer === 'function') {
+                stagedHooks.onAssignRenderer(activeNode, activeKey, '');
+            }
+            if (typeof stagedHooks.onSyncDeck === 'function') {
+                stagedHooks.onSyncDeck(activeNode, activeKey, 'assign-renderer');
+            }
+            open(lastAnchor.x, lastAnchor.y, activeNode, activeKey);
+        }, { active: !currentOverride });
+
+        // Populated in Stage 4 with catalog/factory entries; safe placeholder until Stage 4
+        const selectRendererKey = (nextKey) => {
+            activeNode.isPinned = false;
+            if ('pinned' in activeNode) activeNode.pinned = false;
+            if ('fixed' in activeNode) activeNode.fixed = false;
+
+            activeNode._rendererOverride = nextKey || '';
+            if (typeof stagedHooks.onAssignRenderer === 'function') {
+                stagedHooks.onAssignRenderer(activeNode, activeKey, nextKey || '');
+            }
+            if (typeof stagedHooks.onSyncDeck === 'function') {
+                stagedHooks.onSyncDeck(activeNode, activeKey, 'assign-renderer');
+            }
+            hide();
+        };
+
+        const renderGroupItems = (groupLabel, items) => {
+            submenuEl.innerHTML = '';
+            submenuEl.appendChild(title);
+
+            addActionItem(submenuEl, '← Back to Categories', () => {
+                openRendererSubmenu(anchorBtn);
+            });
+
+            const grpHeader = document.createElement('div');
+            grpHeader.textContent = groupLabel;
+            grpHeader.style.cssText = 'padding:4px 14px 4px;color:#88ffcc;font-size:11px;opacity:0.85;';
+            submenuEl.appendChild(grpHeader);
+
+            for (const item of items) {
+                const itemKey = item.key ?? item.value ?? '';
+                const isSel = currentOverride === itemKey;
+                addActionItem(
+                    submenuEl,
+                    `${isSel ? '• ' : ''}${item.label}`,
+                    () => selectRendererKey(itemKey),
+                    { active: isSel }
+                );
+            }
+        };
+
+        const grouped = typeof stagedHooks.getRendererSubmenus === 'function'
+            ? stagedHooks.getRendererSubmenus(activeNode, activeKey)
+            : null;
+
+        if (grouped && Array.isArray(grouped.groups)) {
+            for (const topItem of (grouped.topItems || [])) {
+                const topKey = topItem.key ?? topItem.value ?? '';
+                if (topKey === '') continue; // 'Auto (Default)' is already added at line 2709
+                const isSel = currentOverride === topKey;
+                addActionItem(
+                    submenuEl,
+                    `${isSel ? '• ' : ''}${topItem.label}`,
+                    () => selectRendererKey(topKey),
+                    { active: isSel }
+                );
+            }
+
+            for (const grp of grouped.groups) {
+                const grpItems = (grp.items || []).map((it) => ({
+                    ...it,
+                    key: it.key ?? it.value ?? ''
+                }));
+                const hasActive = grpItems.some((it) => it.key === currentOverride);
+
+                addActionItem(
+                    submenuEl,
+                    `${hasActive ? '• ' : ''}${grp.label} ▸`,
+                    () => {
+                        clearSubmenuHoverTimer();
+                        renderGroupItems(grp.label, grpItems);
+                    },
+                    { active: hasActive }
+                );
+            }
+        } else if (typeof stagedHooks.getRendererChoices === 'function') {
+            const choices = stagedHooks.getRendererChoices(activeNode, activeKey) || [];
+            for (const choice of choices) {
+                const choiceKey = choice.key ?? choice.value ?? '';
+                const isSel = currentOverride === choiceKey;
+                addActionItem(
+                    submenuEl,
+                    `${isSel ? '• ' : ''}${choice.label}`,
+                    () => selectRendererKey(choiceKey),
+                    { active: isSel }
+                );
+            }
+        }
+
+        submenuEl.style.display = 'block';
+        const anchorRect = anchorBtn.getBoundingClientRect();
+        const subRect = submenuEl.getBoundingClientRect();
+        const pad = 8;
+        let left = anchorRect.right + 4;
+        if (left + subRect.width > window.innerWidth - pad) {
+            left = Math.max(pad, anchorRect.left - subRect.width - 4);
+        }
+        const top = Math.max(pad, Math.min(window.innerHeight - subRect.height - pad, anchorRect.top));
+        submenuEl.style.left = `${Math.round(left)}px`;
+        submenuEl.style.top = `${Math.round(top)}px`;
+    }
+
+    function open(clientX, clientY, node, key) {
+        if (!node) return;
+        ensureDom();
+        closeSubmenu();
+
+        activeNode = node;
+        activeKey = key || getUniformNodeLabel(node, 0);
+        lastAnchor = { x: clientX, y: clientY };
+        window.selectedNode = node;
+
+        const overrides = ensureOverrides(node);
+        const isPinned = Boolean(node.isPinned || node.pinned || node.fixed);
+
+        menuEl.innerHTML = '';
+
+        const header = document.createElement('div');
+        header.textContent = activeKey;
+        header.style.cssText = 'padding:4px 14px 6px;font-weight:bold;color:#ffffff;border-bottom:1px solid rgba(0,255,204,0.22);margin-bottom:4px;';
+        menuEl.appendChild(header);
+
+        addActionItem(menuEl, isPinned ? 'Unpin Node' : 'Pin Node', () => {
+            const nextPinned = !isPinned;
             node.isPinned = nextPinned;
-            node.pinned = nextPinned;
-            node.fixed = nextPinned;
+            if ('pinned' in node) node.pinned = nextPinned;
+            if ('fixed' in node) node.fixed = nextPinned;
+            if (typeof stagedHooks.onSyncDeck === 'function') {
+                stagedHooks.onSyncDeck(node, activeKey, nextPinned ? 'pin' : 'unpin');
+            }
+            open(lastAnchor.x, lastAnchor.y, node, activeKey);
+        });
+
+        addActionItem(menuEl, 'Provenance', () => {
+            if (typeof stagedHooks.onOpenProvenance === 'function') {
+                stagedHooks.onOpenProvenance(node, activeKey);
+            }
+            hide();
+        });
+
+        addActionItem(menuEl, 'Assign Node Renderer ▸', (_e, btn) => {
+            openRendererSubmenu(btn);
+        }, {
+            active: Boolean(node._rendererOverride),
+            onHover: (btn) => openRendererSubmenu(btn)
+        });
+
+        for (const [prop, label] of NODE_MENU_LAYER_DEFS) {
+            const isOn = Boolean(overrides[prop]);
+            addActionItem(menuEl, `${label}: ${isOn ? 'On' : 'Off'}`, () => {
+                overrides[prop] = !isOn;
+                if (typeof stagedHooks.onSyncDeck === 'function') {
+                    stagedHooks.onSyncDeck(node, activeKey, `layer:${prop}`);
+                }
+                open(lastAnchor.x, lastAnchor.y, node, activeKey);
+            }, { active: isOn });
         }
 
-        if (typeof window.hudPhysicsStep === 'function') {
-            window.hudPhysicsStep({ reason: 'pin-toggle', node });
+        addDivider(menuEl);
+
+        addActionItem(menuEl, 'Reset Node Overrides', () => {
+            node._nodeMenuOverrides = getDefaultOverrides();
+            node._rendererOverride = '';
+            applyStagedRendererAssignment(node, '', { skipSyncDeck: true });
+            if (typeof stagedHooks.onAssignRenderer === 'function') {
+                stagedHooks.onAssignRenderer(node, activeKey, '');
+            }
+            if (typeof stagedHooks.onSyncDeck === 'function') {
+                stagedHooks.onSyncDeck(node, activeKey, 'reset-overrides');
+            }
+            hide();
+        });
+
+        menuEl.style.display = 'block';
+        const rect = menuEl.getBoundingClientRect();
+        const pad = 8;
+        const x = Math.max(pad, Math.min(window.innerWidth - rect.width - pad, clientX));
+        const y = Math.max(pad, Math.min(window.innerHeight - rect.height - pad, clientY));
+        menuEl.style.left = `${Math.round(x)}px`;
+        menuEl.style.top = `${Math.round(y)}px`;
+    }
+
+    function hide() {
+        closeSubmenu();
+        if (menuEl) menuEl.style.display = 'none';
+        activeNode = null;
+        activeKey = null;
+    }
+
+    function dispose() {
+        hide();
+        if (abortCtrl) {
+            abortCtrl.abort();
+            abortCtrl = null;
         }
-        if (typeof broadcastNodePinState === 'function') {
-            broadcastNodePinState(node, nextPinned);
-        }
-        // [UPDATE] Use hideNodeContextMenu() defined in hud_render_2.js
-        hideNodeContextMenu();
-    });
+        if (submenuEl?.parentNode) submenuEl.parentNode.removeChild(submenuEl);
+        if (menuEl?.parentNode) menuEl.parentNode.removeChild(menuEl);
+        submenuEl = null;
+        menuEl = null;
+    }
 
-    addAction(window.selectedNode === node ? 'Close Provenance' : 'Provenance', () => {
-        if (window.selectedNode === node) {
-            clearSelectionHUD();
-        } else {
-            selectNodeHUD(node);
-        }
-    });
-
-    addAction(`Mesh Visible: ${opts.meshVisible !== false ? 'On' : 'Off'}`, () => {
-        opts.meshVisible = opts.meshVisible === false;
-        applyNodeVisualOverrides(node);
-    });
-
-    addLayerToggle('Sub Model', 'subModels', true);
-    addLayerToggle('Ghost Mesh', 'ghostMesh', true);
-    addLayerToggle('Tensors', 'tensors', true);
-    addLayerToggle('Surface Mesh', 'surfaceMesh', true);
-    addLayerToggle('Tethers', 'tethers', true);
-    addLayerToggle('Ref Shells', 'referenceShells', false);
-
-    addAction('Reset Node Overrides', () => {
-        node.meshOptions = { meshVisible: true };
-        applyNodeVisualOverrides(node);
-    });
-
-    // Show first so getBoundingClientRect() reflects the populated menu height/width
-    menu.style.left = `${clientX}px`;
-    menu.style.top = `${clientY}px`;
-    menu.style.display = 'block';
-    clampContextMenuPosition(menu, clientX, clientY, 8);
+    return {
+        open,
+        hide,
+        dispose,
+        ensureOverrides,
+        stagedHooks
+    };
 }
 
-function attachMainCanvasEvents(canvas) {
-    if (!canvas) return;
+/**
+ * Builds a new Three.js group with a WITIWYG override renderer attached.
+ * Called when switching node renderers via context menu.
+ * This function creates the override group and properly syncs it with the animation loop.
+ */
+function buildOverrideRendererGroup(node, rendererKey, spec, renderGroup, nodeKey) {
+    if (!node || !renderGroup || !spec || !spec.Renderer) {
+        return null;
+    }
 
-    canvas.style.touchAction = 'none';
-
-    const dragPlane = new THREE.Plane();
-    const dragIntersectPoint = new THREE.Vector3();
-
-    let dragNode = null;
-    let pointerDownPos = null;
-    let didDragNode = false;
-
-    const getWorldScale = () => {
-        const s = window.hudConfig?.worldScale;
-        return typeof s === 'number' && Number.isFinite(s) && s > 0 ? s : 1;
-    };
-
-    const getNodeCoords = (node) => {
-        const scale = getWorldScale();
-        const x = (node.position ? node.position.x : (node.x ?? 0)) * scale;
-        const y = (node.position ? node.position.y : (node.y ?? 0)) * scale;
-        const z = (node.position ? node.position.z : (node.z ?? 0)) * scale;
-        return { x, y, z, scale };
-    };
-
-    const setNodeWorldPosition = (node, worldX, worldZ) => {
-        const scale = getWorldScale();
-        const localX = worldX / scale;
-        const localZ = worldZ / scale;
-
-        if ('x' in node || typeof node.x === 'number') node.x = localX;
-        if ('z' in node || typeof node.z === 'number') node.z = localZ;
-
-        if (node.position && typeof node.position.set === 'function') {
-            const currentY = typeof node.y === 'number' ? node.y : node.position.y;
-            node.position.set(localX, currentY, localZ);
+    // First, clean up any existing witiwyg children from this renderGroup that match our key
+    // This prevents duplicate groups when syncWitiwygRendererForNode is called
+    for (const child of [...renderGroup.children]) {
+        if (typeof child?.name === 'string' && child.name.startsWith('witiwyg-')) {
+            // Remove any existing witiwyg group for this renderer
+            renderGroup.remove(child);
+            disposeGroupResources(child);
         }
+    }
 
-        const renderGroup = getNodeRenderGroup(node);
-        if (renderGroup && renderGroup.position) {
-            renderGroup.position.x = worldX;
-            renderGroup.position.z = worldZ;
+    // Create a new group for the override renderer
+    const overrideGroup = new THREE.Group();
+    overrideGroup.name = `witiwyg-${rendererKey}`;
+    overrideGroup.visible = true;
+    renderGroup.visible = true;
+
+    // Instantiate the WITIWYG renderer
+    const RendererClass = spec.Renderer;
+    if (typeof RendererClass !== 'function') {
+        console.warn(`[HUD Patch] Invalid Renderer class for key: ${rendererKey}`);
+        return null;
+    }
+
+    const instance = new RendererClass(overrideGroup, node);
+    if (typeof instance.init === 'function') {
+        instance.init();
+    } else {
+        if (typeof instance.initLayers === 'function') {
+            instance.initLayers();
         }
-    };
-
-    const projectPointerToDragPlane = (clientX, clientY) => {
-        if (!camera) return null;
-        const rect = canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return null;
-
-        const ndc = new THREE.Vector2(
-            ((clientX - rect.left) / rect.width) * 2 - 1,
-            -((clientY - rect.top) / rect.height) * 2 + 1
-        );
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(ndc, camera);
-
-        const hit = raycaster.ray.intersectPlane(dragPlane, dragIntersectPoint);
-        return hit ? hit.clone() : null;
-    };
-
-    const endDrag = (event) => {
-        if (dragNode && didDragNode) {
-            const movingNode = dragNode;
-            movingNode.vx = 0;
-            movingNode.vy = 0;
-            movingNode.vz = 0;
-            if (movingNode.velocity && typeof movingNode.velocity === 'object') {
-                movingNode.velocity.x = 0;
-                movingNode.velocity.y = 0;
-                movingNode.velocity.z = 0;
-            }
-
-            if (window.selectedNode === movingNode) {
-                updateProvenanceWindow(movingNode);
-            }
-            if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
-                window.broadcastHUDStateToBuilder(window.nodes);
-            }
+        if (typeof instance.applyLiveProperties === 'function') {
+            instance.applyLiveProperties(node);
         }
+    }
 
-        if (event && typeof event.pointerId === 'number') {
-            try {
-                if (canvas.hasPointerCapture?.(event.pointerId)) {
-                    canvas.releasePointerCapture(event.pointerId);
-                }
-            } catch (error) { /* synthetic pointer */ }
-        }
+    // Add the group to the renderGroup
+    renderGroup.add(overrideGroup);
 
-        dragNode = null;
-        pointerDownPos = null;
-        didDragNode = false;
-        canvas.style.cursor = 'default';
-    };
-
-    canvas.addEventListener('contextmenu', (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const node = pickNodeAt(event.clientX, event.clientY, canvas);
-        if (!node) {
-            hideNodeContextMenu();
-            clearSelectionHUD();
-            return;
-        }
-
-        openNodeContextMenu(node, event.clientX, event.clientY);
+    // Track the instance for animation updates
+    // We store with the nodeKey so the animation loop can find the correct base group
+    nodeWitiwygRenderers.set(nodeKey, {
+        key: rendererKey,
+        group: overrideGroup,
+        instance: instance
     });
 
-    canvas.addEventListener('pointerdown', (event) => {
-        // Right-click is handled via contextmenu / button 2; ignore here
-        if (event.button === 2) return;
-        if (event.button !== 0) return;
+    return overrideGroup;
+}
 
-        hideNodeContextMenu();
+function swapNodeRendererRuntime(node, nextKey, { catalog, stagedHooks, activeKey, skipHookEcho = false } = {}) {
+    if (!node) return;
+    const prevOverride = node._rendererOverride || '';
+    const normalized = typeof nextKey === 'string' ? nextKey.trim() : '';
 
-        const node = pickNodeAt(event.clientX, event.clientY, canvas);
-        if (!node) {
-            clearSelectionHUD();
-            pointerDownPos = null;
-            didDragNode = false;
-            return;
+    // Resolve the node key the same way applyStagedRendererAssignment does
+    const visibleNodes = typeof getVisibleNodes === 'function' ? getVisibleNodes() : [];
+    const idx = visibleNodes.indexOf(node);
+    const nodeKey =
+        activeKey ??
+        node.id ??
+        node.name ??
+        node.key ??
+        node.data?.id ??
+        (idx >= 0 ? `node-${idx}` : null) ??
+        null;
+
+    // Record the override on the node (updateNodes consults this every frame)
+    if (normalized) {
+        node._rendererOverride = normalized;
+    } else {
+        delete node._rendererOverride;
+    }
+
+    // Route ALL selections (override or default) through applyStagedRendererAssignment.
+    // That is the proven working path: it resolves the spec from the catalog, purges
+    // stale witiwyg groups, instantiates the new renderer via
+    // syncWitiwygRendererForNode, hides the base subatomic visuals, and wires the
+    // registry entry the animation loop uses. This is the same code path that the
+    // "Auto (Default)" menu item uses, which successfully rebuilt renderers in testing.
+    applyStagedRendererAssignment(node, normalized, { skipSyncDeck: true, activeKey: nodeKey });
+
+    if (!skipHookEcho && typeof stagedHooks?.onAssignRenderer === 'function') {
+        stagedHooks.onAssignRenderer(node, nodeKey, normalized);
+    }
+    if (typeof stagedHooks?.onSyncDeck === 'function') {
+        stagedHooks.onSyncDeck(node, nodeKey, 'assign-renderer');
+    }
+
+    return { prevOverride, nextOverride: normalized };
+}
+
+const nodeContextMenu = createNodeContextMenuController();
+nodeContextMenu.stagedHooks.onAssignRenderer = (node, activeKey, nextKey) => {
+    const catalog =
+        (typeof WITIWYG_RENDERER_CATALOG !== 'undefined' ? WITIWYG_RENDERER_CATALOG : null) ||
+        window.__WITIWYG_RENDERER_CATALOG ||
+        window.WITIWYG_RENDERER_CATALOG ||
+        {};
+
+    return swapNodeRendererRuntime(node, nextKey, {
+        catalog,
+        stagedHooks: nodeContextMenu.stagedHooks,
+        activeKey,
+        skipHookEcho: true // avoid re-entering onAssignRenderer if called from inside the hook
+    });
+};
+
+// =============================================================================
+// Stage 2: Deck Sync Hook for Node Overrides & Pin State
+// -----------------------------------------------------------------------------
+// Connects nodeContextMenu mutations (pin/unpin, layer toggles, renderer
+// override, reset) to window.broadcastHUDStateToBuilder and a DOM event
+// without mutating stored JSON schemas or forcing default node pinning.
+// =============================================================================
+function syncNodeOverrideToDeck(node, key, reason = 'update') {
+    if (!node || typeof node !== 'object') return;
+
+    const overrides = nodeContextMenu.ensureOverrides(node);
+    const isPinned = Boolean(node.isPinned || node.pinned || node.fixed);
+    const rendererOverride = typeof node._rendererOverride === 'string' ? node._rendererOverride : '';
+    const nodesSnapshot = Array.isArray(window.nodes) ? window.nodes : [node];
+
+    if (typeof window.broadcastHUDStateToBuilder === 'function') {
+        try {
+            window.broadcastHUDStateToBuilder(nodesSnapshot);
+        } catch (err) {
+            console.warn('[HUD Deck Sync] broadcastHUDStateToBuilder error:', err);
+        }
+    }
+
+    window.dispatchEvent(new CustomEvent('hud:node-override-sync', {
+        detail: {
+            reason,
+            node,
+            nodeId: key || node.id || node.data?.id || null,
+            isPinned,
+            rendererOverride,
+            overrides: { ...overrides },
+            nodes: nodesSnapshot
+        }
+    }));
+}
+
+nodeContextMenu.stagedHooks.onSyncDeck = (node, key, reason) => {
+    syncNodeOverrideToDeck(node, key, reason);
+};
+
+// =============================================================================
+// Stage 3: Per-Node Layer Flag Audit & Override Hook for updateNodes
+// -----------------------------------------------------------------------------
+// Maps the 7 context menu layer flags onto effective per-node layer states and
+// applies visibility cleanly to renderGroup / sub-objects without mutating
+// global frame defaults for other nodes.
+// =============================================================================
+function setNodeInstanceVisibilityAtIndex(node, instanceIndex, visible) {
+    if (!node || !nodeMesh || typeof instanceIndex !== 'number' || instanceIndex < 0 || instanceIndex >= nodeMesh.count) {
+        return;
+    }
+
+    if (!visible) {
+        if (!node._savedInstanceMatrix) {
+            node._savedInstanceMatrix = new THREE.Matrix4();
+            nodeMesh.getMatrixAt(instanceIndex, node._savedInstanceMatrix);
+        }
+        nodeMesh.setMatrixAt(instanceIndex, new THREE.Matrix4().makeScale(0, 0, 0));
+        nodeMesh.instanceMatrix.needsUpdate = true;
+    } else if (node._savedInstanceMatrix) {
+        nodeMesh.setMatrixAt(instanceIndex, node._savedInstanceMatrix);
+        nodeMesh.instanceMatrix.needsUpdate = true;
+        delete node._savedInstanceMatrix;
+    }
+}
+
+function applyNodeMenuLayerOverrides(node, renderGroup, baseLayerStates, _spec, instanceIndex = -1) {
+    const overrides = nodeContextMenu.ensureOverrides(node);
+
+    const meshVisible = overrides.meshVisible !== false;
+    const subModelVisible = overrides.subModel !== false;
+    const ghostMeshVisible = overrides.ghostMesh !== false;
+    const tensorsVisible = overrides.tensors !== false;
+    const surfaceMeshVisible = overrides.surfaceMesh !== false;
+    const tethersVisible = overrides.tethers !== false;
+    const refShellsVisible = overrides.refShells === true;
+
+    const effectiveStates = {
+        ...(baseLayerStates || {}),
+        meshVisible,
+        subModel: subModelVisible,
+        subModels: subModelVisible,
+        ghostMesh: ghostMeshVisible,
+        tensors: tensorsVisible,
+        surfaceMesh: surfaceMeshVisible,
+        tethers: tethersVisible,
+        refShells: refShellsVisible,
+        referenceShells: refShellsVisible
+    };
+
+    const nodeKey = node?.id || node?.key || node?.data?.id || null;
+    const witiwyg = nodeKey && window.__nodeWitiwygRenderers?.get
+        ? window.__nodeWitiwygRenderers.get(nodeKey)
+        : null;
+    const sub = renderGroup?.userData?.subatomicRenderer || null;
+    const hasOverride = Boolean(
+        node?._rendererOverride || renderGroup?.userData?.rendererOverride
+    );
+    const hideBaseSubatomic = Boolean(
+        renderGroup?.userData?._baseSubatomicHidden ||
+        hasOverride
+    );
+
+    if (renderGroup) {
+        renderGroup.visible = true;
+
+        if (sub) {
+            const subGroupIsShared = sub.group === renderGroup; // legacy factory renderers alias their group to the render group
+            if (sub.group && !subGroupIsShared) sub.group.visible = subModelVisible;
+            if (sub.mesh) sub.mesh.visible = meshVisible && subModelVisible;
+            if (sub.subModelGroup) sub.subModelGroup.visible = subModelVisible;
+            if (Array.isArray(sub.quarks)) {
+                sub.quarks.forEach((q) => {
+                    if (q) q.visible = subModelVisible;
+                });
+            }
+            if (sub.surfaceMesh) sub.surfaceMesh.visible = surfaceMeshVisible && subModelVisible;
+            if (sub.bag) sub.bag.visible = surfaceMeshVisible && subModelVisible;
+            if (sub.ghostCloud) sub.ghostCloud.visible = ghostMeshVisible && subModelVisible;
+            if (sub.fluxLines) sub.fluxLines.visible = ghostMeshVisible && subModelVisible;
+            if (sub.tensorLines) sub.tensorLines.visible = tensorsVisible && subModelVisible;
+
+            if (hideBaseSubatomic) {
+                if (sub.group && !subGroupIsShared) sub.group.visible = false;
+                if (sub.mesh) sub.mesh.visible = false;
+                if (sub.surfaceMesh) sub.surfaceMesh.visible = false;
+                if (sub.bag) sub.bag.visible = false;
+                if (sub.ghostCloud) sub.ghostCloud.visible = false;
+                if (sub.fluxLines) sub.fluxLines.visible = false;
+                if (sub.tensorLines) sub.tensorLines.visible = false;
+                if (Array.isArray(sub.quarks)) {
+                    sub.quarks.forEach((q) => { if (q) q.visible = false; });
+                }
+            }
         }
 
-        if (isNodePinned(node)) {
-            selectNodeHUD(node);
-            pointerDownPos = null;
-            didDragNode = false;
-            dragNode = null;
-            return;
+        renderGroup.traverse((child) => {
+            if (child === renderGroup) return;
+
+            let inWitiwyg = false;
+            let ancestor = child;
+            while (ancestor && ancestor !== renderGroup) {
+                if (typeof ancestor.name === 'string' && ancestor.name.startsWith('witiwyg-')) {
+                    inWitiwyg = true;
+                    break;
+                }
+                ancestor = ancestor.parent;
+            }
+
+            if (inWitiwyg) {
+                // Always show the override renderer - the mesh/subModel toggles are
+                // meant for base sub-model parts, not for overriding the whole visual.
+                child.visible = true;
+                return;
+            }
+
+            const layerTag = String(child.userData?.layer || '').toLowerCase();
+            const n = String(child.name || '').toLowerCase();
+            const match = (token) => layerTag.includes(token) || n.includes(token);
+
+            if (match('ghost')) child.visible = ghostMeshVisible && subModelVisible && !hideBaseSubatomic;
+            else if (match('tensor')) child.visible = tensorsVisible && subModelVisible && !hideBaseSubatomic;
+            else if (match('surface')) child.visible = surfaceMeshVisible && subModelVisible && !hideBaseSubatomic;
+            else if (match('tether')) child.visible = tethersVisible && subModelVisible && !hideBaseSubatomic;
+            else if (match('shell') || match('ref')) child.visible = refShellsVisible;
+            else if (match('submodel') || match('sub_model')) child.visible = subModelVisible && !hideBaseSubatomic;
+            else if (hideBaseSubatomic && child.userData?._isBaseSubatomic) {
+                child.visible = false;
+            }
+        });
+    }
+
+    if (
+        typeof nodeMesh !== 'undefined' &&
+        nodeMesh &&
+        typeof instanceIndex === 'number' &&
+        instanceIndex >= 0 &&
+        instanceIndex < nodeMesh.count
+    ) {
+        if (!meshVisible) {
+            if (!node._savedMeshMatrix) {
+                node._savedMeshMatrix = new THREE.Matrix4();
+                nodeMesh.getMatrixAt(instanceIndex, node._savedMeshMatrix);
+            }
+            nodeMesh.setMatrixAt(instanceIndex, new THREE.Matrix4().makeScale(0, 0, 0));
+            nodeMesh.instanceMatrix.needsUpdate = true;
+        } else if (node._savedMeshMatrix) {
+            nodeMesh.setMatrixAt(instanceIndex, node._savedMeshMatrix);
+            nodeMesh.instanceMatrix.needsUpdate = true;
+            delete node._savedMeshMatrix;
+        }
+    }
+
+    return effectiveStates;
+}
+
+// =============================================================================
+// Stage 4: Assign Node Renderer Submenu Hooks (Catalog + Identity Aware)
+// -----------------------------------------------------------------------------
+// Builds choices from WITIWYG_RENDERER_CATALOG and applies per-node
+// _rendererOverride selections non-destructively without altering JSON schemas.
+// =============================================================================
+function formatCatalogRendererLabel(key, entry) {
+    const aliases = Array.isArray(entry?.aliases) ? entry.aliases : [];
+    const descriptive = aliases.find((a) => typeof a === 'string' && (a.includes(' ') || a.includes('(') || a.includes('/')));
+    return `${descriptive || aliases[0] || key} (${key})`;
+}
+
+function getStagedRendererChoices(node) {
+    const choices = [
+        { value: '', label: 'Default (Auto-Resolved)' }
+    ];
+
+    if (typeof WITIWYG_RENDERER_CATALOG === 'object' && WITIWYG_RENDERER_CATALOG) {
+        for (const [key, entry] of Object.entries(WITIWYG_RENDERER_CATALOG)) {
+            choices.push({
+                value: key,
+                label: formatCatalogRendererLabel(key, entry)
+            });
+        }
+    }
+
+    choices.push({
+        value: 'observer_unclassified',
+        label: 'Observer Unclassified (observer_unclassified)'
+    });
+
+    if (node && typeof node._rendererOverride === 'string' && node._rendererOverride) {
+        const active = node._rendererOverride;
+        if (!choices.some((c) => c.value === active)) {
+            choices.push({ value: active, label: `${active} (Active Override)` });
+        }
+    }
+
+    return choices;
+}
+
+function applyStagedRendererAssignment(node, rendererKey, { skipSyncDeck = false, activeKey = null } = {}) {
+    if (!node || typeof node !== 'object') return;
+
+    const normalized = typeof rendererKey === 'string' ? rendererKey.trim() : '';
+    if (normalized) {
+        node._rendererOverride = normalized;
+    } else {
+        delete node._rendererOverride;
+    }
+
+    const visibleNodes = typeof getVisibleNodes === 'function' ? getVisibleNodes() : [];
+    const idx = visibleNodes.indexOf(node);
+    // FIX: Use activeKey first if provided (matches swapNodeRendererRuntime's key calculation)
+    const nodeKey =
+        activeKey ??
+        node.id ??
+        node.name ??
+        node.key ??
+        node.data?.id ??
+        (idx >= 0 ? `node-${idx}` : null) ??
+        null;
+
+    const groupMap = window.__nodeRenderGroups || nodeRenderGroups;
+    const regMap = window.__nodeWitiwygRenderers || nodeWitiwygRenderers;
+    const candidateKeys = [
+        nodeKey,
+        node.id,
+        node.name,
+        node.key,
+        node.data?.id,
+        idx >= 0 ? `node-${idx}` : null
+    ].filter(Boolean);
+
+    let resolvedKey = null;
+    let renderGroup = null;
+
+    if (groupMap?.get) {
+        for (const k of candidateKeys) {
+            const g = groupMap.get(k);
+            if (g) {
+                resolvedKey = k;
+                renderGroup = g;
+                break;
+            }
+        }
+        if (!renderGroup && typeof groupMap.entries === 'function') {
+            for (const [k, g] of groupMap.entries()) {
+                if (g?.userData?.node === node || (node.id && g?.userData?.nodeId === node.id)) {
+                    resolvedKey = k;
+                    renderGroup = g;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (renderGroup) {
+        const registryKey = resolvedKey || nodeKey || String(node.id || node.name || idx);
+        renderGroup.userData = renderGroup.userData || {};
+        renderGroup.userData.node = node;
+        if (node.id) renderGroup.userData.nodeId = node.id;
+
+        if (normalized) {
+            renderGroup.userData.rendererOverride = normalized;
+        } else {
+            delete renderGroup.userData.rendererOverride;
         }
 
-        pointerDownPos = { x: event.clientX, y: event.clientY };
-        didDragNode = false;
-        dragNode = node;
+        const isCore = Boolean(node.tier === 'BULK_CORE' || node.isCore);
+        if (!renderGroup.userData.subatomicRenderer && typeof subatomicFactory?.attachRenderer === 'function') {
+            const qftType = typeof getFallbackQftType === 'function'
+                ? getFallbackQftType(node, isCore)
+                : 'QUARK_TRIAD';
+            subatomicFactory.attachRenderer(renderGroup, qftType);
+        }
 
-        const { y: worldY } = getNodeCoords(node);
-        dragPlane.setFromNormalAndCoplanarPoint(
-            new THREE.Vector3(0, 1, 0),
-            new THREE.Vector3(0, worldY, 0)
-        );
+        const subRenderer = renderGroup.userData?.subatomicRenderer || null;
+        const subGroup = subRenderer?.group || null;
+        const setBaseSubatomicVisible = (visible) => {
+            renderGroup.userData._baseSubatomicHidden = !visible;
+            if (subRenderer) {
+                if (subGroup && subGroup !== renderGroup) subGroup.visible = visible;
+                if (subRenderer.mesh) subRenderer.mesh.visible = visible;
+                if (subRenderer.surfaceMesh) subRenderer.surfaceMesh.visible = visible;
+                if (subRenderer.bag) subRenderer.bag.visible = visible;
+                if (subRenderer.ghostCloud) subRenderer.ghostCloud.visible = visible;
+                if (subRenderer.fluxLines) subRenderer.fluxLines.visible = visible;
+                if (subRenderer.tensorLines) subRenderer.tensorLines.visible = visible;
+                if (Array.isArray(subRenderer.quarks)) {
+                    subRenderer.quarks.forEach((q) => { if (q) q.visible = visible; });
+                }
+            }
+            for (const ch of renderGroup.children) {
+                if (typeof ch?.name === 'string' && ch.name.startsWith('witiwyg-')) continue;
+                ch.userData = ch.userData || {};
+                ch.userData._isBaseSubatomic = true;
+                ch.visible = visible;
+            }
+        };
+
+        const purgeStaleWitiwygChildren = (keepName = null, disposeActiveRegistry = false) => {
+            const keysToPurge = Array.from(
+                new Set([
+                    ...(typeof candidateKeys !== 'undefined' && Array.isArray(candidateKeys) ? candidateKeys : []),
+                    registryKey
+                ].filter(Boolean))
+            );
+            if (disposeActiveRegistry && regMap?.get) {
+                for (const k of keysToPurge) {
+                    const prevRec = regMap.get(k);
+                    if (!prevRec) continue;
+                    const shouldDisposeGroup = !keepName || prevRec.group?.name !== keepName;
+                    if (prevRec.group && shouldDisposeGroup) {
+                        prevRec.group.visible = false;
+                        if (prevRec.group.parent) prevRec.group.parent.remove(prevRec.group);
+                        disposeGroupResources(prevRec.group);
+                    }
+                    if (shouldDisposeGroup && typeof prevRec.instance?.dispose === 'function') {
+                        try { prevRec.instance.dispose(); } catch (_) { /* non-fatal */ }
+                    }
+                    if (shouldDisposeGroup && regMap.delete) regMap.delete(k);
+                }
+            }
+            for (const child of [...renderGroup.children]) {
+                if (typeof child?.name !== 'string' || !child.name.startsWith('witiwyg-')) continue;
+                if (keepName && child.name === keepName) continue;
+                child.visible = false;
+                renderGroup.remove(child);
+                disposeGroupResources(child);
+            }
+        };
 
         try {
-            canvas.setPointerCapture?.(event.pointerId);
-        } catch (error) { /* synthetic pointer */ }
+            if (typeof resolveRendererSpec === 'function' && typeof syncWitiwygRendererForNode === 'function') {
+                const candidate = normalized
+                    ? {
+                        ...(node.data || node),
+                        rendererKey: normalized,
+                        presetId: normalized,
+                        templateId: normalized,
+                        pantryId: normalized
+                    }
+                    : node;
+                const catalog =
+                    (typeof WITIWYG_RENDERER_CATALOG !== 'undefined' ? WITIWYG_RENDERER_CATALOG : null) ||
+                    window.__WITIWYG_RENDERER_CATALOG ||
+                    window.WITIWYG_RENDERER_CATALOG ||
+                    {};
+                const rawSpec = resolveRendererSpec(candidate);
+                const catalogEntry = normalized ? catalog[normalized] : null;
 
+                console.log('[RendererSwitch] Debug info:', {
+                    normalized,
+                    rawSpecKey: rawSpec?.key,
+                    rawSpecHasRenderer: !!rawSpec?.Renderer,
+                    rawSpecHasRendererLower: !!rawSpec?.renderer,
+                    catalogEntryKey: catalogEntry?.key,
+                    catalogEntryHasRenderer: !!catalogEntry?.Renderer,
+                    nodeKey,
+                    activeKey
+                });
+
+                // Ensure we have a valid spec with Renderer class
+                let nextSpec = rawSpec;
+                if (!nextSpec?.Renderer && !nextSpec?.renderer && catalogEntry?.Renderer) {
+                    nextSpec = { ...catalogEntry, key: normalized };
+                } else if (!nextSpec?.Renderer && !nextSpec?.renderer) {
+                    console.warn(`[HUD Patch] No Renderer found for key: ${normalized}`, { rawSpec, catalogEntry });
+                    // FALLBACK: Create a basic spec from the catalog entry
+                    if (catalogEntry?.Renderer) {
+                        nextSpec = { ...catalogEntry, key: normalized };
+                    }
+                }
+
+                // Normalize renderer class name (handle both 'Renderer' and 'renderer')
+                if (nextSpec && !nextSpec.Renderer && nextSpec.renderer) {
+                    nextSpec = { ...nextSpec, Renderer: nextSpec.renderer };
+                }
+
+                const targetName = nextSpec?.key ? `witiwyg-${nextSpec.key}` : null;
+                console.log('[RendererSwitch] targetName:', targetName, 'nextSpec:', nextSpec);
+                purgeStaleWitiwygChildren(targetName, true);
+
+                if (!normalized) {
+                    purgeStaleWitiwygChildren(null, true);
+                    setBaseSubatomicVisible(node._nodeMenuOverrides?.subModel !== false);
+                    if (subRenderer?.mesh) {
+                        subRenderer.mesh.visible =
+                            (node._nodeMenuOverrides?.subModel !== false) &&
+                            (node._nodeMenuOverrides?.meshVisible !== false);
+                    }
+                } else {
+                    const instance = syncWitiwygRendererForNode(registryKey, renderGroup, node, nextSpec);
+                    const witiwygGroup =
+                        (targetName && renderGroup.getObjectByName(targetName)) ||
+                        renderGroup.children.find((ch) => typeof ch?.name === 'string' && ch.name.startsWith('witiwyg-')) ||
+                        null;
+
+                    if (instance && witiwygGroup) {
+                        witiwygGroup.visible = true;
+                        if (witiwygGroup.scale.x === 0 && witiwygGroup.scale.y === 0 && witiwygGroup.scale.z === 0) {
+                            witiwygGroup.scale.set(1, 1, 1);
+                        }
+                        setBaseSubatomicVisible(false);
+
+                        if (regMap?.set) {
+                            regMap.set(registryKey, {
+                                key: nextSpec?.key || normalized,
+                                group: witiwygGroup,
+                                instance
+                            });
+                        }
+                        if (typeof instance.stepAnimation === 'function') {
+                            instance.stepAnimation(0.016, simulationTime || 0, node);
+                        }
+                        if (typeof applyNodeMenuLayerOverrides === 'function') {
+                            applyNodeMenuLayerOverrides(
+                                node,
+                                renderGroup,
+                                node._nodeMenuOverrides || {},
+                                nextSpec,
+                                idx
+                            );
+                        }
+                    } else if (subGroup) {
+                        subGroup.visible = node._nodeMenuOverrides?.subModel !== false;
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn('[HUD Stage 4] Renderer re-sync warning:', err);
+        }
+    }
+
+    if (!skipSyncDeck && typeof nodeContextMenu.stagedHooks.onSyncDeck === 'function') {
+        nodeContextMenu.stagedHooks.onSyncDeck(node, nodeKey, 'renderer-override');
+    }
+}
+
+nodeContextMenu.stagedHooks.getRendererChoices = (node) => getStagedRendererChoices(node);
+
+// =============================================================================
+// Stage 4B: 4-Group Sub-Menu Builder for Assign Node Renderer
+// -----------------------------------------------------------------------------
+// Groups the 40 WITIWYG_RENDERER_CATALOG entries into 4 sub-menus so the
+// context menu stays compact without mutating imported JSON schemas.
+// =============================================================================
+const RENDERER_SUBMENU_GROUPS = Object.freeze([
+    {
+        id: 'spacetime_metrics',
+        label: '1. Spacetime Metrics (8)',
+        keys: [
+            'pantry-minkowski',
+            'pantry-schwarzschild',
+            'pantry-kerr',
+            'pantry-flrw',
+            'pantry-btz',
+            'pantry-ads-bulk',
+            'pantry-ds-space',
+            'pantry-reissner-nordstrom'
+        ]
+    },
+    {
+        id: 'gauge_potentials',
+        label: '2. Gauge & Potentials (9)',
+        keys: [
+            'pantry-abelian-u1',
+            'pantry-non-abelian-su2',
+            'pantry-yang-mills-su3',
+            'pantry-higgs-scalar-field',
+            'pantry-correlator',
+            'pantry-chern-simons',
+            'pantry-yang-mills',
+            'pantry-maxwell-cs',
+            'pantry-higgs-potential'
+        ]
+    },
+    {
+        id: 'span_boundaries',
+        label: '3. Span & Boundaries (6)',
+        keys: [
+            'pantry-ads-cft-boundary',
+            'pantry-chern-simons-boundary',
+            'pantry-correlator-span',
+            'pantry-ryu-takayanagi',
+            'pantry-entanglement-wedge',
+            'pantry-modular-hamiltonian'
+        ]
+    },
+    {
+        id: 'particle_presets',
+        label: '4. Particle & Field Presets (17)',
+        keys: [
+            'preset_electron',
+            'preset_muon',
+            'preset_tau',
+            'preset_neutrino',
+            'preset_quark',
+            'preset_quark_triad',
+            'preset_hadron',
+            'preset_photon',
+            'preset_gluon',
+            'preset_w_boson',
+            'preset_z_boson',
+            'preset_higgs_boson',
+            'preset_higgs_condensate',
+            'preset_graviton',
+            'preset_vacuum',
+            'preset_entanglement',
+            'preset_ads_duality'
+        ]
+    }
+]);
+
+function buildGroupedRendererSubmenus(node, catalog) {
+    const effectiveCatalog =
+        catalog ||
+        (typeof WITIWYG_RENDERER_CATALOG !== 'undefined' ? WITIWYG_RENDERER_CATALOG : null) ||
+        window.__WITIWYG_RENDERER_CATALOG ||
+        window.WITIWYG_RENDERER_CATALOG ||
+        {};
+
+    const groups = RENDERER_SUBMENU_GROUPS.map((grp) => ({
+        id: grp.id,
+        label: grp.label,
+        items: grp.keys
+            .filter((key) => effectiveCatalog && effectiveCatalog[key])
+            .map((key) => ({
+                key,
+                value: key,
+                label: formatCatalogRendererLabel(key, effectiveCatalog[key]),
+                active: node?._rendererOverride === key
+            }))
+    }));
+
+    return {
+        topItems: [
+            { key: '', value: '', label: 'Default (Auto-Resolved)', active: !node?._rendererOverride },
+            { key: 'observer_unclassified', value: 'observer_unclassified', label: 'Observer Unclassified (observer_unclassified)', active: node?._rendererOverride === 'observer_unclassified' }
+        ],
+        groups
+    };
+}
+
+function buildNodeProvenancePayload(node, activeKey = '') {
+    const overrideKey = node?._rendererOverride || '';
+    const catalog =
+        (typeof WITIWYG_RENDERER_CATALOG !== 'undefined' ? WITIWYG_RENDERER_CATALOG : null) ||
+        window.__WITIWYG_RENDERER_CATALOG ||
+        window.WITIWYG_RENDERER_CATALOG ||
+        {};
+
+    const spec = typeof resolveRendererSpec === 'function'
+        ? resolveRendererSpec(node, { overrideKey, catalog, activeKey })
+        : (catalog[overrideKey] || null);
+
+    const identity = typeof extractRendererIdentity === 'function'
+        ? extractRendererIdentity(spec, overrideKey || activeKey || 'default')
+        : {
+            key: overrideKey || activeKey || 'default',
+            label: overrideKey ? formatCatalogRendererLabel(overrideKey, spec) : 'Default (Auto-Resolved)'
+        };
+
+    return {
+        nodeId: node?.id ?? node?.label ?? 'unknown',
+        activeKey: activeKey || '',
+        overrideKey,
+        source: overrideKey ? 'runtime-override' : 'auto-resolved',
+        identity,
+        layerOverrides: { ...(node?._nodeMenuOverrides || {}) }
+    };
+}
+
+nodeContextMenu.stagedHooks.onOpenProvenance = (node, activeKey = '') => {
+    const payload = buildNodeProvenancePayload(node, activeKey);
+
+    // If your HUD already exposes a provenance/inspector panel opener, call it here:
+    if (typeof window.openNodeProvenancePanel === 'function') {
+        window.openNodeProvenancePanel(payload);
+        return payload;
+    }
+
+    // Fallback lightweight floating card so Stage 5 is immediately testable
+    let panelEl = document.getElementById('hud-node-provenance-panel');
+    if (!panelEl) {
+        panelEl = document.createElement('div');
+        panelEl.id = 'hud-node-provenance-panel';
+        panelEl.style.cssText = [
+            'position:fixed',
+            'right:18px',
+            'bottom:18px',
+            'width:320px',
+            'max-height:55vh',
+            'overflow:auto',
+            'z-index:9999',
+            'padding:12px 14px',
+            'background:rgba(4,18,25,0.96)',
+            'border:1px solid rgba(0,255,204,0.45)',
+            'border-radius:4px',
+            'color:#e6fffb',
+            'font:12px/1.45 "Courier New",monospace'
+        ].join(';');
+        document.body.appendChild(panelEl);
+    }
+
+    const layersText = Object.keys(payload.layerOverrides).length
+        ? JSON.stringify(payload.layerOverrides, null, 2)
+        : 'none (base layers)';
+
+    panelEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(0,255,204,0.25);padding-bottom:6px;margin-bottom:8px;">
+            <strong>Provenance · ${payload.nodeId}</strong>
+            <button type="button" id="hud-prov-close" style="background:none;border:1px solid rgba(0,255,204,0.35);color:#00ffcc;cursor:pointer;padding:1px 6px;">×</button>
+        </div>
+        <div><strong>Source:</strong> ${payload.source}</div>
+        <div><strong>Override:</strong> ${payload.overrideKey || '(none)'}</div>
+        <div><strong>Renderer:</strong> ${payload.identity.label || payload.identity.key}</div>
+        <div style="margin-top:8px;"><strong>Layer Overrides:</strong></div>
+        <pre style="margin:4px 0 0;white-space:pre-wrap;color:#88ffcc;">${layersText}</pre>
+    `;
+
+    const applyPlacement = () => positionProvenancePanel(panelEl, node);
+    applyPlacement();
+    requestAnimationFrame(applyPlacement);
+
+    function getProjectedNodeScreenCoords(node) {
+        // Try common shapes used across HUD/Three.js scene graphs
+        const cam = window.camera || window.__hudCamera || window.hudCamera || null;
+        const canvas =
+            document.querySelector('canvas') ||
+            window.__hudRenderer?.domElement ||
+            null;
+
+        if (!cam || !canvas || typeof THREE === 'undefined') return null;
+
+        const posSource =
+            node?.position ||
+            node?.mesh?.position ||
+            node?.object3D?.position ||
+            (Array.isArray(node?.pos) ? { x: node.pos[0], y: node.pos[1], z: node.pos[2] } : null);
+
+        if (!posSource || typeof posSource.x !== 'number') return null;
+
+        const v = new THREE.Vector3(posSource.x, posSource.y, posSource.z);
+        v.project(cam);
+
+        // Behind camera check
+        if (v.z > 1) return null;
+
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+            y: rect.top + (-v.y * 0.5 + 0.5) * rect.height
+        };
+    }
+
+    function positionProvenancePanel(panelEl, node) {
+        if (!panelEl) return;
+        const pad = 14;
+        const rect = panelEl.getBoundingClientRect();
+        const width = rect.width || 320;
+        const height = rect.height || 240;
+
+        const projected =
+            (node && typeof node.screenX === 'number' && typeof node.screenY === 'number')
+                ? { x: node.screenX, y: node.screenY }
+                : getProjectedNodeScreenCoords(node);
+
+        let left;
+        let top;
+
+        if (projected) {
+            left = projected.x + 24;
+            if (left + width > window.innerWidth - pad) {
+                left = projected.x - width - 24;
+            }
+            top = projected.y - height * 0.35;
+        } else {
+            left = window.innerWidth - width - 18;
+            top = 56;
+        }
+
+        const clampedLeft = Math.max(pad, Math.min(left, window.innerWidth - width - pad));
+        const clampedTop = Math.max(pad + 44, Math.min(top, window.innerHeight - height - pad));
+
+        panelEl.style.setProperty('position', 'fixed', 'important');
+        panelEl.style.setProperty('inset', 'auto', 'important');
+        panelEl.style.removeProperty('right');
+        panelEl.style.removeProperty('bottom');
+        panelEl.style.setProperty('position', 'fixed', 'important');
+        panelEl.style.setProperty('left', `${clampedLeft}px`, 'important');
+        panelEl.style.setProperty('top', `${clampedTop}px`, 'important');
+    }
+
+    panelEl.querySelector('#hud-prov-close')?.addEventListener('click', () => {
+        panelEl.remove();
+    });
+
+    return payload;
+};
+
+nodeContextMenu.stagedHooks.getRendererSubmenus = (node) => buildGroupedRendererSubmenus(node);
+
+nodeContextMenu.stagedHooks.applyNodeOverrides = (node, renderGroup, baseLayerStates, spec, instanceIndex = -1) => {
+    return applyNodeMenuLayerOverrides(node, renderGroup, baseLayerStates, spec, instanceIndex);
+};
+
+window.__nodeContextMenu = nodeContextMenu;
+
+function attachMainCanvasEvents(canvas) {
+    canvas.style.touchAction = 'none';
+
+    canvas.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        const node = pickNodeAt(event.clientX, event.clientY, canvas);
+        if (!node) return;
+
+        dragNode = node;
+        window.selectedNode = node;
+        const ny = (node.position ? node.position.y : (node.y || 0)) * (window.hudConfig?.worldScale || 1);
+        dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, ny, 0));
+
+        try { canvas.setPointerCapture?.(event.pointerId); } catch (error) { /* synthetic pointer */ }
         canvas.style.cursor = 'grabbing';
         event.preventDefault();
     });
 
     canvas.addEventListener('pointermove', (event) => {
         if (!dragNode) {
-            const hovered = pickNodeAt(event.clientX, event.clientY, canvas);
-            canvas.style.cursor = hovered && !isNodePinned(hovered) ? 'grab' : 'default';
+            canvas.style.cursor = pickNodeAt(event.clientX, event.clientY, canvas) ? 'grab' : 'default';
             return;
         }
 
-        if (isNodePinned(dragNode)) {
-            dragNode = null;
-            pointerDownPos = null;
-            didDragNode = false;
-            canvas.style.cursor = 'default';
-            return;
-        }
+        const rect = canvas.getBoundingClientRect();
+        pointerNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
 
-        if (pointerDownPos && !didDragNode) {
-            const dist = Math.hypot(
-                event.clientX - pointerDownPos.x,
-                event.clientY - pointerDownPos.y
-            );
-            if (dist > 4) {
-                didDragNode = true;
+        if (raycaster.ray.intersectPlane(dragPlane, dragPoint)) {
+            const worldScale = window.hudConfig?.worldScale || 1;
+            const newX = dragPoint.x / worldScale;
+            const newZ = dragPoint.z / worldScale;
+            dragNode.x = newX;
+            dragNode.z = newZ;
+            if (dragNode.position) {
+                dragNode.position.x = newX;
+                dragNode.position.z = newZ;
+            }
+            dragNode.vx = 0;
+            dragNode.vy = 0;
+            dragNode.vz = 0;
+
+            if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
+                window.broadcastHUDStateToBuilder(window.nodes);
             }
         }
+    });
 
-        const hitPoint = projectPointerToDragPlane(event.clientX, event.clientY);
-        if (!hitPoint) return;
-
-        setNodeWorldPosition(dragNode, hitPoint.x, hitPoint.z);
-
-        if (window.selectedNode === dragNode) {
-            updateProvenanceWindow(dragNode);
+    const endDrag = (event) => {
+        if (!dragNode) return;
+        if (typeof window.broadcastHUDStateToBuilder === 'function' && window.nodes) {
+            window.broadcastHUDStateToBuilder(window.nodes);
         }
-    });
+        dragNode = null;
+        window.selectedNode = null;
+        try { canvas.releasePointerCapture?.(event.pointerId); } catch (error) { /* synthetic pointer */ }
+        canvas.style.cursor = 'default';
+    };
 
-    canvas.addEventListener('pointerup', (event) => {
-        endDrag(event);
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('pointerleave', () => {
+        if (!dragNode) canvas.style.cursor = 'default';
     });
-
-    canvas.addEventListener('pointercancel', (event) => {
-        endDrag(event);
+    canvas.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        const node = pickNodeAt(event.clientX, event.clientY, canvas);
+        if (!node) {
+            nodeContextMenu.hide();
+            return;
+        }
+        const visible = getVisibleNodes();
+        const idx = Math.max(0, visible.indexOf(node));
+        nodeContextMenu.open(event.clientX, event.clientY, node, getUniformNodeLabel(node, idx));
     });
 }
 
@@ -3180,23 +3954,11 @@ export function releaseImportedConfigToPhysics(nodes = window.nodes) {
         if ('fixed' in node) node.fixed = false;
         if ('modelLocked' in node) node.modelLocked = false;
         if ('staticConfig' in node) node.staticConfig = false;
-        // Also release core/locked status to allow full physical interaction
-        if (node.tier === 'BULK_CORE') node.tier = 'PARTICLE';
-        if (node.isCore) node.isCore = false;
-
-        node.fx = 0;
-        node.fy = 0;
-        node.fz = 0;
-        node.transitionRemaining = 0;
 
         if (node.velocity && typeof node.velocity === 'object') {
             node.velocity.x = Number.isFinite(node.velocity.x) ? node.velocity.x : 0;
             node.velocity.y = Number.isFinite(node.velocity.y) ? node.velocity.y : 0;
             node.velocity.z = Number.isFinite(node.velocity.z) ? node.velocity.z : 0;
-        } else {
-            node.vx = Number.isFinite(node.vx) ? node.vx : 0;
-            node.vy = Number.isFinite(node.vy) ? node.vy : 0;
-            node.vz = Number.isFinite(node.vz) ? node.vz : 0;
         }
     }
 
@@ -3209,26 +3971,17 @@ export function releaseImportedConfigToPhysics(nodes = window.nodes) {
     return targetNodes;
 }
 
-function resolveHudConfig(rawConfig = {}) {
-    const cfg = { ...rawConfig, ...(window.hudConfig || {}) };
-    return {
-        ...cfg,
-        noiseThresh: cfg.noiseThresh ?? cfg.noiseThreshold ?? 0.0,
-        colorPalette: cfg.colorPalette ?? cfg.palette ?? 'default',
-        interpolationMode: cfg.interpolationMode ?? cfg.interpolation ?? 'linear',
-    };
-}
 // -----------------------------------------------------------------------------
 // Animation loopGlobal delta timing, physics steps, overlay state unpacking (qeActive, thermalActive, empActive), and pushing active values down to material uniforms.
 // -----------------------------------------------------------------------------
-// const clock = new THREE.Clock();
+const clock = new THREE.Clock();
 function animationLoop(timestamp = performance.now()) {
     if (!renderer) return;
 
     const dt = Math.min(0.05, Math.max(0, (timestamp - lastTimestamp) * 0.001));
     lastTimestamp = timestamp;
 
-    const config = resolveHudConfig(window.hudConfig);
+    const config = window.hudConfig || (window.hudConfig = {});
     const motionSpeed = config.motionSpeed ?? 1.0;
     simulationTime += dt * motionSpeed;
     config.simulationTime = simulationTime;
@@ -3242,7 +3995,7 @@ function animationLoop(timestamp = performance.now()) {
 
     const isLockedOrPaused = Boolean(worldFrameLocked || config.simulationPaused || motionSpeed <= 0);
     if (activeTopo && liveNodes.length > 0 && !isLockedOrPaused) {
-        const movableNodes = liveNodes.filter((n) => n && n !== dragNode && !isNodePinned(n));
+        const movableNodes = dragNode ? liveNodes.filter((n) => n !== dragNode) : liveNodes;
         if (typeof activeTopo.applyBoundaryForces === 'function') {
             activeTopo.applyBoundaryForces(movableNodes, dt, worldScale, simulationTime);
         }
@@ -3314,6 +4067,14 @@ function animationLoop(timestamp = performance.now()) {
         else if (window.hudMode !== 'open' && openSpaceOverlay.active) openSpaceOverlay.disable();
         if (openSpaceOverlay.active) {
             openSpaceOverlay.update(nodes, simulationTime, intensity, worldScale);
+        }
+    }
+
+    if (snrOverlay) {
+        if (snrActive && !snrOverlay.active) snrOverlay.enable();
+        else if (!snrActive && snrOverlay.active) snrOverlay.disable();
+        if (snrOverlay.active) {
+            snrOverlay.update(edges, nodes, simulationTime, noiseThreshold, worldScale);
         }
     }
 
@@ -3444,6 +4205,14 @@ function animationLoop(timestamp = performance.now()) {
     }
 
     updateNodes(nodes, worldScale, palette, overlays, intensity);
+    nodeWitiwygRenderers.forEach((rec, key) => {
+        if (!rec || !rec.instance) return;
+        const group = nodeRenderGroups.get(key);
+        if (group && group.visible === false) return;
+        if (typeof rec.instance.stepAnimation === 'function') {
+            rec.instance.stepAnimation(dt, simulationTime, rec.instance.entity);
+        }
+    });
     updateTethers(pairs, simulationTime, interpolation, palette, overlays, intensity, config.noiseThresh ?? 0.05);
     updateSnrGateTechnicalIndicators(pairs);
     updatePhaseFluxTechnicalIndicators(pairs, simulationTime);
@@ -3537,6 +4306,13 @@ export function disposeHUDRenderer() {
         labelRenderer.domElement.parentNode.removeChild(labelRenderer.domElement);
     }
 
+    nodeWitiwygRenderers.forEach((rec) => {
+        if (rec && typeof rec.instance?.dispose === 'function') {
+            rec.instance.dispose();
+        }
+    });
+    nodeWitiwygRenderers.clear();
+
     scene.traverse(object => {
         if (object.geometry) object.geometry.dispose();
         if (object.material) {
@@ -3544,6 +4320,8 @@ export function disposeHUDRenderer() {
             else object.material.dispose();
         }
     });
+
+    nodeContextMenu.dispose();
 
     if (renderer) renderer.dispose();
     if (gizmoRenderer) gizmoRenderer.dispose();
