@@ -777,7 +777,7 @@ class DeckViewport {
         isExternalSync = true;
         this.isExternalManifold = true;
         this.clearDeckSilently();
-
+        this.modelEpoch = (this.modelEpoch || 0) + 1;
         console.log(`[v.2.8.4 SYNC] Ingesting ${nodesArray.length} nodes and ${edgesArray?.length || 0} edges.`);
 
         // 1. Ingest Nodes Directly Using Normalized Coordinates from Sanity Sanitizer
@@ -1546,6 +1546,26 @@ class DeckViewport {
         this.emitStateChange('worldFrameLockChanged', { locked: this.worldFrameLocked });
     }
 
+    _ensureNodeMaterial(node, fallbackHex = 0x10b981) {
+        const mesh = node?.mesh;
+        if (!mesh) return null;
+        mesh.userData = mesh.userData || {};
+
+        if (!mesh.material) {
+            mesh.material = new THREE.MeshBasicMaterial({
+                color: fallbackHex,
+                wireframe: true,
+            });
+            mesh.userData.baseColorHex = fallbackHex;
+            return mesh.material;
+        }
+
+        if (mesh.userData.baseColorHex === undefined && mesh.material.color) {
+            mesh.userData.baseColorHex = mesh.material.color.getHex();
+        }
+        return mesh.material;
+    }
+
     selectNode(node) {
         if (!node) return;
 
@@ -1557,7 +1577,10 @@ class DeckViewport {
         this.selectedNodeId = String(node?.data?.id ?? node?.id ?? '');
 
         if (node.mesh) {
-            node.mesh.material = new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true });
+            const mat = this._ensureNodeMaterial(node, 0xfacc15);
+            if (mat?.color) {
+                mat.color.setHex(0xfacc15);
+            }
         }
 
         if (window.updateSelectedNodeInspector) window.updateSelectedNodeInspector(node);
@@ -1771,7 +1794,10 @@ class DeckViewport {
         else if (theme === 'purple' || theme === 'dual-violet-green') hexColor = 0x8b5cf6;
         else if (theme === 'emerald') hexColor = 0x10b981;
 
-        node.mesh.material = new THREE.MeshBasicMaterial({ color: hexColor, wireframe: true });
+        const mat = this._ensureNodeMaterial(node, hexColor);
+        if (mat?.color) {
+            mat.color.setHex(hexColor);
+        }
     }
 
     createConnectionLine(nodeA, nodeB) {
@@ -1834,6 +1860,74 @@ class DeckViewport {
                 </div>
             `;
         }
+    }
+
+    computeEvaluatorSuggestedScale(node, context = {}) {
+        const type = node?.data?.type;
+        const name = node?.data?.name || '';
+
+        if (type === 'METRIC' && name.includes('Minkowski')) {
+            const t = Number.isFinite(context.t) ? context.t : 1.0;
+            const x = Number.isFinite(context.x) ? context.x : 1.0;
+            const s = Math.max(0.4, (t + x) * 0.3);
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('Schwarzschild')) {
+            const r = Number.isFinite(context.r) ? context.r : 3.0;
+            const s = Math.max(0.4, Math.min(4.0, r * 0.5));
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('Kerr')) {
+            const M = Number.isFinite(context.M) ? context.M : 2.0;
+            const s = Math.max(0.4, M * 0.6);
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('FLRW')) {
+            const aScale = Number.isFinite(context.aScale) ? context.aScale : 1.0;
+            const s = Math.max(0.4, aScale * 0.6);
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('BTZ')) {
+            const r = Number.isFinite(context.r) ? context.r : 1.0;
+            const s = Math.max(0.4, r * 0.6);
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('AdS')) {
+            const z = Number.isFinite(context.z) ? context.z : 1.0;
+            const s = Math.max(0.4, (1.0 / Math.max(0.1, z)) * 0.5);
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('de Sitter')) {
+            const t = Number.isFinite(context.t) ? context.t : 1.0;
+            const s = Math.max(0.4, t * 0.5);
+            return { x: s, y: s, z: s };
+        }
+        if (type === 'METRIC' && name.includes('Reissner')) {
+            const r = Number.isFinite(context.r) ? context.r : 1.0;
+            const s = Math.max(0.4, r * 0.5);
+            return { x: s, y: s, z: s };
+        }
+        if (
+            name.includes('AdS') ||
+            name.includes('Chern-Simons') ||
+            name.includes('Ryu-Takayanagi') ||
+            name.includes('Entanglement Wedge') ||
+            name.includes('Bulk-Boundary') ||
+            name.includes('Modular Hamiltonian')
+        ) {
+            const k = Number.isFinite(context.k) ? context.k : 1;
+            const s = 0.6 + (k * 0.08);
+            return { x: s, y: s, z: s };
+        }
+        if (name.includes('Higgs')) {
+            const vev = Number.isFinite(context.vev) ? context.vev : 1.0;
+            const s = Math.max(0.4, Math.min(4.0, vev * 0.5));
+            return { x: s, y: s, z: s };
+        }
+
+        const delta = Number.isFinite(context.delta) ? context.delta : 2.0;
+        const s = 0.5 + (delta * 0.25);
+        return { x: s, y: s, z: s };
     }
 
     updateInspectorForNode(node, mode) {
@@ -2038,6 +2132,7 @@ class DeckViewport {
                 const type = node.data.type;
                 const name = node.data.name || "";
                 let resultText = "0.00";
+                let suggestedScale = null;
 
                 const evalApply = (status, code, theme) => {
                     applyUnifiedStyling(node, status, code, theme);
@@ -2051,11 +2146,7 @@ class DeckViewport {
 
                     resultText = `${interval.toFixed(3)} (Spacetime Interval s²)`;
                     evalApply("PASSED", "STATUS_04_MINKOWSKI_STABLE", "emerald");
-
-                    const scaleFactor = Math.max(0.4, (t + x) * 0.3);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates(); 
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { t, x });
 
                     // --- 2. SCHWARZSCHILD GEOMETRY (1.1) ---
                 } else if (type === 'METRIC' && name.includes('Schwarzschild')) {
@@ -2073,10 +2164,7 @@ class DeckViewport {
                         resultText = `${g00.toFixed(3)} (g_00 factor)`;
                         evalApply("PASSED", "STATUS_01_SCHWARZSCHILD_STABLE", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, Math.min(4.0, r * 0.5));
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { r });
 
                     // --- 3. KERR ROTATING BLACK HOLE (1.1) ---
                 } else if (type === 'METRIC' && name.includes('Kerr')) {
@@ -2097,10 +2185,7 @@ class DeckViewport {
                         resultText = `${rPlus.toFixed(3)} (Kerr Horizon r_+)`;
                         evalApply("PASSED", "STATUS_02_KERR_CENSORED", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, M * 0.6);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { M });
 
                     // --- 4. FLRW COSMOLOGICAL METRIC (1.1) ---
                 } else if (type === 'METRIC' && name.includes('FLRW')) {
@@ -2117,10 +2202,7 @@ class DeckViewport {
                         resultText = `${aScale.toFixed(3)} (Scale a(t))`;
                         evalApply("PASSED", "STATUS_03_COSMIC_EXPANSION", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, aScale * 0.6);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { aScale, k });
 
                     // --- 5. BTZ ROTATING BLACK HOLE (1.1) ---
                 } else if (type === 'METRIC' && name.includes('BTZ')) {
@@ -2138,10 +2220,7 @@ class DeckViewport {
                         resultText = `${Math.sqrt(lapseSquared).toFixed(3)} (Lapse N(r))`;
                         evalApply("PASSED", "STATUS_00_PASSED", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, r * 0.6);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { r });
 
                     // --- 6. ANTI-DE SITTER (AdS) BULK (1.1) ---
                 } else if (type === 'METRIC' && name.includes('AdS')) {
@@ -2159,10 +2238,7 @@ class DeckViewport {
                         resultText = `${warpFactor.toFixed(3)} (AdS Warp Factor)`;
                         evalApply("PASSED", "STATUS_05_ADS_BULK_STABLE", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, (1.0 / Math.max(0.1, z)) * 0.5);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { z });
 
                     // --- 7. DE SITTER (dS) SPACE (1.1) ---
                 } else if (type === 'METRIC' && name.includes('de Sitter')) {
@@ -2177,10 +2253,7 @@ class DeckViewport {
                         resultText = `${horizon.toFixed(3)} (dS Causal Radius)`;
                         evalApply("PASSED", "STATUS_06_DS_CAUSAL_HORIZON", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, t * 0.5);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { t });
 
                     // --- 8. REISSNER-NORDSTRÖM CHARGED BH (1.1) ---
                 } else if (type === 'METRIC' && name.includes('Reissner')) {
@@ -2198,26 +2271,28 @@ class DeckViewport {
                         resultText = `${fR.toFixed(3)} (Metric f(r))`;
                         evalApply("PASSED", "STATUS_07_CHARGED_HORIZON", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, r * 0.5);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { r });
 
-                    // --- 9. SECTION 1.3 EXCEPTIONS (AdS/CFT Boundary, Chern-Simons, Ryu-Takayanagi, Entanglement Wedge) ---
-                } else if (name.includes('AdS') || name.includes('Chern-Simons') || name.includes('Ryu-Takayanagi') || name.includes('Entanglement Wedge') || name.includes('Bulk-Boundary') || name.includes('Modular Hamiltonian')) {
+                    // --- 9. SECTION 1.3 EXCEPTIONS ---
+                } else if (
+                    name.includes('AdS') ||
+                    name.includes('Chern-Simons') ||
+                    name.includes('Ryu-Takayanagi') ||
+                    name.includes('Entanglement Wedge') ||
+                    name.includes('Bulk-Boundary') ||
+                    name.includes('Modular Hamiltonian')
+                ) {
                     const k = parseInt(document.getElementById('eval-param-k')?.value || document.getElementById('eval-param-delta')?.value || 1);
                     const actionVal = (k * Math.PI) / 4.0;
                     resultText = `${actionVal.toFixed(4)} (Topological Invariant)`;
                     evalApply("PASSED", "STATUS_20_TOPOLOGICAL_INVARIANT", "dual-violet-green");
-                    const scaleFactor = 0.6 + (k * 0.08);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { k });
 
                     // --- 10. SCALAR HIGGS POTENTIAL (1.2) ---
                 } else if (name.includes('Higgs')) {
                     const mu = parseFloat(document.getElementById('eval-param-mu')?.value || 1.0);
                     const lambda = parseFloat(document.getElementById('eval-param-lambda')?.value || 0.5);
+                    const vev = lambda > 0 ? Math.sqrt(Math.abs(mu) / lambda) : null;
 
                     if (lambda < 0) {
                         resultText = `V(Φ) Unbounded Below`;
@@ -2226,14 +2301,10 @@ class DeckViewport {
                         resultText = `Flat Potential`;
                         evalApply("WARNING", "WARN_FLAT_POTENTIAL", "amber");
                     } else {
-                        const vev = Math.sqrt(Math.abs(mu) / lambda);
                         resultText = `${vev.toFixed(3)} (VEV v)`;
                         evalApply("PASSED", "STATUS_12_VACUUM_EXPECTATION", "emerald");
                     }
-                    const scaleFactor = Math.max(0.4, Math.min(4.0, vev * 0.5));
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { vev });
 
                     // --- 11. GENERAL GAUGE & POTENTIALS / CORRELATORS FALLBACK (1.2 & 1.3) ---
                 } else {
@@ -2241,11 +2312,15 @@ class DeckViewport {
                     const correlatorVal = 1.0 / Math.pow(2.0, 2 * delta);
                     resultText = `${correlatorVal.toFixed(5)} (Gauge Invariant)`;
                     evalApply("PASSED", "STATUS_13_GAUGE_FIELD_ACTIVE", "emerald");
-                    const scaleFactor = 0.5 + (delta * 0.25);
-                    node.mesh.userData = node.mesh.userData || {};
-                    node.mesh.userData.formulaScale = { x: scaleFactor, y: scaleFactor, z: scaleFactor };
-                    this.refreshNodeVisualStates();
+                    suggestedScale = this.computeEvaluatorSuggestedScale(node, { delta });
                 }
+                if (suggestedScale) {
+                    node.data.derivedVisualScale = suggestedScale;
+                    node.mesh.userData = node.mesh.userData || {};
+                    node.mesh.userData.formulaScale = suggestedScale;
+                }
+                this.refreshNodeVisualStates();
+            
                 const activeParams = {};
                 document.querySelectorAll('#inspector-body input[id^="eval-param-"]').forEach((inp) => {
                     const key = inp.id.replace('eval-param-', '');
@@ -2917,6 +2992,34 @@ class DeckViewport {
         if (badge) badge.textContent = this.nodes.length;
     }
 
+    dispatchNodeTelemetry(nodeId, metricVal, statusFlag) {
+        const nodes = window.activeDeckNodes || this.nodes || [];
+        const targetNode = nodes.find((n) => n?.data?.id === `N-00${nodeId}`);
+        if (!targetNode) return;
+
+        targetNode.data = targetNode.data || {};
+        targetNode.data.telemetryMetric = metricVal;
+        targetNode.data.telemetryStatus = statusFlag;
+
+        const isPinned = Boolean(
+            targetNode.pinned ??
+            targetNode.isPinned ??
+            targetNode.data?.flags?.pinned ??
+            targetNode.data?.pinned
+        );
+        const isSelected =
+            this.selectedNode === targetNode ||
+            (this.selectedNodeId && this.selectedNodeId === String(targetNode.data?.id));
+
+        if (isPinned || this.draggedNode === targetNode) return;
+
+        if (statusFlag === 0) {
+            applyUnifiedStyling(targetNode, 'DENIED', 'WS_TELEMETRY_0', 'red');
+        } else if (!isSelected) {
+            applyUnifiedStyling(targetNode, 'PASSED', 'WS_TELEMETRY_1', 'emerald');
+        }
+    }
+
     initTelemetrySocket() {
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         this.socket = new WebSocket(`${protocol}//${window.location.host}/ws/telemetry`);
@@ -2926,8 +3029,15 @@ class DeckViewport {
                 // 1. Handle incoming JSON text frames (e.g., HUD updates)
                 if (typeof event.data === 'string') {
                     const data = JSON.parse(event.data);
-                    if (data.type === 'hud_update' && typeof updateHUDDisplay === 'function') {
-                        updateHUDDisplay(data);
+                    if (data.type === 'hud_update') {
+                        if (
+                            data.model_epoch !== undefined &&
+                            this.modelEpoch !== undefined &&
+                            data.model_epoch !== this.modelEpoch
+                        ) {
+                            return;
+                        }
+                        this.updateHUDDisplay(data);
                     }
                     return;
                 }
@@ -2943,7 +3053,7 @@ class DeckViewport {
                     const metricVal = view.getFloat32(4, false); // Big-endian float32
                     const statusFlag = view.getInt8(8);          // int8 status flag
 
-                    dispatchNodeTelemetry(nodeId, metricVal, statusFlag);
+                    this.dispatchNodeTelemetry(nodeId, metricVal, statusFlag);
                     return;
                 }
 
@@ -2992,6 +3102,8 @@ class DeckViewport {
         requestAnimationFrame(this.animate.bind(this));
 
         const now = performance.now();
+        const rawDt = this._lastFrameTime ? (now - this._lastFrameTime) / 1000 : 0;
+        this._lastFrameTime = now;
         this.frameCount++;
         if (now - this.lastTime >= 500) {
             this.fps = Math.round((this.frameCount * 1000) / (now - this.lastTime));
@@ -3001,6 +3113,10 @@ class DeckViewport {
         }
 
         if (this.ringMesh) this.ringMesh.rotation.z += 0.005;
+
+        if (typeof window.hudPhysicsStep === 'function') {
+            window.hudPhysicsStep(rawDt);
+        }
 
         // Only run spring/repulsion physics if not viewing a fixed external sync manifold
         if (!this.isExternalManifold && this.nodes && this.nodes.length > 1) {
@@ -3313,6 +3429,39 @@ window.runAutomatedTests = function () {
 window.exportDeckState = function () {
     if (window.deckViewPort && typeof window.deckViewPort.exportState === 'function') {
         window.deckViewPort.exportState();
+    }
+};
+
+window.hudPhysicsStep = function hudPhysicsStep(rawDt) {
+    const dt = Number.isFinite(rawDt) ? Math.min(Math.max(rawDt, 0), 0.1) : 0;
+    if (dt <= 0) return;
+
+    const vp = window.deckViewPort;
+    if (!vp || vp.isExternalManifold) return;
+
+    const nodes = Array.isArray(vp.nodes) ? vp.nodes : [];
+    for (const node of nodes) {
+        if (!node?.mesh) continue;
+        const isPinned = Boolean(
+            node.pinned ??
+            node.isPinned ??
+            node.data?.flags?.pinned ??
+            node.data?.pinned
+        );
+        if (isPinned || vp.draggedNode === node) continue;
+
+        if (node.velocity && typeof node.velocity === 'object') {
+            const vx = Number.isFinite(node.velocity.x) ? node.velocity.x : 0;
+            const vy = Number.isFinite(node.velocity.y) ? node.velocity.y : 0;
+            const vz = Number.isFinite(node.velocity.z) ? node.velocity.z : 0;
+            node.mesh.position.x += vx * dt;
+            node.mesh.position.y += vy * dt;
+            node.mesh.position.z += vz * dt;
+        }
+    }
+
+    if (typeof vp.refreshNodeVisualStates === 'function') {
+        vp.refreshNodeVisualStates();
     }
 };
 

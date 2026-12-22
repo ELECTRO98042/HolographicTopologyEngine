@@ -139,10 +139,15 @@ def normalize_node(raw: Dict[str, Any], index: int) -> Dict[str, Any]:
     tier = str(raw.get("tier") or "BULK_CORE")
 
     raw_flags = raw.get("flags") if isinstance(raw.get("flags"), dict) else {}
+    pinned_val = (
+        raw_flags["pinned"]
+        if "pinned" in raw_flags
+        else bool(raw.get("isPinned", raw.get("pinned", raw.get("fixed", False))))
+    )
     flags = {
         "is_core": bool(raw_flags.get("is_core", raw.get("isCore", False))),
         "is_severed": bool(raw_flags.get("is_severed", raw.get("isSevered", False))),
-        "pinned": bool(raw_flags.get("pinned", False)),
+        "pinned": bool(pinned_val),
     }
 
     if "position" in raw:
@@ -336,6 +341,80 @@ def _apply_pinned_node_state(norm_node: Dict[str, Any], existing_node: Optional[
             merged["phase"] = _finite_float(existing_node.get("phase"), 0.0)
     return merged
 
+def _build_field_grid_2d(
+    nodes: List[Dict[str, Any]],
+    domain_bounds: Dict[str, List[float]],
+    grid_size: int,
+) -> np.ndarray:
+    xb = domain_bounds["x"]
+    yb = domain_bounds["y"]
+    xs = np.linspace(xb[0], xb[1], grid_size, dtype=np.float32)
+    ys = np.linspace(yb[0], yb[1], grid_size, dtype=np.float32)
+    xx, yy = np.meshgrid(xs, ys, indexing="ij")
+    field_grid = np.zeros((grid_size, grid_size), dtype=np.float32)
+
+    for n in nodes:
+        nx, ny, _ = n["position"]
+        w = _finite_float(n.get("mass"), 1.0)
+        phase = _finite_float(n.get("phase"), 0.0)
+        dist2 = (xx - float(nx)) ** 2 + (yy - float(ny)) ** 2 + 0.25
+        field_grid += np.float32(w * math.cos(phase)) / dist2
+
+    return np.nan_to_num(field_grid, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+
+
+def _build_coupling_matrix_32(
+    nodes: List[Dict[str, Any]],
+    edges: List[Dict[str, Any]],
+    step_val: int,
+    matrix_size: int = 32,
+) -> Tuple[np.ndarray, np.ndarray, int]:
+    matrix_32 = np.zeros((matrix_size, matrix_size), dtype=np.float32)
+    coupled_mask = np.zeros((matrix_size, matrix_size), dtype=np.uint8)
+    n_nodes = len(nodes)
+    id_to_idx = {n["id"]: idx for idx, n in enumerate(nodes)}
+    limit = min(n_nodes, matrix_size)
+    step_phase = 0.12 * float(step_val)
+
+    for e in edges:
+        i = id_to_idx.get(e["source"])
+        j = id_to_idx.get(e["target"])
+        if i is not None and j is not None and i < limit and j < limit:
+            w = _finite_float(e.get("weight"), 1.0)
+            e_phase = _finite_float(e.get("phase"), 0.0)
+            val = np.float32(w * math.cos(e_phase + 0.1 * float(step_val)))
+            matrix_32[i, j] += val
+            matrix_32[j, i] += val
+            coupled_mask[i, j] = 1
+            coupled_mask[j, i] = 1
+
+    for r in range(matrix_size):
+        r_phase = _finite_float(nodes[r % n_nodes].get("phase"), 0.0) if n_nodes > 0 else 0.0
+        for c in range(matrix_size):
+            if coupled_mask[r, c] == 0:
+                carrier = 0.04 * math.sin(step_phase + 0.2 * (r - c) + r_phase)
+                matrix_32[r, c] = np.float32(carrier)
+
+    matrix_32 = np.nan_to_num(matrix_32, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+    return matrix_32, coupled_mask, limit
+
+
+def _build_state_6d(nodes: List[Dict[str, Any]]) -> np.ndarray:
+    n_nodes = len(nodes)
+    state_6d = np.zeros((n_nodes, 6), dtype=np.float32)
+    for idx, n in enumerate(nodes):
+        px, py, pz = (
+            n["momentum"]
+            if isinstance(n.get("momentum"), list)
+            else [0.0, 0.0, _finite_float(n.get("phase"), 0.0)]
+        )
+        state_6d[idx, 0] = np.float32(n["position"][0])
+        state_6d[idx, 1] = np.float32(n["position"][1])
+        state_6d[idx, 2] = np.float32(n["position"][2])
+        state_6d[idx, 3] = np.float32(px)
+        state_6d[idx, 4] = np.float32(py)
+        state_6d[idx, 5] = np.float32(pz)
+    return np.nan_to_num(state_6d, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
 
 class PipelineAuthority:
     """
@@ -347,6 +426,7 @@ class PipelineAuthority:
         self._lock = threading.RLock()
         self._executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="hte_compute")
         self._model: Dict[str, Any] = _sanitize_json_tree(build_default_canonical_model())
+        self._model_epoch: int = 1
         self._history: deque[Dict[str, Any]] = deque(maxlen=512)
         self._latest_frame: Dict[str, Any] = self._assemble_frame(self._model, grid_size=32, dt=0.05)
         self._subscribers: set[asyncio.Queue[Dict[str, Any]]] = set()
@@ -496,77 +576,24 @@ class PipelineAuthority:
         )
 
         # Bounded 2D topological field grid over explicit domain bounds
+        field_grid = _build_field_grid_2d(nodes, model["domain_bounds"], grid_size)
+        matrix_32, coupled_mask, limit = _build_coupling_matrix_32(
+            nodes, edges, int(model.get("step", 0)), matrix_size=32
+        )
+        state_6d = _build_state_6d(nodes)
+
         xb = model["domain_bounds"]["x"]
         yb = model["domain_bounds"]["y"]
-        xs = np.linspace(xb[0], xb[1], grid_size, dtype=np.float32)
-        ys = np.linspace(yb[0], yb[1], grid_size, dtype=np.float32)
-        xx, yy = np.meshgrid(xs, ys, indexing="ij")
-        field_grid = np.zeros((grid_size, grid_size), dtype=np.float32)
-
-        for n in nodes:
-            nx, ny, _ = n["position"]
-            w = _finite_float(n.get("mass"), 1.0)
-            phase = _finite_float(n.get("phase"), 0.0)
-            dist2 = (xx - float(nx)) ** 2 + (yy - float(ny)) ** 2 + 0.25
-            field_grid += np.float32(w * math.cos(phase)) / dist2
-
-        field_grid = np.nan_to_num(field_grid, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
-
-        # Canonical 32x32 coupling matrix for CH-03: real edge couplings first, subtle phase carrier on uncoupled cells
-        matrix_size = 32
-        matrix_32 = np.zeros((matrix_size, matrix_size), dtype=np.float32)
-        coupled_mask = np.zeros((matrix_size, matrix_size), dtype=np.uint8)
-        id_to_idx = {n["id"]: idx for idx, n in enumerate(nodes)}
-        limit = min(n_nodes, matrix_size)
-        step_val = int(model.get("step", 0))
-        step_phase = 0.12 * float(step_val)
-
-        for e in edges:
-            i = id_to_idx.get(e["source"])
-            j = id_to_idx.get(e["target"])
-            if i is not None and j is not None and i < limit and j < limit:
-                w = _finite_float(e.get("weight"), 1.0)
-                e_phase = _finite_float(e.get("phase"), 0.0)
-                val = np.float32(w * math.cos(e_phase + 0.1 * float(step_val)))
-                matrix_32[i, j] += val
-                matrix_32[j, i] += val
-                coupled_mask[i, j] = 1
-                coupled_mask[j, i] = 1
-
-        # Subtle low-amplitude carrier for uncoupled/padding indices so true edge structure stays dominant
-        for r in range(matrix_size):
-            r_phase = _finite_float(nodes[r % n_nodes].get("phase"), 0.0) if n_nodes > 0 else 0.0
-            for c in range(matrix_size):
-                if coupled_mask[r, c] == 0:
-                    carrier = 0.04 * math.sin(step_phase + 0.2 * (r - c) + r_phase)
-                    matrix_32[r, c] = np.float32(carrier)
-
-        matrix_32 = np.nan_to_num(matrix_32, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
-
-        # Explicit 6D state coordinates for CH-05: shape (N, 6)
-        state_6d = np.zeros((n_nodes, 6), dtype=np.float32)
-        for idx, n in enumerate(nodes):
-            px, py, pz = (
-                n["momentum"]
-                if isinstance(n.get("momentum"), list)
-                else [0.0, 0.0, _finite_float(n.get("phase"), 0.0)]
-            )
-            state_6d[idx, 0] = np.float32(n["position"][0])
-            state_6d[idx, 1] = np.float32(n["position"][1])
-            state_6d[idx, 2] = np.float32(n["position"][2])
-            state_6d[idx, 3] = np.float32(px)
-            state_6d[idx, 4] = np.float32(py)
-            state_6d[idx, 5] = np.float32(pz)
-        state_6d = np.nan_to_num(state_6d, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
 
         frame = {
             "schema_version": SCHEMA_VERSION,
             "frame_contract_version": FRAME_CONTRACT_VERSION,
             "seq": model["seq"],
             "step": model["step"],
-            "timestamp": model["timestamp"],
             "mode": model["mode"],
+            "timestamp": model["timestamp"],
             "model_id": model["model_id"],
+            "model_epoch": getattr(self, "_model_epoch", 1),
             "title": model["title"],
             "reference_frame": model["reference_frame"],
             "units": dict(model["units"]),
@@ -619,7 +646,7 @@ class PipelineAuthority:
                     "seq": model["seq"],
                     "step": model["step"],
                     "mode": model["mode"],
-                    "shape": [matrix_size, matrix_size],
+                    "shape": list(matrix_32.shape),
                     "active_nodes": limit,
                     "axes": ["matrix_row_i", "matrix_col_j"],
                     "dtype": "float32",
@@ -818,6 +845,9 @@ class PipelineAuthority:
                 ),
             }
 
+            next_model_id = str(req.model_id) if req.model_id else current["model_id"]
+            if req.replace_graph or next_model_id != current["model_id"]:
+              self._model_epoch += 1
             updated_model = _sanitize_json_tree(
                 {
                     "schema_version": SCHEMA_VERSION,
@@ -1101,7 +1131,7 @@ async def set_canonical_model(req: ModelUpdateRequest):
         "status": "ok",
         "seq": frame["seq"],
         "step": frame["step"],
-        "mode": frame["mode"],
+        "mode": frame.get("mode") or pipeline.get_model().get("mode", "live"),
         "model": pipeline.get_model(),
         "frame": frame,
     }
@@ -1160,6 +1190,7 @@ def _build_ws_payload(frame: Dict[str, Any], channel_key: Optional[str]) -> Dict
         "timestamp": frame["timestamp"],
         "mode": frame["mode"],
         "model_id": frame["model_id"],
+        "model_epoch": frame.get("model_epoch", 1),
         "units": frame["units"],
         "domain_bounds": frame["domain_bounds"],
         "projection": proj,
@@ -1201,7 +1232,10 @@ async def _stream_channel(
                             ),
                         )
                     elif cmd == "update_model" and isinstance(incoming.get("model"), dict):
-                        req = ModelUpdateRequest(**incoming["model"])
+                        model_dict = dict(incoming["model"])
+                        if "replace_graph" not in model_dict:
+                            model_dict["replace_graph"] = False
+                        req = ModelUpdateRequest(**model_dict)
                         await pipeline.update_model_async(req)
             except asyncio.TimeoutError:
                 pass

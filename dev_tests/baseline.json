@@ -1,0 +1,418 @@
+{
+  "ads_cft_boundary_duality.json": {
+    "r3D": {
+      "min": 0.0,
+      "max": 92.19544457292888,
+      "mean": 61.46362971528592
+    },
+    "y": {
+      "min": 0.0,
+      "max": 20.0,
+      "mean": 13.333333333333334
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "bulk_manifold.json": {
+    "r3D": {
+      "min": 0.0,
+      "max": 216.33307652783935,
+      "mean": 175.29298159742822
+    },
+    "y": {
+      "min": -180.0,
+      "max": 180.0,
+      "mean": 8.571428571428571
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "perturbation_ke_ratio": null,
+    "ring_12node": null,
+    "pinned_count": 14
+  },
+  "coupled_oscillator_ring_v1.json": {
+    "r3D": {
+      "min": 3.9999119990319785,
+      "max": 4.0,
+      "mean": 3.999941332687986
+    },
+    "y": {
+      "min": -3.464,
+      "max": 3.464,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": {
+      "min": 1.1704699910719625,
+      "max": 1.3152946437965907,
+      "mean": 1.2270368574494952
+    },
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575358,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "higgs_boson.json": {
+    "r3D": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "y": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "iit_entanglement_check.json": {
+    "r3D": {
+      "min": 1.9999559995159892,
+      "max": 2.0,
+      "mean": 1.9999779997579947
+    },
+    "y": {
+      "min": 0.0,
+      "max": 1.732,
+      "mean": 0.866
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": {
+      "min": 0.4,
+      "max": 0.40311288741492746,
+      "mean": 0.40155644370746374
+    },
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "iit_integrated_information_network.json": {
+    "r3D": {
+      "min": 40.0,
+      "max": 74.83314773547883,
+      "mean": 63.22209849031922
+    },
+    "y": {
+      "min": -20.0,
+      "max": 40.0,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "qft_lattice_klein_gordon.json": {
+    "r3D": {
+      "min": 70.71067811865476,
+      "max": 70.71067811865476,
+      "mean": 70.71067811865474
+    },
+    "y": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "ring_12qbit_model_explicit_edges_&_meta.json": {
+    "r3D": {
+      "min": 115.0282573979107,
+      "max": 115.07606180261818,
+      "mean": 115.05795446337297
+    },
+    "y": {
+      "min": -6.0,
+      "max": 6.0,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575357,
+    "ring_12node": {
+      "radial_residual": {
+        "min": 0.00017207018614087444,
+        "max": 0.00017207018614087444,
+        "mean": 0.00017207018614087444
+      },
+      "angle_residual": {
+        "min": 0.001029513798129232,
+        "max": 0.001029513798129232,
+        "mean": 0.001029513798129232
+      },
+      "pairwise_chord_mad_rel": {
+        "min": 0.3263677599714044,
+        "max": 0.3263677599714044,
+        "mean": 0.3263677599714044
+      }
+    },
+    "pinned_count": 0
+  },
+  "single_node_test.json": {
+    "r3D": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "y": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "perturbation_ke_ratio": null,
+    "ring_12node": null,
+    "pinned_count": 1
+  },
+  "stage1-particles-and-layers.json": {
+    "r3D": {
+      "min": 0.0,
+      "max": 70.178344238091,
+      "mean": 39.30049612201833
+    },
+    "y": {
+      "min": -25.0,
+      "max": 25.0,
+      "mean": 0.7273181818181818
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": {
+      "min": 0.0,
+      "max": 1.0,
+      "mean": 0.2811237243569579
+    },
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575357,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "stage2-topology-scale.json": {
+    "r3D": {
+      "min": 0.0,
+      "max": 341.46742157927747,
+      "mean": 135.43625500770744
+    },
+    "y": {
+      "min": -140.0,
+      "max": 120.0,
+      "mean": -3.2
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": {
+      "min": 0.0,
+      "max": 0.6,
+      "mean": 0.20309915762020697
+    },
+    "perturbation_vMag": {
+      "min": 0.0,
+      "max": 0.24991666666666668,
+      "mean": 0.19217583124226828
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 1
+  },
+  "stage3-schema-edge-cases.json": {
+    "r3D": {
+      "min": 0.001,
+      "max": 25.0,
+      "mean": 6.365064392373896
+    },
+    "y": {
+      "min": -0.2,
+      "max": 0.0,
+      "mean": -0.05
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575359,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "test_model_payload_oscilloscope.json": {
+    "r3D": {
+      "min": 2.999933999273984,
+      "max": 3.0,
+      "mean": 2.9999559995159895
+    },
+    "y": {
+      "min": -2.598,
+      "max": 2.598,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": {
+      "min": 1.397318861248212,
+      "max": 1.5206906325745548,
+      "mean": 1.446920369685958
+    },
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575358,
+    "ring_12node": null,
+    "pinned_count": 0
+  },
+  "topology_12qubit_ring.json": {
+    "r3D": {
+      "min": 99.99779997579945,
+      "max": 100.0,
+      "mean": 99.99853331719963
+    },
+    "y": {
+      "min": -100.0,
+      "max": 100.0,
+      "mean": 0.0
+    },
+    "vMag": {
+      "min": 0.0,
+      "max": 0.0,
+      "mean": 0.0
+    },
+    "momentum_mag": null,
+    "perturbation_vMag": {
+      "min": 0.23077600887873492,
+      "max": 0.24991666666666668,
+      "mean": 0.24021978905283534
+    },
+    "perturbation_ke_ratio": 0.8526894252575357,
+    "ring_12node": {
+      "radial_residual": {
+        "min": 9.778028748464316e-06,
+        "max": 9.778028748464316e-06,
+        "mean": 9.778028748464315e-06
+      },
+      "angle_residual": {
+        "min": 3.2345814549968785e-05,
+        "max": 3.2345814549968785e-05,
+        "mean": 3.2345814549968785e-05
+      },
+      "pairwise_chord_mad_rel": {
+        "min": 0.3276710371733059,
+        "max": 0.3276710371733059,
+        "mean": 0.3276710371733059
+      }
+    },
+    "pinned_count": 0
+  }
+}
