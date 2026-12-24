@@ -1247,6 +1247,23 @@ function updateNodes(nodes, worldScale, palette, overlays, intensity) {
 
         subatomicFactory.updateNode(renderGroup, time, dt, effectiveLayerStates, cameraDistance, palette, nodeCol);
         syncWitiwygRendererForNode(key, renderGroup, node, spec, time, dt);
+
+        if (renderGroup?.children?.length > 1) {
+            const expectedName = spec?.key ? `witiwyg-${spec.key}` : null;
+            const witiwygChildren = renderGroup.children.filter(
+                (ch) => typeof ch?.name === 'string' && ch.name.startsWith('witiwyg-')
+            );
+            if (witiwygChildren.length > 1) {
+                const keep =
+                    (expectedName && witiwygChildren.find((ch) => ch.name === expectedName)) ||
+                    witiwygChildren[witiwygChildren.length - 1];
+                for (const ch of witiwygChildren) {
+                    if (ch !== keep) {
+                        renderGroup.remove(ch);
+                    }
+                }
+            }
+        }
     }
 
     nodeRenderGroups.forEach((group, key) => {
@@ -3249,6 +3266,11 @@ function applyNodeMenuLayerOverrides(node, renderGroup, baseLayerStates, _spec, 
                 if (Array.isArray(sub.quarks)) {
                     sub.quarks.forEach((q) => { if (q) q.visible = false; });
                 }
+            }
+        } else if (hideBaseSubatomic) {
+            for (const ch of renderGroup.children) {
+                if (typeof ch?.name === 'string' && ch.name.startsWith('witiwyg-')) continue;
+                ch.visible = false;
             }
         }
 
