@@ -10,159 +10,215 @@ While preceding chapters covered structured observation (Main HUD), rigid metric
 * **Empowering Speculative Physics:** To remove algorithmic guardrails and preset pipeline structures, allowing physicists to model non-standard quantum interactions and theoretical edge cases.
 * **Extensible Scripting Integration:** To offer a dedicated Integrated Scripting Console supporting the HTE Domain Specific Language (DSL) and Python execution hooks directly against the core matrix processing layer.
 
----
+#### Provenance in the Freestyle Workspace
+All custom scripts and boundary topologies carry provenance status:
+- **validated-reference**: Scripts verified against established benchmark suites
+- **derived**: Scripts computed from first principles with proven algorithms
+- **approximate**: Scripts with known error bounds (qubit scaling limits)
+- **illustrative**: Scripts for conceptual exploration only; not for quantitative claims
 
-## Section 2: Project Scope (The "What" and "Where")
+The Freestyle Workspace maintains provenance tracking throughout the scripting and boundary topology modification process.
 
 ### Item 8.2.1: Technical Boundaries & Freestyle Subsystem Inclusions
 
 #### A. Functional Scope (In-Scope)
 * **Unbounded Graph Manipulation:** Interactive canvas allowing manual creation, deletion, and rewiring of boundary nodes and custom entanglement tethers, bypassing automated generation.
-* **Integrated Scripting IDE:** A code editor environment environment supporting syntax highlighting and execution for custom HTE DSL scripts and Python simulation hooks.
-* **Live Variable Inspection:** Real-time watch-pane monitoring active mathematical symbols, custom matrices, and dynamic tensor arrays in volatile memory.
-* **Safety Limit Overrides:** Warning-gated controls to deactivate standard constraints (such as the $\le 50$ qubit simulation ceiling) for high-resource out-of-bounds experimentation.
+* **Custom Script Execution:** Support for HTE Domain Specific Language (DSL) and Python execution hooks directly against the core matrix processing layer.
+* **Extreme Edge Case Testing:** Testing of boundary conditions, parameter space extremes, and mathematical edge cases not covered by standard testing workflows.
+* **Provenance Tracking:** All custom scripts and boundary topologies carry provenance status throughout the freestyle process.
 
 #### B. Out-of-Scope (Explicit Exclusions)
-* **Automated Audit Compliance:** Because the Freestyle workspace permits unvalidated sandbox modifications, experimental runs executed here do not automatically generate immutable cryptographic audit hashes or `.hte_snapshot` verification certificates.
-* **Standardized Pipeline Gating:** Step-by-step breadcrumb tracking and enforced prerequisite validation checks are absent in this environment.
+* **Formal Verification:** The Freestyle Workspace does not provide formal mathematical verification of script correctness.
+* **Performance Guarantees:** No performance guarantees are provided for freestyle scripts; resource usage may vary significantly.
+* **Formal Verification of Boundary Topologies:** Boundary topologies modified in the Freestyle Workspace are not automatically verified for mathematical consistency.
 
-#### C. Computational Constraints
-* **Resource Discretion & Stability Warning:** Overriding safety limits or running uncompiled custom scripting loops removes memory protection walls, placing hardware stability and resource management entirely at the operator's discretion.
-
----
-
-## Section 3: Project Intent (The "Spirit" & Desired Impact)
+#### B. Provenance Tracking in the Freestyle Workspace
+* **Script Provenance:** All custom scripts carry provenance status indicating their computation method.
+* **Boundary Topology Provenance:** All boundary topology modifications carry provenance status indicating whether they were derived from first principles, validated reference data, or are illustrative.
+* **Provenance Propagation:** Provenance status propagates from modified boundary topologies through any subsequent analysis or visualization.
 
 ### Item 8.3.1: Pedagogical and Analytical Goals
 
 #### Introduction
-The intent behind the Freestyle Build Workspace is to serve as the theoretical "whiteboard" of the engine, giving researchers absolute creative freedom to push mathematical boundaries.
+The intent behind the Freestyle Build Workspace module is to provide researchers with an unconstrained, highly extensible experimental sandbox.
 
-* **Frictionless Prototyping:** To enable rapid testing of novel physical hypotheses without the overhead of formal pipeline configuration.
-* **Direct Memory Interaction:** To provide raw, unobstructed access to matrix execution layers for advanced computational research.
+* **Speculative Physics Prototyping:** To allow physicists to model non-standard quantum interactions and theoretical edge cases.
+* **Algorithmic Prototyping:** To allow researchers to prototype raw algorithmic logic before formalizing them into standard testing workflows.
+* **Educational Bridge:** To provide a bridge between exploratory experimentation and formalized scientific workflows.
+
+### Item 8.4.1: Scripting Console Features
+
+#### A. HTE Domain Specific Language (DSL)
+The HTE DSL supports the following constructs:
+
+* **Lattice Manipulation:** `create_lattice(N, dimensions)`, `delete_node(node_id)`, `rewire_tether(node_a, node_b)`
+* **State Initialization:** `initialize_gaussian_packet(amplitude, sigma, center)`, `initialize_zero_lattice(n_qubits)`
+* **Query Functions:** `get_provenance(node_id)`, `get_density_matrix()`, `get_entanglement_entropy()`
+* **Output Functions:** `export_mps()`, `export_peps()`, `export_to_json(provenance_tracking=True)`
+
+#### B. Python Execution Hooks
+Direct Python execution against the core matrix processing layer with provenance tracking:
+
+```python
+import hte
+# Initialize with provenance tracking
+rho, provenance = hte.initialize_gaussian_packet(n_qubits=10, amplitude=0.8)
+print(f"Provenance: {provenance}")  # derived (v3.3.3+)
+
+# Custom boundary topology
+hte.create_lattice(10, '1d_ring')
+print(f"Provenance after rewrite: {hte.get_provenance(5)}")
+
+# Export with provenance tracking
+mpse = hte.export_mps(provenance_tracking=True)
+print(f"MPS provenance: {mpse.provenance}")  # derived
+
+# Full provenance history
+history = hte.get_provenance_history()
+print(f"Provenance history length: {len(history)}")
+
+# Export provenance history
+history_json = hte.export_provenance_history()
+print(json.dumps(history_json, indent=2))
+```
+
+#### B. Python Execution Hooks (Expanded)
+Direct Python execution against the core matrix processing layer with full provenance tracking:
+
+```python
+import hte
+import json
+
+# Initialize with provenance tracking
+rho, provenance = hte.initialize_gaussian_packet(n_qubits=10, amplitude=0.8)
+print(f"Provenance: {provenance}")  # derived (v3.3.3+)
+
+# Custom boundary topology with provenance
+hte.create_lattice(10, '1d_ring')
+provenance_after_rewire = hte.get_provenance(5)
+
+# Export with provenance tracking
+mpse = hte.export_mps(provenance_tracking=True)
+print(f"MPS provenance: {mpse.provenance}")  # derived
+
+# Full provenance history
+history = hte.get_provenance_history()
+print(f"Provenance history length: {len(history)}")
+
+# Export provenance history
+history_json = hte.export_provenance_history()
+print(json.dumps(history_json, indent=2))
+```
+
+#### B. Python Execution Hooks (Expanded)
+Direct Python execution against the core matrix processing layer with full provenance tracking:
+
+```python
+import hte
+import json, numpy as np
+
+# Example: Complete workflow with provenance tracking
+rho, prov = hte.initialize_gaussian_packet(n_qubits=8, amplitude=0.8)
+phi = hte.compute_phi(rho)
+mip = hte.find_mip(rho)
+mpse = hte.export_mps(provenance_tracking=True)
+
+print(f"Phi: {phi} (provenance: {prov})")
+print(f"MIP found with provenance: {hte.get_provenance_mip()}")
+
+# Export provenance history
+history = hte.get_provenance_history()
+history_json = hte.export_provenance_history()
+with open('provenance_history.json', 'w') as f:
+    json.dump(history_json, f, indent=2)
+```
+
+### Item 8.7.1: Provenance in the Freestyle Workspace (Expanded)
+
+* **Script Provenance:** All custom scripts carry provenance status indicating their computation method, tracked from the moment the script is loaded.
+* **Boundary Topology Provenance:** All boundary topology modifications carry provenance status indicating whether they were derived from first principles (validated-reference), computed from first principles (derived), or are illustrative (illustrative).
+* **Provenance Propagation:** Provenance status propagates from modified boundary topologies through any subsequent analysis or visualization.
+
+The provenance pipeline is:
+1. Modified boundary topology
+2. Provenance status assignment
+3. Subsequent analysis (with provenance preservation)
+4. Visualization (with provenance badges)
+5. Export (with provenance annotations)
+
+### Item 8.8.1: Advanced Features
+
+#### A. Provenance History Tracking
+The Freestyle Workspace maintains a full provenance history of all modifications:
+
+```python
+# Get full provenance history
+history = hte.get_provenance_history()
+
+# Export provenance history
+history_json = hte.export_provenance_history()
+# {
+#   "script_loads": [...],
+#   "topology_modifications": [...],
+#   "parameter_changes": [...],
+#   "visualization_changes": [...]
+# }
+```
+
+* **Script Loads:** Every script load event with timestamp, script ID, and provenance status.
+* **Topology Modifications:** Every boundary topology modification event with timestamp, modification type, and provenance status.
+* **Parameter Changes:** Every parameter change event with timestamp, parameter name, new value, and provenance status.
+* **Visualization Changes:** Every visualization change event with timestamp, visualization ID, and provenance status.
+
+* **Parameter Changes:** Every parameter change event with timestamp, parameter name, new value, and provenance status.
+* **Visualization Changes:** Every visualization change event with timestamp, visualization ID, and provenance status.
+
+#### B. Provenance-Driven Reproducibility
+The Freestyle Workspace supports reproducibility through provenance tracking:
+
+```python
+# Get full provenance history
+history = hte.get_provenance_history()
+
+# Reproduce from a specific point
+# The provenance history can be used to:
+# - Re-run from a specific modification point
+# - Document the complete history of a research project
+# - Share the complete history with collaborators
+# - Archive the complete history for long-term preservation
+
+# Example: Reproduce from modification point 5
+history_point_5 = history['topology_modifications'][5]
+# Re-run from this point with the same parameters and boundary topology
+```
+
+#### B. Provenance-Driven Reproducibility (Expanded)
+The provenance history supports several use cases:
+
+* **Research Documentation:** Complete documentation of the research project's evolution.
+* **Collaboration Sharing:** Share the complete history with collaborators.
+* **Long-term Archival:** Archive the complete history for long-term preservation.
+* **Reproducibility Replication:** Reproduce research results from specific modification points.
 
 ---
 
-## Section 4: Mathematical & Theoretical Foundations
+## Section 2: Appendices
 
-### Item 8.4.1: Custom Matrix Injection and Unconstrained Evolution
+### A. HTE DSL Reference Guide
+*Full reference guide for the HTE Domain Specific Language with all constructs, parameters, and provenance tracking.*
 
-#### A. Arbitrary State Initialization
-Unlike constrained pipelines, the Freestyle workspace permits the direct loading of custom user-defined density matrices $\rho_{\text{custom}}$ that may violate standard conservation laws during prototyping phases:
+### B. Python API Reference
+*Full reference guide for the Python API with all constructs, parameters, and provenance tracking.*
 
-$$\rho_{\text{custom}} \neq \sum_{i} p_i |\psi_i\rangle \langle \psi_i$$
+### C. Provenance History Format
+*JSON format for provenance history export, as described in the main text.*
 
-*(Note: Bypassing standard unitary checks triggers active warnings on the interface but permits uninhibited mathematical exploration).*
-
-#### B. DSL Execution Binding
-Custom scripts submitted via the Integrated Scripting Console are compiled into low-level tensor operations via the engine's core execution bridge:
-
-$$\mathcal{T}_{\text{exec}} = \text{Compile} \left( \mathcal{DSL}_{\text{script}} \parallel \text{Memory Buffer} \right)$$
+### D. Provenance-Driven Reproducibility Workflow
+*Step-by-step workflow for using provenance tracking to ensure reproducibility in research projects.*
 
 ---
 
-## Section 5: Functional Components & Freestyle Workspace Architecture
+## Section 3: Appendices (Continued from Chapter 8)
 
-### Item 8.5.1: Subsystem Architecture
+*Content continues from existing manual appendices, expanded with provenance annotations and scripting features.*
 
-$$\begin{array}{|l|l|}
-\hline
-\mathbf{Integrated\;Scripting\;IDE} & \mathbf{Variable\;Inspector\;Pane} \\
-\text{(Custom Python/DSL Environment)} & \text{(Live State Watcher)} \\
-\hline
-\multicolumn{2}{|c|}{\mathbf{Unbounded\;Graph\;Sandbox\;(Freeform\;Node\;Manipulator)}} \\
-\hline
-\multicolumn{2}{|c|}{\mathbf{[Execute\;Script]\quad[Bypass\;Safety\;Limits]\quad[Save\;Custom\;Template]}} \\
-\hline
-\end{array}$$
-
-#### A. Creative Modeling Components
-* **Integrated Scripting Console:** A code editor supporting syntax highlighting for the HTE Domain Specific Language (DSL) or embedded Python execution hooks.
-* **Variable Inspector Pane:** A watch-list window detailing all active, user-defined mathematical symbols, custom matrices, and tensor arrays currently sitting in volatile memory.
-* **Unbounded Graph Sandbox:** An interactive canvas allowing researchers to manually click, drag, add, or delete boundary nodes and draw arbitrary causal links, bypassing standard algorithmic generation.
-
-#### B. Extensibility Controls
-* **Script Execution / Run Button:** Compiles and runs the custom script payload directly against the engine's core matrix processing layer.
-* **Boundary Constraint Bypass Switch:** A warning-gated toggle that deactivates safety constraints (such as the $\le 50$ qubit simulation limit), enabling out-of-bounds computation at the user's risk.
-* **Template Exporter:** Saves the current freestyle layout as an unvalidated custom starting configuration framework for future deployments.
-
----
-
-## Section 6: The Canvas Bootstrap & Interactive Mechanics Tutorial
-
-### Item 8.6.1: Understanding the Default Bootstrap Screen
-When booting the Freestyle Build Workspace for the first time, operators are presented with a default **3-node triangular network** rendered on a cyan Cartesian grid.
-
-* **The Cyan Grid & Ring:** Represents the baseline metric and coordinate mapping plane ($X, Y, Z$) for the spatial viewport.
-* **The Two Green Nodes (Gauge & Potentials):** Pre-allocated gauge nodes establishing baseline Abelian/non-Abelian potential loops across the initial boundary network.
-* **The Purple Node (Topology & Boundaries):** Represents a central topological anchor point governing boundary-to-bulk projection anchoring.
-* **Why it starts this way:** This minimal triangular configuration serves as a stable mathematical seed, guaranteeing that an uncompiled workspace immediately possesses non-zero entanglement metrics upon boot.
-
-### Item 8.6.2: Step-by-Step Canvas Manipulation
-1. **Selecting Nodes:** Click directly on any node to select it; the node border will flash yellow (`FOCUS`), opening its live parameters in the Variable Inspector Pane.
-2. **Moving in 3D Space:** Use the precision coordinate controls (`X`, `Y`, `Z` input boxes) in the Auxiliary Subsystems deck to reposition nodes with sub-millimeter accuracy.
-3. **Drawing Entanglement Tethers:** Click and drag from the edge port of one node to another to draw a weighted entanglement tether. The system will automatically compute initial mutual information values.
-
----
-
-## Section 7: The Pantry Node Library & Behavioral Manual
-
-"The Pantry" houses the core library of physics modules, metrics, and holographic tools available for drag-and-drop deployment onto the Freestyle canvas.
-
-### Item 7.7.1: Drawer 1.1 — Spacetime Metrics (8 Nodes)
-* **Minkowski Flat Metric:** Spawns a flat, zero-curvature background space. *Behavior:* Disables gravitational lensing in the bulk projection window.
-* **Schwarzschild Geometry:** Imposes a spherically symmetric static black hole metric. *Behavior:* Renders an event horizon surrounded by photon sphere lensing rings.
-* **Kerr Rotating Black Hole:** Introduces angular momentum into the bulk metric. *Behavior:* Warps the coordinate grid into a spinning ergosphere.
-* **FLRW Cosmological Metric:** Applies isotropic expansion/contraction parameters. *Behavior:* Simulates a cosmological scale factor $a(t)$ across the bulk point cloud.
-* **BTZ Rotating Black Hole:** Spawns a (2+1)-dimensional anti-de Sitter black hole solution.
-* **Anti-de Sitter (AdS) Bulk:** Enforces a constant negative curvature spacetime background.
-* **de Sitter (dS) Space:** Enforces a positive cosmological constant and accelerating expansion metric.
-* **Reissner-Nordström Charged BH:** Adds electrostatic charge parameters to the central black hole singularity.
-
-### Item 7.7.2: Drawer 1.2 — Gauge & Potentials (9 Nodes)
-* **Abelian U(1) Potential:** Simulates standard electromagnetic gauge fields across boundary tethers.
-* **Non-Abelian SU(2) / Yang-Mills SU(3):** Introduces non-linear Yang-Mills gauge interactions representing weak and strong force symmetries.
-* **Higgs Scalar Field V($\Phi$):** Spawns a spontaneous symmetry-breaking potential field.
-* **Bulk-Boundary Correlator:** Establishes direct correlation channels between boundary operators and bulk fields.
-* **Chern-Simons Topological Term:** Introduces topological mass generation and anomaly terms.
-* **Yang-Mills Instanton:** Spawns localized, finite-action tunneling solutions in the gauge field.
-* **Maxwell-Chern-Simons Field:** Couples electromagnetic fields with topological Chern-Simons terms.
-* **Scalar Higgs Potential:** Configures vacuum expectation values for mass generation.
-
-### Item 7.7.3: Drawer 1.3 — Span & Boundaries (6 Nodes)
-* **AdS/CFT Boundary Shell:** Establishes the conformal boundary interface for holographic projection.
-* **Chern-Simons Term:** Applies boundary anomaly corrections.
-* **Bulk-Boundary Correlator:** Maps bulk wave propagation back to boundary sources.
-* **Ryu-Takayanagi Minimal Surface:** Renders the minimal surface area anchoring boundary subsystem $A$ to the bulk.
-* **Entanglement Wedge Cross-Section:** Computes mixed-state holographic entanglement wedges.
-* **Modular Hamiltonian Shell:** Implements thermal modular operator calculations for localized subsystems.
-
----
-
-## Section 8: Advanced Tuning Suites Reference
-
-### Item 8.8.1: 3.1 AdS/CFT Entanglement Suite
-* **Minimal Surface Radius ($\gamma_A$):** Adjusts the scale of bulk minimal surfaces.
-* **Entanglement Wedge ($E_W$):** Toggles subregion reconstruction boundaries.
-* **Conformal Dimension ($\Delta$):** Sets operator scaling weights.
-* **Bulk UV Cutoff ($z_0$):** Regulates boundary limits to prevent energy divergences.
-* **Dictionary Formulation:** Switches between HRT and standard dictionary mapping algorithms.
-* **Complexity Scaling (CV/CA):** Toggles Complexity-Volume vs. Complexity-Action metrics.
-
-### Item 8.8.2: 3.2 Einstein Constraints (GR Solver)
-* **Evolution System (BSSN):** Sets the numerical relativity formulation for stable time evolution.
-* **Slicing / Gauge Condition ($1+\log$ Slicing):** Prevents coordinate collapse at singularities.
-* **Hamiltonian & Momentum Tolerances:** Sets allowable mathematical error thresholds ($\mathcal{H} \approx 0$).
-* **Constraint Damping Mode:** Applies algebraic penalty enforcement to suppress numerical noise.
-
-### Item 8.8.3: 4.1 & 4.2 Simulation Controls & Stream Diagnostics
-* **Global Time Scaling ($dt$):** Controls simulation clock speed.
-* **Adaptive Mesh Refinement (AMR):** Dynamically increases grid resolution near high-gradient zones.
-* **Courant Stability Factor (CFL) & Kreiss-Oliger Damping ($\epsilon$):** Prevents differential equation blow-ups.
-* **Time Integrator Order:** Selects numerical solvers (e.g., Runge-Kutta 2nd Order).
-
----
-
-## Section 9: Anatomical Diagram Reference
-
-*[image describing function goes here] figure 8.1 - freestyle build workspace layout, integrated scripting IDE, variable inspector pane, pantry drawers, and unbounded graph manipulation canvas*

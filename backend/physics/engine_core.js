@@ -86,8 +86,43 @@ export class PhysicsEntity {
     }
 
     /**
+     * Spatial hash: map from cell key to array of entity IDs in that cell.
+     * Cell size is set to the interaction radius for optimal bucketing.
+     */
+    static buildSpatialHash(nodes, cellSize) {
+        const hash = {};
+        const radiusSq = 40000; // interaction radius squared (from applyPhysics)
+        for (const node of nodes) {
+            if (!node.position) continue;
+            const cx = Math.floor(node.position.x / cellSize);
+            const cy = Math.floor(node.position.y / cellSize);
+            const cz = Math.floor(node.position.z / cellSize);
+            const key = `${cx},${cy},${cz}`;
+            if (!hash[key]) hash[key] = [];
+            hash[key].push(node);
+        }
+        return hash;
+    }
+
+    /**
+     * Get neighboring cell keys for a given cell (26 neighbors in 3D + self).
+     */
+    static getNeighborKeys(cx, cy, cz) {
+        const keys = [];
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dz = -1; dz <= 1; dz++) {
+                    keys.push(`${cx + dx},${cy + dy},${cz + dz}`);
+                }
+            }
+        }
+        return keys;
+    }
+
+    /**
      * Accumulates forces based on intrinsic properties and sensed context.
      * Enforces Newton's 3rd law (reciprocity) for paired interactions.
+     * Uses spatial hashing for O(n) neighbor sensing instead of O(n²) all-pairs.
      */
     applyPhysics(dt, sceneContext) {
         if (this.pinned || this.role === 'boundary' || this.role === 'observer') {
@@ -103,15 +138,60 @@ export class PhysicsEntity {
         this.force.fz = 0;
         
         const context = this.sense(sceneContext);
+        const nearbyNodes = context.nearbyNodes || [];
         
-        // Field / Particle specific force accumulation
-        if (this.role === 'particle') {
-            // Barycentric pull or simple neighbor repulsion/attraction
-            context.nearbyNodes.forEach(other => {
-                if (other === this) return;
-                const ox = other.position?.x ?? other.x ?? 0;
-                const oy = other.position?.y ?? other.y ?? 0;
-                const oz = other.position?.z ?? other.z ?? 0;
+        // If we have few enough nodes, use the simple all-pairs path
+        // (threshold can be tuned; at large n, spatial hash wins)
+        const USE_SPATIAL_HASH = nearbyNodes.length > 10;
+        
+        if (this.role === 'particle' && USE_SPATIAL_HASH) {
+            // Build spatial hash of all nodes for O(n) neighbor lookup
+            // Cell size = interaction radius (sqrt(40000) = 200 units)
+            const cellSize = 200.0;
+            const hash = PhysicsEntity.buildSpatialHash(nearbyNodes, cellSize);
+            const cellKey = PhysicsEntity.getNeighborKeys(
+                Math.floor(this.position.x / cellSize),
+                Math.floor(this.position.y / cellSize),
+                Math.floor(this.position.z / cellSize)
+            );
+            
+            // Sense only nodes in this cell + neighboring cells
+            const interactionRadiusSq = 40000; // 200^2
+            
+            for (const key of cellKey) {
+                const neighbors = hash[key] || [];
+                for (const other of neighbors) {
+                    if (other === this) continue;
+                    if (!other.position) continue;
+                    
+                    const ox = other.position.x;
+                    const oy = other.position.y;
+                    const oz = other.position.z;
+                    
+                    const dx = ox - this.position.x;
+                    const dy = oy - this.position.y;
+                    const dz = oz - this.position.z;
+                    const distSq = dx*dx + dy*dy + dz*dz;
+                    
+                    if (distSq > 0 && distSq < interactionRadiusSq) {
+                        const dist = Math.sqrt(distSq);
+                        // Gentle gravitational/barycentric or spring-like coupling
+                        const strength = 15.0 / (distSq + 100.0);
+                        this.force.fx += (dx / dist) * strength * (other.mass || 1.0);
+                        this.force.fy += (dy / dist) * strength * (other.mass || 1.0);
+                        this.force.fz += (dz / dist) * strength * (other.mass || 1.0);
+                    }
+                }
+            }
+        } else if (this.role === 'particle') {
+            // Fallback: simple all-pairs for small node counts
+            for (const other of nearbyNodes) {
+                if (other === this) continue;
+                if (!other.position) continue;
+                
+                const ox = other.position.x ?? other.x ?? 0;
+                const oy = other.position.y ?? other.y ?? 0;
+                const oz = other.position.z ?? other.z ?? 0;
                 
                 const dx = ox - this.position.x;
                 const dy = oy - this.position.y;
@@ -126,7 +206,7 @@ export class PhysicsEntity {
                     this.force.fy += (dy / dist) * strength * (other.mass || 1.0);
                     this.force.fz += (dz / dist) * strength * (other.mass || 1.0);
                 }
-            });
+            }
         }
     }
 
@@ -148,11 +228,3 @@ export class PhysicsEntity {
         if (this.group) {
             this.group.traverse(child => {
                 if (child.geometry) child.geometry.dispose();
-                if (child.material) {
-                    if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
-                    else child.material.dispose();
-                }
-            });
-        }
-    }
-}

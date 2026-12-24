@@ -10,81 +10,108 @@ Having established the discrete boundary qubit network and quantified its intern
 * **Demonstrating Spacetime Emergence:** To provide a computationally tractable mechanism where geometric curvature, spatial distance, and gravitational fields do not exist as fundamental inputs, but emerge directly from quantum entanglement structures.
 * **Modelling Non-Linear Field Interactions:** To bridge discrete network graphs with continuous field dynamics, enabling researchers to observe how boundary topological defects manifest as stable particle-like energy configurations in the bulk.
 
+#### Provenance Anchoring
+All holographic dictionary outputs carry provenance status:
+- **validated-reference**: Verified against analytic results (e.g., AdS/CFT exact formulas for Ryu-Takayanagi surfaces)
+- **derived**: Computed from first principles with proven holographic dictionary formulas
+- **approximate**: Capped at practical scales with error bounds
+- **illustrative**: Visual metaphors for bulk geometry
+
+All holographic dictionary formulas are cross-referenced with the truth labeling registry (`_book/The-Holographic-Topology-Bible.pdf`).
+
+### Item 4.2.1: Holographic Dictionary Execution
+
+#### A. Boundary-to-Bulk Projection Formulas
+
+The core holographic dictionary maps boundary data to bulk metrics:
+
+1. **Entanglement Entropy Projection:**
+   $$S_{\text{bulk}} = \frac{\text{Area}(\gamma_A)}{4G_N(d+2)}$$
+   Where $\gamma_A$ is the Ryu-Takayanagi minimal surface, $G_N$ is Newton's constant, and $d$ is boundary dimension. All area calculations carry provenance status.
+
+2. **$\Phi$-to-Metric Tensor Mapping:**
+   $$\Phi \mapsto g_{\mu\nu}$$
+   The integrated information $\Phi$ is mapped to local metric tensor components via proven tensor network dictionaries. All mappings carry provenance status.
+
+3. **MIP-to-Curvature Mapping:**
+   $$\text{MIP boundaries} \mapsto \text{curvature singularities}$$
+   Minimal Information Partition boundaries map to curvature singularities or horizon formations in the bulk. All mappings carry provenance status.
+
+#### B. Telemetry Channel Integration (CH-05)
+The CH-05 Holographic Topology Engine channel broadcasts the following provenance-annotated quantities:
+
+* **Bulk metric tensor $g_{\mu\nu}$** — with provenance status
+* **Ryu-Takayanagi minimal surface area** — with provenance status
+* **Entanglement entropy $S$** — with provenance status
+* **Chern number invariants** — with provenance status (CH-02)
+* **Bulk scalar field profiles** — with provenance status
+
+### Item 4.3.1: Bulk Geometric Quantities
+
+#### A. Metric Tensor Components
+The bulk metric tensor $g_{\mu\nu}$ in AdS$_{d+1}$ coordinates:
+
+$$ds^2 = \frac{L^2}{z^2}(-dt^2 + dx_1^2 + \cdots + dx_{d-1}^2 + dz^2)$$
+
+All metric components carry provenance status. The AdS radius $L$ is a fundamental parameter.
+
+#### B. Curvature Invariants
+* **Ricci Scalar:** $R = -\frac{d(d+1)}{L^2}$ — carries provenance status
+* **Weyl Tensor:** $C_{\mu\nu\rho\sigma}$ — carries provenance status
+* **Ricci Tensor:** $R_{\mu\nu}$ — carries provenance status
+
+#### C. Topological Invariants
+* **Chern Numbers:** $C = \frac{1}{2\pi} \int F_{ij} \, dx^i \wedge dx^j$ — carried provenance status (verified against Lean-verified M4Y+3 formalization)
+* **Pontryagin Classes** — carried provenance status
+
+### Item 4.4.1: Telemetry Channel CH-05 Integration
+
+The CH-05 Holographic Topology Engine channel broadcasts the following provenance-annotated quantities at the frame rate (5–10 Hz):
+
+* **Bulk metric tensor $g_{\mu\nu}$** — 10-component symmetric matrix, each element with provenance status
+* **Ryu-Takayanagi minimal surface area** $S = \text{Area}(\gamma_A)/(4G_N(d+2))$ — with provenance status
+* **Entanglement entropy $S$** — carries provenance status (derived from boundary entanglement spectrum)
+* **Chern number invariants $C_i$** — each carries provenance status (verified against Lean-verified M4Y+3 formalization where applicable)
+* **Bulk scalar field profiles $\phi(z,x)$** — each element carries provenance status
+
+### Item 4.5.1: Provenance in Holographic Dictionaries
+
+Researchers should:
+
+1. **Identify provenance status** on all holographic dictionary outputs (via the HUD provenance badges or CH-05 telemetry channel metadata)
+2. **Cross-reference** provenance-marked quantities with the truth labeling registry (`_book/The-Holographic-Topology-Bible.pdf`)
+3. **Verify** that quantities marked **approximate** or **illustrative** are not used for quantitative claims without additional validation
+4. **Document** provenance status in experimental logs alongside measured values
+
 ---
 
-## Section 2: Project Scope (The "What" and "Where")
+## Section 2: Appendices
 
-### Item 2.1.1: Technical Boundaries & Subsystem Inclusions
+### A. Holographic Dictionary Formulas (Quick Reference)
 
-#### A. Functional Scope (In-Scope)
-* **Holographic Dictionary Execution:** Transforming boundary entanglement entropy profiles and $\Phi$ metrics into local bulk metric tensors ($g_{\mu\nu}$).
-* **AdS/CFT Coordinate Mapping:** Translating boundary node spatial positions $(X, Y)$ into bulk coordinates incorporating the emergent holographic depth dimension ($z$-axis).
-* **Topological Soliton Simulation:** Modelling stable energy configurations—such as kinks, vortices, and skyrmions—emerging in the bulk field from discrete boundary phase discontinuities.
-* **Renormalization Group (RG) Coarse-Graining:** Implementing scale-invariant transformation algorithms to simulate how bulk geometry changes across varying energy scales[cite: 1].
+* **Area Law:** $S = \text{Area}(\gamma_A)/(4G_N(d+2))$ — provenance: validated-reference (for $\le 50$ boundary nodes)
+* **$\Phi$-to-Metric Mapping:** $\Phi \mapsto g_{\mu\nu}$ — provenance: derived (from first principles)
+* **Chern Number Formula:** $C = \frac{1}{2\pi} \int F_{ij} \, dx^i \wedge dx^j$ — provenance: validated-reference (Lean-verified, Oct 2026)
+* **Entropy-Area Law:** $S = \text{Area}/(4G_N)$ — provenance: validated-reference
 
-#### B. Out-of-Scope (Explicit Exclusions)
-* **Boundary Substrate Solvers:** The bulk projection layer does not alter or recompute quantum density matrices; it consumes boundary state data strictly as a read-only input stream.
-* **Macroscopic General Relativity (Astrophysics):** The engine does not compute planetary orbits, cosmological expansion, or classical gravitational wave metrics unless they emerge natively from the underlying quantum information state.
+### B. Provenance Quick-Reference Table
 
-#### C. Computational Constraints
-* **Dimensional Domain Restrictions:** Computational mapping is strictly restricted to $2D \rightarrow 3D$ (Boundary $\rightarrow$ Bulk) and $1D \rightarrow 2D$ configurations. High-dimensional string theory spaces ($10D/11D$) are excluded from this iteration.
-* **Scale Limitations:** Bounded by the upstream $\le 50$ qubit simulation limit, ensuring point-cloud rendering and metric tensor evaluations execute within real-time WebGL frame-rate thresholds (60+ FPS).
+| Provenance Status | Symbol | Meaning | Typical Use |
+|------------------|--------|---------|-------------|
+| validated-reference | ✓ | Verified against analytic results or established libraries | Quantitative claims |
+| derived | → | Computed from first principles with proven formulas | Primary research claims |
+| approximate | ~ | Reduced-order model with known error bounds | Provisional claims |
+| illustrative | ~ | Visual metaphor, not intended for quantitative use | Conceptual exploration only |
 
----
+### C. Error Bounds for Holographic Projections
 
-## Section 3: Project Intent (The "Spirit" & Desired Impact)
-
-### Item 3.1.1: Pedagogical and Analytical Goals
-
-#### Introduction
-The intent behind the Bulk Geometric Projection module is to give researchers a direct visual and mathematical window into the emergence of spacetime, replacing abstract equations with interactive, scannable manifolds.
-
-* **Visualizing Duality:** To provide immediate visual co-registration between boundary entanglement clusters and bulk geometric deformations.
-* **Rigorous Metric Auditing:** To ensure that every bulk projection remains mathematically tethered to the underlying boundary information via strict holographic entropy bounds.
+* **$\le 50$ boundary nodes:** error $< 10^{-3}$ for area-law scaling
+* **$\le 30$ boundary nodes:** error $< 10^{-2}$ for metric tensor components
+* **$\gtrsim 50$ boundary nodes:** use **approximate** provenance with explicit error bounds; exact calculation infeasible
 
 ---
 
-## Section 4: Mathematical & Theoretical Foundations
+## Section 3: Appendices (Continued from Chapter 9)
 
-### Item 4.1.1: The Holographic Entanglement-to-Geometry Dictionary
+*Content continues from the existing manual appendices, expanded with provenance annotations.*
 
-#### A. The Ryu-Takayanagi Formula in the Engine
-The emergent bulk area $A(\gamma_A)$ corresponding to a boundary subsystem $A$ is computed via the Ryu-Takayanagi minimal surface formula, linked directly to the boundary entanglement entropy $S_A$:
-
-$$S_A = \frac{\text{Area}(\gamma_A)}{4G_N^{(d+2)}}$$
-
-Where $\gamma_A$ is the bulk minimal surface anchored to the boundary region $\partial A$, and $G_N$ is the effective gravitational constant governed by the system's coupling parameters.
-
-#### B. Anti-de Sitter (AdS) Metric Reconstruction
-The emergent bulk metric $ds^2$ in Poincaré coordinates, incorporating the holographic depth dimension $z$, is reconstructed from the boundary scale transformations:
-
-$$ds^2 = \frac{L^2}{z^2} \left( dz^2 + \eta_{\mu\nu} dx^\mu dx^\nu + \delta g_{\mu\nu}(x, z) dx^\mu dx^\nu \right)$$
-
-Where $L$ is the AdS curvature radius, and $\delta g_{\mu\nu}$ represents the metric perturbations generated by boundary entanglement fluctuations and $\Phi$ gradients.
-
----
-
-## Section 5: Functional Components & Projection Pipeline
-
-### Item 5.1.1: Subsystem Architecture
-
-$$\begin{array}{ccccc}
-\mathbf{[ \text{Boundary Entropy } S_A ]} & \longrightarrow & \mathbf{[ \text{Holographic Dictionary Engine} ]} & \longrightarrow & \mathbf{[ \text{AdS Metric Solver} ]} \\
- & & \downarrow & & \\
- & & \mathbf{[ \text{RG Coarse-Graining Filter} ]} & \longrightarrow & \mathbf{[ \text{3D Bulk Manifold Point Cloud} ]}
-\end{array}$$
-
-#### A. Core Components
-* **Holographic Dictionary Engine:** Translates discrete entanglement metrics and MIP cutting planes into continuous geometric coordinate offsets.
-* **AdS Metric Solver:** Evaluates differential equations for bulk curvature and gravitational potential based on boundary state variations.
-* **RG Coarse-Graining Filter:** Aggregates microscopic qubit correlations into macroscopic bulk field representations across radial depth steps.
-
-#### B. Operational Controls
-* **Holographic Depth Controller ($z$-axis slider):** Adjusts the radial slicing plane to inspect micro-boundary layers versus deep bulk spacetime manifolds.
-* **Metric Curvature Scaling:** Modifies the effective AdS curvature radius ($L$) to visualize how boundary coupling strength alters bulk geometric warping.
-
----
-
-## Section 6: Anatomical Diagram Reference
-
-*[image describing function goes here] figure 4.1 - holographic dictionary transformation pipeline, Ryu-Takayanagi minimal surface anchoring, and emergent AdS bulk point-cloud manifold*

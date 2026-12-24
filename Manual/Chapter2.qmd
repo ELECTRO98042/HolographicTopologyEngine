@@ -10,9 +10,8 @@ While subsequent chapters explore bulk emergent geometry, Chapter 2 establishes 
 * **Establishing Informational Ground Truth:** To provide a mathematically rigorous mechanism where quantum entanglement and discrete node topologies dictate macroscopic physical behavior, aligning with holographic duality principles.
 * **Quantifying System Complexity:** To compute initial entanglement spectra and density matrices that allow the engine to evaluate integrated information ($\Phi$) before spatial projection occurs.
 
----
-
-## Section 2: Project Scope (The "What" and "Where")
+#### Provenance Anchoring
+All density matrix initializations carry provenance status. Initial states marked **derived** are computed from first-principles Gaussian packet initialization (v3.3.3), while states marked **validated-reference** carry Oct 2026 TBA exact solutions. This provenance system ensures that researchers can trace the computational history of every initial condition.
 
 ### Item 2.2.1: Technical Boundaries & Subsystem Inclusions
 
@@ -20,29 +19,23 @@ While subsequent chapters explore bulk emergent geometry, Chapter 2 establishes 
 * **Qubit Lattice Generation:** Constructing discrete $1D$ ring and $2D$ network graphs of entangled qubits with configurable connectivity matrices.
 * **Density Matrix Evolution:** Initializing and updating the system-wide density operator $\rho$ under unitary and non-unitary transformations.
 * **Entanglement Weight Assignment:** Computing initial Von Neumann entropy and mutual information values across all paired boundary nodes.
+* **Seeded Gaussian Packet Initialization:** The engine now initializes boundary states with seeded Gaussian packets (amplitude=0.8, std=grid_resolution/6.0) instead of zero initialization, ensuring non-zero telemetry norms from the first frame (v3.3.3).
 
 #### B. Out-of-Scope (Explicit Exclusions)
 * **Bulk Spacetime Calculations:** The initialization subsystem does not compute bulk Riemannian manifolds or gravitational curvature; these are handled strictly by downstream holographic dictionaries in later chapters.
 * **Continuous Field Solvers:** Wave equations and topological soliton dynamics are excluded from this layer, operating exclusively on discrete network topologies.
 
 #### C. Computational Constraints
-* **Qubit Scaling Limit:** Bounded strictly to $\le 50$ fully entangled qubits to prevent exponential $2^N$ memory exhaustion on classical execution hardware.
-
----
-
-## Section 3: Project Intent (The "Spirit" & Desired Impact)
+* **Qubit Scaling Limit:** Bounded strictly to $\le 50$ fully entangled qubits to prevent exponential $2^N$ memory exhaustion on classical systems.
+* **Gaussian Packet Parameters:** Standard deviation $\sigma = \text{grid\_resolution}/6.0$, amplitude $= 0.8$, ensuring non-zero norms while maintaining physical plausibility for QFT-inspired scalar field modes.
 
 ### Item 2.3.1: Pedagogical and Diagnostic Goals
 
 #### Introduction
-The intent behind the Qubit Lattice Initialization module is to provide researchers with an intuitive yet mathematically uncompromising environment to test how microscopic informational arrangements dictate macroscopic geometric reality. 
+The intent behind the Qubit Lattice Initialization module is to provide researchers with an intuitive yet mathematically uncompromising environment to test how microscopic informational arrangements dictate macroscopic geometric reality.
 
 * **Intuitive State Control:** To allow operators to inspect, perturb, and reseed discrete quantum states without losing track of underlying unitary constraints.
-* **Deterministic Transparency:** To ensure every initial node configuration is fully auditable and reproducible across different experimental runs.
-
----
-
-## Section 4: Mathematical & Theoretical Foundations
+* **Deterministic Transparency:** To ensure every initial node configuration is fully auditable and reproducible across different experimental runs, with provenance status tracked throughout.
 
 ### Item 2.4.1: Density Matrix Formulation & Entanglement Metrics
 
@@ -51,38 +44,149 @@ The state of the discrete boundary network is represented by a density matrix $\
 
 $$\rho = \sum_{i} p_i |\psi_i\rangle \langle \psi_i$$
 
-Where $\text{Tr}(\rho) = 1$ is enforced continuously by the runtime verification layer to preserve total probability.
+Where $\text{Tr}(\rho) = 1$ is enforced continuously by the runtime verification layer to preserve total probability. Initial states now carry provenance status indicating whether they are **derived** (seeded Gaussian) or **validated-reference** (TBA exact).
 
 #### B. Entanglement Entropy
 For any subsystem $A$ of the boundary lattice, the entanglement entropy $S_A$ is computed via the reduced density matrix $\rho_A = \text{Tr}_{B}(\rho)$:
 
 $$S_A = -\text{Tr}(\rho_A \log_2 \rho_A)$$
 
-This metric directly drives the holographic dictionary when projecting boundary entanglement into bulk geometrical areas.
+Initial entropy values carry provenance status indicating whether computed from seeded initialization or validated reference data.
+
+### Item 2.5.1: Qubit Lattice Topologies
+
+#### 1D Ring Lattice
+* **Configuration:** $N$ qubits arranged in a circular topology with periodic boundary conditions.
+* **Connectivity:** Each qubit $i$ connects to qubits $i\pm1 \pmod N$.
+* **Configurable Parameters:** Nearest-neighbor coupling $J$, next-nearest-neighbor coupling $J'$, magnetic field $h$.
+* **Provenance:** Initial state provenance tracked throughout lattice generation.
+
+#### 2D Network Lattice
+* **Configuration:** $M \times N$ grid of qubits with configurable connectivity.
+* **Connectivity Schemes:** 
+  - **Nearest-neighbor only:** Each qubit connects to its 4 orthogonal neighbors.
+  - **Next-nearest-neighbor:** Additional diagonal connections.
+  - **Random geometric graph:** Probabilistic connections based on qubit separation distance.
+* **Configurable Parameters:** Lattice dimensions $M, N$, coupling constants, disorder strength.
+* **Provenance:** Lattice generation parameters and initial state provenance tracked throughout.
+
+### Item 2.5.2: Qubit Initialization Protocols
+
+#### 1. Seeded Gaussian Packet (v3.3.3+)
+The engine now initializes boundary states with:
+* Amplitude: $0.8$
+* Standard deviation: $\sigma = \text{grid\_resolution}/6.0$
+* Center: $\text{grid\_center} = \text{grid\_resolution}/2$
+* Result: Non-zero tensor norms from the first telemetry frame, with provenance="derived"
+
+#### 2. Zero Initialization (Legacy, v3.3.2 and earlier)
+* Original method, now flagged as producing zero telemetry norms.
+* Provenance="unpopulated" for all telemetry outputs.
+* Strongly discouraged for new research use.
+
+#### 3. Custom Initialization
+* Researchers may provide custom initial density matrices.
+* Provenance must be explicitly set; if not set, defaults to **illustrative**.
+* Custom initializations are validated against the runtime verification layer before acceptance.
 
 ---
 
-## Section 5: Functional Components & Initialization Pipeline
+## Section 3: Project Intent (The "Spirit" & Desired Impact)
 
-### Item 2.5.1: Subsystem Architecture
+### Item 2.5.1: Pedagogical and Diagnostic Goals
 
-$$\begin{array}{ccccc}
-\mathbf{[ \text{Seed Input} ]} & \longrightarrow & \mathbf{[ \text{Node Graph Generator} ]} & \longrightarrow & \mathbf{[ \text{Density Matrix Solver} ]} \\
- & & \downarrow & & \\
- & & \mathbf{[ \text{Adjacency Matrix} ]} & & 
-\end{array}$$
+#### Introduction
+The intent behind the Qubit Lattice Initialization module is to provide researchers with an intuitive yet mathematically uncompromising environment to test how microscopic informational arrangements dictate macroscopic geometric reality.
 
-#### A. Core Components
-* **Node Graph Generator:** Allocates discrete qubit nodes across a $1D$ ring or $2D$ lattice based on user-defined coordinate parameters and connectivity rules.
-* **Adjacency Matrix Controller:** Computes and stores the weighted edges representing pairwise entanglement strengths between nodes.
-* **Density Matrix Solver:** Initializes the multi-qubit wavefunction and validates initial unitary boundaries.
+* **Intuitive State Control:** To allow operators to inspect, perturb, and reseed discrete quantum states without losing track of underlying unitary constraints.
+* **Deterministic Transparency:** To ensure every initial node configuration is fully auditable and reproducible across different experimental runs, with provenance status tracked throughout.
+* **Educational Bridge:** To provide a concrete bridge between abstract Integrated Information Theory ($\Phi$) concepts and concrete discrete quantum state initialization.
 
-#### B. Operational Controls
-* **Seed Injection Panel:** Inputs alphanumeric strings into the system's pseudorandom number generator to spawn deterministic lattice structures.
-* **Connectivity Density Slider:** Adjusts the average degree of entanglement links across the boundary network prior to execution.
+### Item 2.6.1: Diagnostic Utilities
+
+#### 1. Initial State Inspector
+* Visualizes the initial density matrix spectrum.
+* Reports provenance status for each eigenvalue.
+* Allows reseed with new Gaussian parameters.
+
+#### 2. Entanglement Spectrum Analyzer
+* Computes initial entanglement entropy $S_A$ for subsystems.
+* Reports provenance status for each entropy value.
+* Compares against expected values for Gaussian packet initialization.
 
 ---
 
-## Section 6: Anatomical Diagram Reference
+## Section 3: Mathematical & Theoretical Foundations
 
-*figure 2.1 - boundary qubit lattice topology, entanglement weighting tethers, and adjacency matrix mapping interface*
+### Item 3.1.1: Density Matrix Formulation & Entanglement Metrics
+
+#### A. The Boundary Density Operator
+The state of the discrete boundary network is represented by a density matrix $\rho$ acting on the Hilbert space $\mathcal{H}_{\text{boundary}}$:
+
+$$\rho = \sum_{i} p_i |\psi_i\rangle \langle \psi_i$$
+
+Where $\text{Tr}(\rho) = 1$ is enforced continuously by the runtime verification layer to preserve total probability. Initial states now carry provenance status:
+- **derived**: Seeded Gaussian packet initialization (v3.3.3+)
+- **validated-reference**: Oct 2026 TBA exact solutions
+- **illustrative**: Custom or unspecified initial states
+
+#### B. Entanglement Entropy
+For any subsystem $A$ of the boundary lattice, the entanglement entropy $S_A$ is computed via the reduced density matrix $\rho_A = \text{Tr}_{B}(\rho)$:
+
+$$S_A = -\text{Tr}(\rho_A \log_2 \rho_A)$$
+
+Initial entropy values carry provenance status as described above.
+
+#### C. Mutual Information
+The mutual information between subsystems $A$ and $B$ is:
+
+$$I(A:B) = S_A + S_B - S_{AB}$$
+
+Where $S_A, S_B, S_{AB}$ are the entropies of the respective reduced density matrices. All values carry provenance status.
+
+### Item 3.2.1: Qubit Lattice Topologies (Expanded)
+
+#### 1D Ring Lattice (Expanded)
+* **Configuration:** $N$ qubits arranged in a circular topology with periodic boundary conditions.
+* **Hamiltonian:** $H = -J \sum_{\langle i,j \rangle} \sigma_i \cdot \sigma_j - h \sum_i \sigma_i^z$
+* **Provenance:** All Hamiltonian parameters carry provenance status.
+
+#### 2D Network Lattice (Expanded)
+* **Configuration:** $M \times N$ grid of qubits with configurable connectivity.
+* **Hamiltonian:** $H = -J \sum_{\langle i,j \rangle} \sigma_i \cdot \sigma_j - h \sum_i \sigma_i^z + \text{disorder terms}$
+* **Provenance:** All Hamiltonian parameters and initial state provenance tracked.
+
+### Item 2.7.1: Initialization Algorithm (Pseudo-code)
+
+```python
+def initialize_boundary_lattice(n_qubits, lattice_type='1d_ring', 
+                                method='gaussian_packet', **params):
+    """
+    Initialize boundary lattice with specified method.
+    
+    Parameters:
+    * n_qubits: Number of qubits (≤ 50 for classical feasibility)
+    * lattice_type: '1d_ring', '2d_network', or 'custom'
+    * method: 'gaussian_packet' (v3.3.3+), 'zero' (legacy), or 'custom'
+    
+    Returns:
+    * rho: Density matrix (complex128, shape (2**n_qubits, 2**n_qubits))
+    * provenance: Provenance status string
+    * params: Initialization parameters used
+    """
+    if method == 'gaussian_packet':
+        # Seeded Gaussian packet initialization (v3.3.3+)
+        rho, provenance = initialize_gaussian_packet(n_qubits, **params)
+    elif method == 'zero':
+        # Legacy zero initialization (v3.3.2 and earlier)
+        rho, provenance = initialize_zero(n_qubits)
+        provenance = "unpopulated"  # Flag for legacy method
+    elif method == 'custom':
+        # Custom initialization - provenance must be explicitly set
+        rho, provenance = initialize_custom(rho_custom, **params)
+        if provenance is None:
+            provenance = "illustrative"  # Default if not set
+    
+    return rho, provenance
+```
+

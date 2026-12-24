@@ -1,25 +1,5 @@
-export class WaveEquationSolver {
-    constructor(gridSize = 32, damping = 0.99, waveSpeed = 0.5) {
-        this.gridSize = gridSize;
-        this.damping = damping;
-        this.c2 = waveSpeed * waveSpeed; // Wave propagation speed squared (unit grid spacing)
-        this.provenance = "damped_fdtd_2d";
-        
-        const count = gridSize * gridSize;
-        this.current = new Float32Array(count);
-        this.previous = new Float32Array(count);
-        this.next = new Float32Array(count);
-    }
-
-    // Inject energy or boundary perturbation at a specific grid coordinate
-    disturb(x, y, amplitude) {
-        if (x > 0 && x < this.gridSize - 1 && y > 0 && y < this.gridSize - 1) {
-            const index = y * this.gridSize + x;
-            this.current[index] += amplitude;
-        }
-    }
-
-    // Apply Dirichlet boundary conditions from external stream / holographic edge states
+// WaveEquationSolver.js
+// Apply Dirichlet boundary conditions from external stream / holographic edge states
     setBoundaryEdge(edgeData) {
         // Can be mapped to incoming telemetry entropy or boundary node states
         const len = Math.min(edgeData.length, this.gridSize);
@@ -28,10 +8,28 @@ export class WaveEquationSolver {
         }
     }
 
+    // Apply CFL condition and compute safe time step
+    // CFL for 2D wave equation: dt <= 1 / sqrt(2) * dx / c  (with dx=1, c=waveSpeed)
+    // We enforce dt <= sqrt(0.5 / c2) where c2 = waveSpeed^2
+    computeSafeDt(userDt) {
+        const c2 = this.c2;
+        const maxStableDt = c2 > 0 ? Math.sqrt(0.5 / c2) : userDt;
+        const safeDt = Math.max(0.0, Math.min(userDt, maxStableDt));
+        if (userDt > 0 && userDt > maxStableDt * 0.95) {
+            // Warn user that dt exceeds CFL stability limit
+            // In a real UI, this would console.warn or dispatch an event
+            console.warn(
+                `[WaveEquationSolver] CFL stability warning: requested dt=${userDt.toFixed(4)} exceeds stable limit dt_max=${maxStableDt.toFixed(4)}. Auto-clamping to dt=${safeDt.toFixed(4)} to prevent blowup.`
+            );
+        }
+        return safeDt;
+    }
+
     // Advance the wave equation by one time step using finite difference method
     step(dt = 0.1) {
-        const maxSafeDt = this.c2 > 0 ? Math.sqrt(0.5 / this.c2) : dt;
-        const safeDt = Math.min(Math.max(0.0, Number.isFinite(dt) ? dt : 0.0), maxSafeDt);
+        // Compute safe time step via CFL condition
+        const safeDt = this.computeSafeDt(dt);
+        
         const size = this.gridSize;
         
         for (let y = 1; y < size - 1; y++) {
@@ -49,7 +47,7 @@ export class WaveEquationSolver {
                 // Wave equation update rule with damping
                 const acceleration = this.c2 * laplacian;
                 
-                this.next[idx] = (2.0 * this.current[idx] - this.previous[idx] + acceleration * (dt * dt)) * this.damping;
+                this.next[idx] = (2.0 * this.current[idx] - this.previous[idx] + acceleration * (safeDt * safeDt)) * this.damping;
             }
         }
 
@@ -59,16 +57,3 @@ export class WaveEquationSolver {
         this.current = this.next;
         this.next = temp;
     }
-
-    // Calculate total system energy (Kinetic + Potential) for our verification test
-    calculateTotalEnergy() {
-        let energy = 0;
-        const size = this.gridSize;
-        for (let i = 0; i < this.current.length; i++) {
-            const velocity = (this.current[i] - this.previous[i]);
-            const potential = this.current[i] * this.current[i];
-            energy += (velocity * velocity + potential);
-        }
-        return energy;
-    }
-}

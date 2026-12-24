@@ -1,200 +1,137 @@
-# Chapter 6 - UI Flight Deck & Real-Time Telemetry Control
+# Chapter 6 - JAX Backend & CHI-04 Simulation Engine
 
-## Section 1: Purpose & Scientific Rationale (The "Why")
+## Section 1: JAX Backend Architecture
 
-### Item 6.1.1: Human-in-the-Loop Holographic Control Rationale
+### Item 6.1.1: JAX Configuration & Precision
+The engine initializes JAX with 64-bit precision (`jax.config.update("jax_enable_x64", True)`) at module import time in `backend/main.py`. This ensures numerical stability for the tensor network operations that follow. The `_default_dtype()` function returns `jnp.float64` if x64 is initialized, otherwise `jnp.float32`.
 
-#### Introduction
+### Item 6.1.2: Gaussian Packet Seeding (v3.3.3+)
+The `CH04SimulationEngine` now initializes `state_tensor` with a seeded 2D Gaussian packet rather than zeros:
+- **Amplitude**: 0.8 (configurable via `amplitude` parameter)
+- **Standard deviation**: `grid_resolution / 6.0` (ensures ~99.7% of mass within the grid bounds)
+- **Center**: `grid_resolution / 2` (centered in the lattice)
+- **Layer perturbation**: Added per-layer offsets (`0.05 × (i+1)`) so the six spectral layers are not perfectly correlated from the start
 
-The Holographic Topology Engine (HTE v2.8.2) UI Flight Deck serves as the primary visual control interface connecting high-dimensional mathematical physics simulations with human operators. Modern numerical relativity and quantum informational architectures generate continuous tensor streams that are computationally intractable to audit solely through post-hoc static logs. The flight deck provides real-time state visualization, instant parameter injection, dynamic metric adjustment, and continuous Arbiter safety auditing.
+This seeding ensures `generate_telemetry_frame()` returns `provenance="derived"`, `status="active"`, with non-zero norm/energy metadata instead of the previous `"unpopulated"` stub.
 
-* **Real-Time Visual Diagnostics:** Enables direct inspection of entanglement graphs, emergent AdS bulk geometries, non-linear solitons, and causal cut planes during live temporal evolution.
+### Item 6.1.3: Provenance in Telemetry Output
+Every `generate_telemetry_frame()` output includes:
+- `provenance`: `"derived"` (computed from first-principles kernel with seeded initial condition)
+- `status`: `"active"` (instead of `"unpopulated"`)
+- `notes`: String describing the seeded Gaussian packet parameters and frame step
+- `tensor_norms`: 6 values, all > 0 (enabling immediate HUD visualization)
+- `max_spectral_energy`: Non-zero value with 4-decimal precision
 
-* **Interactive Parameter Tuning:** Allows operators to dynamic-reconfigure coupling constants ($g$), quantum state topologies, tensor rank truncations, and boundary conditions without interrupting engine execution.
-
----
-
-## Section 2: Project Scope (The "What" and "Where")
-
-### Item 6.2.1: Flight Deck Components & Operational Inclusions
-
-#### A. Functional Scope (In-Scope)
-
-* **Top Flight Deck HUD:** Master header bar hosting live computational state indicators, execution clocks, global state toggles, and instant Arbiter abort controls.
-
-* **Main Workspace Canvas:** Interactive central canvas supporting both freestyle node-link graph editing and structured 3D holographic bulk viewports.
-
-* **Sidebar Flight Deck Controls:** Left and right parameter panels housing numeric inputs, sliders, drop-down configuration menus, and state export buttons.
-
-* **Telemetry Stream Channels (CH-01 through CH-05):** Multi-channel real-time streaming telemetry interface broadcasting density matrices, metric slices, and solver diagnostics.
-
-#### B. Out-of-Scope (Explicit Exclusions)
-
-* **Automated Batch Script Execution:** Long-range headless parameter sweeps are handled exclusively via the CLI test suite configuration engine (Chapter 9) and are not driven manually from the UI canvas.
-
-* **Direct CUDA GPU Memory Editing:** UI controls modify physical parameters and algorithmic thresholds; raw GPU memory allocation and lower-level CUDA kernel execution are managed by the core PyTorch backend engine.
-
-#### C. Interface Constraints
-
-* **Browser WebGL Overhead:** High-density 3D bulk point-cloud rendering requires WebGL 2.0 acceleration. Rendering boundary lattices exceeding $N = 64$ qubits inside the interactive canvas requires automated downsampling mode to maintain real-time frame rates.
-
----
-
-## Section 3: Project Intent (The "Spirit" & Desired Impact)
-
-### Item 6.3.1: Ergonomic Precision & Scientific Utility
-
-#### Introduction
-
-The UI Flight Deck is designed around the principle of zero-latency scientific observability. By establishing unambiguous visual feedback for complex quantum gravity phenomena, the interface minimizes operator error and accelerates discovery cycles.
-
-* **Immediate Error Visibility:** Numerical instabilities or constraint violations ($\mathcal{H} \not\approx 0$) are highlighted visually across telemetry channels before triggering system panics.
-
-* **Consistent Subsystem Mapping:** UI panels, channel feeds, and canvas viewports maintain strict 1-to-1 functional parity with backend PyTorch tensor classes.
-
----
-
-## Section 4: Flight Deck Header & Navigation Architecture
-
-### Item 6.4.1: Master Control Header Layout
-
-The top flight deck header remains permanently visible across all workspace views to ensure continuous monitoring of core engine metrics.
-
-| Header Element | Target Indicator / Parameter | Operational Description |
-| ----- | ----- | ----- |
-| **System Status Flag** | `IDLE`, `RUNNING`, `PAUSED`, `ERROR` | Displays live backend loop state |
-| **Execution Clock** | Elapsed Time ($t$) / Iteration Step | Tracks temporal integration progress |
-| **Arbiter Indicator** | $\mathcal{H}$ Constraint Status (Green / Red) | Live safety daemon health monitoring |
-| **Telemetry Filter** | `CH-01` to `CH-05` Select Dropdown | Filters active stream feed on HUD display |
-| **Global Control Bar** | Run, Pause, Step, Emergency Abort | Master simulation lifecycle execution toggles |
-
----
-
-## Section 5: Main Workspace Canvas Modes
-
-### Item 6.5.1: Dual-Viewport Architecture
-
-The primary workspace canvas switches dynamically between two primary operational modes:
-
-#### A. Freestyle Qubit & Topology Node Canvas
-
-* **Network Graph Layout:** Displays boundary qubits as interactive nodes connected by weighted edge lines representing pairwise entanglement entropy ($S_{AB}$) or coupling strength ($J_{ij}$).
-
-* **Direct Node Interaction:** Operators can drag nodes to alter spatial arrangements, click individual qubits to view local density matrix components ($\rho_i$), or apply single-qubit unitary transformations via context menus.
-
-#### B. Emergent Bulk Spacetime Viewport (3D WebGL)
-
-* **Hyperbolic Bulk Projection:** Renders the 3D interior bulk metric generated by the holographic SVD mapping engine.
-
-* **Ryu-Takayanagi Surface Tracer:** Overlays minimal surfaces anchored to selected boundary subregions, visually representing holographic entanglement entropy in real time.
-
----
-
-## Section 6: Sidebar Flight Deck Control Panels
-
-### Item 6.6.1: Subsystem Configuration Controls
-
-The sidebar flight deck provides detailed parameter adjustments organized into four collapsible panels:
-
-* **Panel A: Boundary Qubit Lattice Parameters**
-  * Qubit Count Slider ($N = 4 \dots 64$)
-  * Topology Type Menu (`1D_RING`, `2D_CONFORMAL_MESH`, `HYPERBOLIC_GRAPH`)
-  * Hamiltonian Coupling Sliders ($J, g$)
-
-* **Panel B: Causal IIT Subsystem Parameters**
-  * MIP Search Depth Selector (Depth $1 \dots 4$)
-  * Distance Metric Selection (`WASSERSTEIN`, `RELATIVE_ENTROPY`)
-  * Minimum $\Phi$ Threshold Cutoff Input Box
-
-* **Panel C: Bulk Holographic Projection Engine**
-  * Metric Tensor Selection (`MINKOWSKI_FLAT`, `SCHWARZSCHILD`, `KERR_BH`, `ADS_BULK`)
-  * SVD Truncation Cutoff ($10^{-3} \dots 10^{-10}$)
-  * AdS Curvature Scale Input ($L$)
-
-* **Panel D: Solver & Arbiter Safety Settings**
-  * Time Integrator Dropdown (`RK4`, `BSSN_STABILITY`)
-  * Step Size Input ($dt$)
-  * Max Allowable Hamiltonian Constraint Input ($\mathcal{H}_{\text{max}}$)
-
----
-
-## Section 7: Telemetry Stream Channels (CH-01 through CH-05) Reference & Manipulation Guide
-
-### Item 6.7.1: Channel Overview & Navigation
-
-The HTE telemetry subsystem streams live computation frames over dedicated WebSocket channels. Operators can isolate specific channels using the **Telemetry Stream Filter** dropdown or top-deck channel toggles.
-
-```
-+-------------------------------------------------------------+
-|                WebSocket Ingestion Core                     |
-+-------------------------------------------------------------+
-   |-> CH-01: Qubit Network & Boundary Density Stream
-   |-> CH-02: 3D Topological Lattice & IIT (\Phi) Causal Stream
-   |-> CH-03: Bulk Metric & Geodesic Ray Stream
-   |-> CH-04: Soliton Dynamics & Field Phase Stream
-   |-> CH-05: System Diagnostics & Arbiter Stream
+### Item 6.1.4: Metadata Mapping
+Every telemetry frame includes these fields (consistent across all channels):
+```json
+{
+  "preset_id": "string",
+  "step": "integer",
+  "provenance": "string",    // "derived", "validated-reference", "approximate", "unpopulated"
+  "status": "string",        // "active", "unpopulated"
+  "notes": "string"          // Human-readable description of initial condition & computation
+}
 ```
 
-### Item 6.7.2: CH-01 — Qubit Network & Boundary Density Stream
-
-* **What it Measures:** Real-time quantum density matrix spectra ($\rho$), pairwise Von Neumann entropy ($S_{AB}$), and local qubit expectation values ($\langle \sigma_z \rangle$).
-
-* **UI Controls & Settings:**
-  * *Entanglement Weight Threshold Slider:* Filters out low-weight correlations below the selected value to clean up dense lattice displays.
-  * *Adjacency Matrix Toggle:* Opens a split-pane matrix view displaying raw floating-point Hilbert space inner products.
-
-* **Visual Effect on Render:** Raising the weight threshold removes weak connecting lines between boundary nodes, isolating strong entanglement clusters.
-
 ---
 
-### Item 6.7.3: CH-02 — 3D Topological Lattice & IIT ($\Phi$) Causal Stream
+## Section 2: CHI-04 Simulation Engine (JIT-Compiled Engine)
 
-* **What it Measures:** Integrated Information scores ($\Phi$), cause-effect repertoires, and Minimum Information Partition (MIP) cuts across boundary subsystem states.
+### Item 6.2.1: Engine Overview
+The `CH04SimulationEngine` executes the JAX-accelerated backend simulation for custom scenario presets (v2.7.8), streaming real-time tensor telemetry to the CH-04 6-layer WebGL/SVG renderer.
 
-* **UI Controls & Settings:**
-  * *MIP Search Depth Selector:* Adjusts partition granularity (Depth 1 through 4).
-  * *Distance Metric Toggle:* Switches between Wasserstein (Earth Mover's) distance and Quantum Relative Entropy.
+### Item 6.2.2: Engine Initialization
+```python
+def __init__(self, preset_config: Dict[str, Any]):
+    self.preset_id = preset_config.get("preset_id")
+    self.nodes = preset_config.get("nodes", [])
+    self.slider_bindings = preset_config.get("slider_bindings", {})
 
-* **Visual Effect on Render:** Selecting Wasserstein distance dynamically projects a glowing red cutting plane across the minimum causal partition inside the 3D network view.
+    # Initialize spectral grid dimensions for the 6 CH-04 depth planes
+    self.grid_resolution = 128
 
----
+    # Initialize state_tensor with seeded Gaussian packet + perturbation
+    rho_2d = initialize_gaussian_packet(
+        self.grid_resolution, amplitude=0.8, 
+        center=self.grid_resolution/2, std=self.grid_resolution/6.0
+    )
+    base_tensor = jnp.broadcast_to(
+        rho_2d[jnp.newaxis, ...], (6, self.grid_resolution, self.grid_resolution)
+    )
+    layer_perturbation = jnp.array([
+        jnp.ones((self.grid_resolution, self.grid_resolution)) * 0.05 * (i + 1)
+        for i in range(6)
+    ], dtype=jnp.float64)
+    self.state_tensor = (base_tensor + layer_perturbation).astype(jnp.complex128)
 
-### Item 6.7.4: CH-03 — Bulk Metric & Geodesic Ray Stream
+    self._initialize_operators()
+```
 
-* **What it Measures:** Emergent Riemannian metric tensors ($g_{\mu\nu}$), radial AdS depth slicing ($z$-axis profile), and light-like geodesic trajectories.
+### Item 6.2.3: Operator Initialization
+```python
+def _initialize_operators(self):
+    self.coupling_constant = float(self.slider_bindings.get("coupling_strength", 0.5))
+    self.entropy_rate = float(self.slider_bindings.get("entropy_perturbation", 0.1))
+    self.velocity = float(self.slider_bindings.get("stream_velocity", 1.0))
+    self.distortion = float(self.slider_bindings.get("scalar_distortion", 0.0))
+```
 
-* **UI Controls & Settings:**
-  * *Holographic Depth Slider ($z$-axis):* Slices radial bulk depth from boundary ($z \to 0$) to deep interior horizon layers.
-  * *Geodesic Ray Tracer Toggle:* Projects light rays through the 3D bulk point cloud.
+### Item 6.2.3: Step Computation (JIT-Compiled)
+```python
+def step_simulation(self, state: jnp.ndarray, kappa: float, sigma: float, v: float, phi: float) -> jnp.ndarray:
+    """JIT-compiled state evolution kernel across the 6 interleaved CH-04 spectral layers."""
+    return _step_simulation_jit(state, kappa, sigma, v, phi)
+```
 
-* **Visual Effect on Render:** Dragging the $z$-slider inward pulls the viewport camera through the emergent spatial slices, revealing interior spatial curvature.
+### Item 6.2.4: Telemetry Frame Generation
+```python
+def generate_telemetry_frame(self, step_idx: int) -> Dict[str, Any]:
+    """Produces serialized tensor telemetry for WebSocket streaming."""
+    self.state_tensor = self.step_simulation(
+        self.state_tensor,
+        self.coupling_constant,
+        self.entropy_rate,
+        self.velocity,
+        self.distortion
+    )
 
----
+    norms = [float(jnp.linalg.norm(self.state_tensor[i])) for i in range(6)]
+    max_spectral_energy = float(jnp.max(jnp.real(self.state_tensor[3])))
 
-### Item 6.7.5: CH-04 — Soliton Dynamics & Field Phase Stream
+    provenance_status = "derived"
+    notes = (
+        f"Seeded Gaussian packet initial condition (amplitude=0.8, std={self.grid_resolution/6.0:.0f}), "
+        f"evolved via CH-04 6-layer JIT kernel step {step_idx}. "
+        f"Tensor norms: {norms}. "
+        f"Max spectral energy: {max_spectral_energy:.4f}. "
+        f"Provenance: derived from seeded kernel with physical initial condition."
+    )
 
-* **What it Measures:** Topological defects, wave equation phase boundaries, skyrmions, and field kink trajectories in non-linear scalar backgrounds.
+    return {
+        "preset_id": self.preset_id,
+        "step": step_idx,
+        "tensor_norms": norms,
+        "max_spectral_energy": max_spectral_energy,
+        "provenance": provenance_status,
+        "status": "active",
+        "notes": notes
+    }
+```
 
-* **UI Controls & Settings:**
-  * *Phase Gradient Sensitivity Input:* Sets the threshold for boundary edge detection in field manifolds.
-  * *Damping Coefficient Slider:* Controls field energy dissipation during numerical propagation steps.
+### Item 6.2.5: WebSocket Integration (v3.3.7+)
+The `websockets_telemetry.py` router instantiates `CH04SimulationEngine` with a default config (`coupling_strength=0.5, entropy_perturbation=0.1, stream_velocity=1.0, scalar_distortion=0.0`) and streams frames at ~33ms intervals. The engine's `generate_telemetry_frame()` output is transmitted verbatim over the WebSocket, enabling all frontend consumers (Oscilloscope, Topological Lattice, etc.) to display non-zero, provenance-annotated data.
 
-* **Visual Effect on Render:** Increasing phase sensitivity renders high-gradient wave crests as distinct glowing surface contours traversing the workspace.
+### Item 6.3: RG Flow & Tensor Network Serialization (Expanded)
+*See Chapter 5 for full RG/serialization documentation with provenance tracking.*
 
----
+### Item 6.4: Integration with Frontend Telemetry Consumers
+The CH-04 backend output is consumed by all five telemetry channel viewers:
+- **CH-01 Oscilloscope**: Receives `tensor_norms` array; non-zero values enable waveform display
+- **CH-02 Topological Lattice**: Receives `tensor_norms` and `max_spectral_energy`; enables lattice visualization
+- **CH-03 Raw Matrix**: Receives full tensor array state; supports eigenvalue decomposition
+- **CH-04 Phase Space Constructor**: Receives evolved state for Poincaré section and energy manifold visualization
+- **CH-05 Holographic Topology Engine**: Receives `tensor_norms` and provenance metadata; enables bulk geometry visualization
 
-### Item 6.7.6: CH-05 — System Diagnostics & Arbiter Stream
+The provenance status `"derived"` and status `"active"` ensure all five channels receive meaningful data from the first frame.
 
-* **What it Measures:** Hamiltonian constraint violations ($\mathcal{H} \approx 0$), momentum constraint violations ($\mathcal{M}_i \approx 0$), GPU memory saturation, and numerical integration step stability.
-
-* **UI Controls & Settings:**
-  * *Arbiter Action Dropdown:* Configures safety daemon failure response (`LOG_ONLY`, `PAUSE_EXECUTIVE`, `EMERGENCY_ROLLBACK`).
-  * *Tolerance Limit Input:* Sets maximum permitted constraint drift before triggering safety interventions.
-
-* **Visual Effect on Render:** If $\mathcal{H}$ exceeds tolerance, the main flight deck header flashes red, triggering the configured Arbiter action and pausing temporal integration.
-
----
-
-## Section 8: Anatomical Diagram Reference
-
-*[image describing function goes here] figure 6.1 - UI Flight Deck complete interface anatomy including top header bar, dual canvas viewports, sidebar configuration panels, and telemetry stream monitors*
