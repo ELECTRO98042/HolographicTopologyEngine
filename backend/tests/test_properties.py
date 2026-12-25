@@ -261,6 +261,82 @@ def test_cfl_condition_necessary_sufficient():
     print("CFL condition necessity and sufficiency verified via FDTD experiment")
 
 
+def test_provenance_registry_ui_sync():
+    """P3 invariant #7: Provenance registry <-> UI disclosure sync.
+
+    The disclosure card (hud_render.js context menu) and the backend must
+    never drift: every provenance status used by the physics layer must
+    resolve to a registry truth label, and every cross-walk key must map
+    to its declared status (not the illustrative default).
+    """
+    import subprocess
+    import json
+    import tempfile
+    import os
+
+    # Run the JS-side sync checks via Node against the actual modules.
+    probe = r"""
+    import { buildProvenanceDisclosure } from './backend/physics/metrics/provenance_disclosure.js';
+    import { getTruthLabel, TRUTH_LABELS } from './backend/physics/metrics/yang_mills_registry.js';
+
+    const results = { pass: true, failures: [] };
+
+    // (a) Every entity confidence status resolves to a registry label.
+    const statuses = ['validated-reference', 'derived', 'approximate', 'illustrative', 'speculative'];
+    for (const s of statuses) {
+        const d = buildProvenanceDisclosure({ provenanceConfidence: s });
+        if (!d || !d.label || !d.icon || (d.color === undefined)) {
+            results.pass = false;
+            results.failures.push('status ' + s + ' did not resolve to a full registry label');
+        }
+    }
+
+    // (b) Cross-walk keys resolve to their DECLARED status, not illustrative.
+    const declared = {
+        instanton_action: 'validated_reference',
+        chromomagnetic_energy: 'derived',
+        color_confinement_winding: 'validated_reference',
+        flux_tubes: 'derived',
+        vacuum_fluctuations: 'approximate',
+        thermal_dissipation: 'derived',
+        mass_gap: 'approximate',
+        bound_states: 'approximate',
+    };
+    for (const [key, expect] of Object.entries(declared)) {
+        const d = buildProvenanceDisclosure({ provenanceConfidence: 'derived' }, key);
+        if (d.status !== expect) {
+            results.pass = false;
+            results.failures.push('cross-walk ' + key + ' resolved to ' + d.status + ', expected ' + expect);
+        }
+    }
+
+    // (c) Unknown registry keys fall back to entity confidence, never silently illustrative.
+    const dUnknown = buildProvenanceDisclosure({ provenanceConfidence: 'derived' }, 'key_not_in_walks');
+    if (dUnknown.status !== 'derived') {
+        results.pass = false;
+        results.failures.push('unknown key mislabeled as ' + dUnknown.status);
+    }
+
+    console.log(JSON.stringify(results));
+    """
+    with tempfile.NamedTemporaryFile('w', suffix='.mjs', delete=False) as f:
+        f.write(probe)
+        probe_path = f.name
+    try:
+        result = subprocess.run(
+            ['node', '--input-type=module', '-e', probe],
+            capture_output=True, text=True, timeout=60, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))) or '.'
+        )
+        # Node prints the JSON on the last non-empty stdout line
+        lines = [l for l in result.stdout.strip().splitlines() if l.strip()]
+        if not lines:
+            pytest.fail(f"Registry sync probe produced no output. stderr: {result.stderr[:500]}")
+        report = json.loads(lines[-1])
+        assert report.get('pass') is True, "Registry/UI sync failures: " + "; ".join(report.get('failures', []))
+    finally:
+        os.unlink(probe_path)
+
+
 if __name__ == "__main__":
     # Run all tests when invoked directly
     print("Running property-based tests...")
@@ -281,5 +357,8 @@ if __name__ == "__main__":
 
     test_cfl_condition_necessary_sufficient()
     print("  ✓ test_cfl_condition_necessary_sufficient")
+
+    test_provenance_registry_ui_sync()
+    print("  ✓ test_provenance_registry_ui_sync")
 
     print("\nAll property-based tests passed!")

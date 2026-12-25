@@ -20,6 +20,7 @@ import { TensegrityTensionManager } from '/physics/visuals/tensegrity_tension_ma
 import { VacuumFluctuationsManager } from '/physics/visuals/vacuum_fluctuations_manager.js';
 import { resolveRendererSpec } from '/backend/physics/renderers/renderer_identity.js';
 import { WITIWYG_RENDERER_CATALOG } from '/backend/physics/renderers/renderer_registry.js';
+import { buildProvenanceDisclosure, formatProvenanceRow } from '/backend/physics/metrics/provenance_disclosure.js';
 
 
 const subatomicFactory = new SubatomicNodeFactory();
@@ -3738,13 +3739,23 @@ function buildNodeProvenancePayload(node, activeKey = '') {
             label: overrideKey ? formatCatalogRendererLabel(overrideKey, spec) : 'Default (Auto-Resolved)'
         };
 
+    // Provenance disclosure resolved through the registry-backed module
+    // (single source of truth; card must not hardcode labels).
+    let provenance = null;
+    try {
+        provenance = buildProvenanceDisclosure(node, spec?.registryKey || overrideKey || null);
+    } catch {
+        provenance = null; // card still renders identity rows without provenance
+    }
+
     return {
         nodeId: node?.id ?? node?.label ?? 'unknown',
         activeKey: activeKey || '',
         overrideKey,
         source: overrideKey ? 'runtime-override' : 'auto-resolved',
         identity,
-        layerOverrides: { ...(node?._nodeMenuOverrides || {}) }
+        layerOverrides: { ...(node?._nodeMenuOverrides || {}) },
+        provenance
     };
 }
 
@@ -3792,6 +3803,7 @@ nodeContextMenu.stagedHooks.onOpenProvenance = (node, activeKey = '') => {
         <div><strong>Source:</strong> ${payload.source}</div>
         <div><strong>Override:</strong> ${payload.overrideKey || '(none)'}</div>
         <div><strong>Renderer:</strong> ${payload.identity.label || payload.identity.key}</div>
+        ${payload.provenance ? formatProvenanceRow(payload.provenance) : ''}
         <div style="margin-top:8px;"><strong>Layer Overrides:</strong></div>
         <pre style="margin:4px 0 0;white-space:pre-wrap;color:#88ffcc;">${layersText}</pre>
     `;

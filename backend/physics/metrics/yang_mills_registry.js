@@ -94,9 +94,14 @@ export const CROSS_WALKS = Object.freeze({
 
 // Helper functions
 export function getTruthLabel(key) {
-    const walk = CROSS_WALKS.yang_mills[key];
-    if (!walk) return TRUTH_LABELS.illustrative;
-    return TRUTH_LABELS[walk] || TRUTH_LABELS.illustrative;
+    // Search all cross-walk domains (yang_mills, sigma_model, ...) so that
+    // keys registered outside yang_mills resolve to their declared status
+    // instead of falling through to the illustrative default.
+    for (const domain of Object.values(CROSS_WALKS)) {
+        const walk = domain[key];
+        if (walk) return TRUTH_LABELS[walk] || TRUTH_LABELS.illustrative;
+    }
+    return TRUTH_LABELS.illustrative;
 }
 
 export function getTruthColor(key) {

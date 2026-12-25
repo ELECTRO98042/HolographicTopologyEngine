@@ -1,0 +1,933 @@
+{
+  "generated_by": "generate_renderer_manifest.mjs",
+  "note": "Auto-generated from the live WITIWYG_RENDERER_CATALOG source. Do not edit by hand; regenerate instead.",
+  "total_renderers": 40,
+  "audit": {
+    "missing_provenance": [
+      "pantry-minkowski",
+      "pantry-schwarzschild",
+      "pantry-kerr",
+      "pantry-flrw",
+      "pantry-btz",
+      "pantry-ads-bulk",
+      "pantry-ds-space",
+      "pantry-reissner-nordstrom",
+      "pantry-abelian-u1",
+      "pantry-non-abelian-su2",
+      "pantry-yang-mills-su3",
+      "pantry-higgs-scalar-field",
+      "pantry-correlator",
+      "pantry-chern-simons",
+      "pantry-yang-mills",
+      "pantry-maxwell-cs",
+      "pantry-higgs-potential",
+      "pantry-ads-cft-boundary",
+      "pantry-chern-simons-boundary",
+      "pantry-correlator-span",
+      "pantry-ryu-takayanagi",
+      "pantry-entanglement-wedge",
+      "pantry-modular-hamiltonian",
+      "preset_electron",
+      "preset_muon",
+      "preset_tau",
+      "preset_neutrino",
+      "preset_quark",
+      "preset_quark_triad",
+      "preset_hadron",
+      "preset_photon",
+      "preset_gluon",
+      "preset_w_boson",
+      "preset_z_boson",
+      "preset_higgs_boson",
+      "preset_higgs_condensate",
+      "preset_graviton",
+      "preset_vacuum",
+      "preset_entanglement",
+      "preset_ads_duality"
+    ],
+    "missing_live_properties": [],
+    "total": 40
+  },
+  "entries": [
+    {
+      "id": "pantry-minkowski",
+      "class": "MinkowskiMetricRenderer",
+      "mode": "node",
+      "layerType": null,
+      "aliases": [
+        "minkowski",
+        "minkowski flat metric",
+        "minkowski_metric"
+      ],
+      "live_properties": [
+        "currentScale",
+        "extent",
+        "radius",
+        "worldScale"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/minkowski_metric_renderer.js"
+    },
+    {
+      "id": "pantry-schwarzschild",
+      "class": "SchwarzschildGeometryRenderer",
+      "mode": "node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "schwarzschild",
+        "schwarzschild geometry",
+        "schwarzschild_geometry"
+      ],
+      "live_properties": [
+        "mass"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/schwarzschild_geometry_renderer.js"
+    },
+    {
+      "id": "pantry-kerr",
+      "class": "KerrRotatingBHRenderer",
+      "mode": "node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "kerr",
+        "kerr rotating black hole",
+        "kerr_bh"
+      ],
+      "live_properties": [
+        "a",
+        "aOverM",
+        "mass",
+        "spin"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/kerr_rotating_bh_renderer.js"
+    },
+    {
+      "id": "pantry-flrw",
+      "class": "FlrwCosmologicalRenderer",
+      "mode": "node",
+      "layerType": null,
+      "aliases": [
+        "flrw",
+        "flrw cosmological metric",
+        "flrw_metric"
+      ],
+      "live_properties": [
+        "H",
+        "a",
+        "curvature",
+        "extent",
+        "hubble",
+        "hubbleConstant",
+        "k",
+        "radius",
+        "scale",
+        "scaleFactor"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/flrw_cosmological_renderer.js"
+    },
+    {
+      "id": "pantry-btz",
+      "class": "BtzRotatingBHRenderer",
+      "mode": "node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "btz",
+        "btz rotating black hole",
+        "btz_metric"
+      ],
+      "live_properties": [
+        "angularMomentum",
+        "j",
+        "mass",
+        "spin"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/btz_rotating_bh_renderer.js"
+    },
+    {
+      "id": "pantry-ads-bulk",
+      "class": "AdsBulkRenderer",
+      "mode": "node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "ads bulk",
+        "anti-de sitter (ads) bulk",
+        "ads_bulk"
+      ],
+      "live_properties": [
+        "adsRadius",
+        "depth",
+        "l",
+        "radius",
+        "z"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/ads_bulk_renderer.js"
+    },
+    {
+      "id": "pantry-ds-space",
+      "class": "DeSitterSpaceRenderer",
+      "mode": "node",
+      "layerType": null,
+      "aliases": [
+        "de sitter",
+        "de sitter (ds) space",
+        "ds_space"
+      ],
+      "live_properties": [
+        "cosmologicalConstant",
+        "extent",
+        "lambda",
+        "radius"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/de_sitter_space_renderer.js"
+    },
+    {
+      "id": "pantry-reissner-nordstrom",
+      "class": "ReissnerNordstromBHRenderer",
+      "mode": "node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "reissner-nordstrom",
+        "reissner-nordström charged bh",
+        "reissner_nordstrom"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "mass",
+        "q"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/spacetime/reissner_nordstrom_bh_renderer.js"
+    },
+    {
+      "id": "pantry-abelian-u1",
+      "class": "AbelianU1PotentialRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "abelian u(1) potential",
+        "abelian_u1",
+        "u1_potential"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "potential"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/abelian_u1_potential_renderer.js"
+    },
+    {
+      "id": "pantry-non-abelian-su2",
+      "class": "NonAbelianSU2Renderer",
+      "mode": "layer_or_node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "non-abelian su(2)",
+        "non_abelian_su2",
+        "su2_gauge"
+      ],
+      "live_properties": [
+        "coupling",
+        "g",
+        "tension"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/non_abelian_su2_renderer.js"
+    },
+    {
+      "id": "pantry-yang-mills-su3",
+      "class": "YangMillsSU3GaugeRenderer",
+      "mode": "layer_or_node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "yang-mills su(3) gauge",
+        "yang_mills_su3",
+        "su3_gauge"
+      ],
+      "live_properties": [
+        "coupling",
+        "g",
+        "tension"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/yang_mills_su3_gauge_renderer.js"
+    },
+    {
+      "id": "pantry-higgs-scalar-field",
+      "class": "HiggsScalarFieldRenderer",
+      "mode": "layer_or_node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "higgs scalar field v(φ)",
+        "higgs scalar field",
+        "higgs_scalar_field"
+      ],
+      "live_properties": [
+        "fieldStrength",
+        "phi",
+        "vev"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/higgs_scalar_field_renderer.js"
+    },
+    {
+      "id": "pantry-correlator",
+      "class": "BulkBoundaryCorrelatorGaugeRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "bulk-boundary correlator (gauge)",
+        "correlator_gauge"
+      ],
+      "live_properties": [
+        "delta",
+        "dimension",
+        "extent",
+        "qe",
+        "radius",
+        "separation"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/bulk_boundary_correlator_gauge_renderer.js"
+    },
+    {
+      "id": "pantry-chern-simons",
+      "class": "ChernSimonsTopologicalRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "chern-simons topological term",
+        "chern_simons"
+      ],
+      "live_properties": [
+        "k",
+        "level",
+        "winding"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/chern_simons_topological_renderer.js"
+    },
+    {
+      "id": "pantry-yang-mills",
+      "class": "YangMillsInstantonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "yang-mills instanton",
+        "yang_mills",
+        "yang_mills_instanton"
+      ],
+      "live_properties": [
+        "charge",
+        "instantonNumber",
+        "instantonSize",
+        "radius",
+        "rho",
+        "winding"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/yang_mills_instanton_renderer.js"
+    },
+    {
+      "id": "pantry-maxwell-cs",
+      "class": "MaxwellChernSimonsRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "maxwell-chern-simons field",
+        "maxwell_cs"
+      ],
+      "live_properties": [
+        "extent",
+        "k",
+        "mass",
+        "radius",
+        "topologicalMass"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/maxwell_chern_simons_renderer.js"
+    },
+    {
+      "id": "pantry-higgs-potential",
+      "class": "ScalarHiggsPotentialRenderer",
+      "mode": "layer_or_node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "scalar higgs potential",
+        "higgs_potential"
+      ],
+      "live_properties": [
+        "phi",
+        "v",
+        "vev"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/gauge/scalar_higgs_potential_renderer.js"
+    },
+    {
+      "id": "pantry-ads-cft-boundary",
+      "class": "AdsCftBoundaryShellRenderer",
+      "mode": "node",
+      "layerType": null,
+      "aliases": [
+        "ads/cft boundary shell",
+        "ads_cft_boundary_shell"
+      ],
+      "live_properties": [
+        "currentScale",
+        "extent",
+        "radius",
+        "worldScale"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/boundaries/ads_cft_boundary_shell_renderer.js"
+    },
+    {
+      "id": "pantry-chern-simons-boundary",
+      "class": "ChernSimonsBoundaryTermRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "chern-simons term",
+        "chern_simons_boundary"
+      ],
+      "live_properties": [
+        "extent",
+        "k",
+        "level",
+        "radius",
+        "winding"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/boundaries/chern_simons_boundary_term_renderer.js"
+    },
+    {
+      "id": "pantry-correlator-span",
+      "class": "BulkBoundaryCorrelatorSpanRenderer",
+      "mode": "layer_or_node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "bulk-boundary correlator",
+        "correlator"
+      ],
+      "live_properties": [
+        "delta",
+        "dimension",
+        "extent",
+        "qe",
+        "radius"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/boundaries/bulk_boundary_correlator_span_renderer.js"
+    },
+    {
+      "id": "pantry-ryu-takayanagi",
+      "class": "RyuTakayanagiSurfaceRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "ryu-takayanagi minimal surface",
+        "ryu_takayanagi"
+      ],
+      "live_properties": [
+        "area",
+        "entropy",
+        "qe"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/boundaries/ryu_takayanagi_surface_renderer.js"
+    },
+    {
+      "id": "pantry-entanglement-wedge",
+      "class": "EntanglementWedgeRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "entanglement wedge cross-section",
+        "entanglement_wedge"
+      ],
+      "live_properties": [
+        "crossSection",
+        "ew",
+        "extent",
+        "qe",
+        "radius"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/boundaries/entanglement_wedge_renderer.js"
+    },
+    {
+      "id": "pantry-modular-hamiltonian",
+      "class": "ModularHamiltonianShellRenderer",
+      "mode": "layer_or_node",
+      "layerType": "THERMAL_BATH",
+      "aliases": [
+        "modular hamiltonian shell",
+        "modular_hamiltonian"
+      ],
+      "live_properties": [
+        "beta",
+        "extent",
+        "modularWeight",
+        "radius",
+        "temperature"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/boundaries/modular_hamiltonian_shell_renderer.js"
+    },
+    {
+      "id": "preset_electron",
+      "class": "ElectronDiracRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "electron",
+        "electron_dirac",
+        "electron (e-",
+        "dirac)"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "mass",
+        "spin"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/electron_dirac_renderer.js"
+    },
+    {
+      "id": "preset_muon",
+      "class": "MuonLeptonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "muon",
+        "muon_lepton",
+        "muon (mu-",
+        "gen 2)"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "lifetime",
+        "mass",
+        "tau"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/muon_lepton_renderer.js"
+    },
+    {
+      "id": "preset_tau",
+      "class": "TauLeptonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "tau",
+        "tau_lepton",
+        "tau (tau-",
+        "gen 3)"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "lifetime",
+        "mass",
+        "tau"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/tau_lepton_renderer.js"
+    },
+    {
+      "id": "preset_neutrino",
+      "class": "NeutrinoPmnsRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "neutrino",
+        "neutrino_flavor",
+        "neutrino (pmns oscillation)"
+      ],
+      "live_properties": [
+        "E",
+        "L",
+        "baseline",
+        "deltaM2",
+        "deltaMSquared",
+        "distance",
+        "dm2",
+        "energy",
+        "flavor",
+        "flavorIndex",
+        "generation",
+        "mixingAngle",
+        "theta"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/neutrino_pmns_renderer.js"
+    },
+    {
+      "id": "preset_quark",
+      "class": "QuarkConfinementRenderer",
+      "mode": "layer_or_node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "quark",
+        "quark_flavor",
+        "quark (qcd confinement)"
+      ],
+      "live_properties": [
+        "colorCharge",
+        "colorIndex",
+        "stringTension",
+        "tension"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/quark_confinement_renderer.js"
+    },
+    {
+      "id": "preset_quark_triad",
+      "class": "QuarkTriadBagRenderer",
+      "mode": "node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "quarktriad",
+        "quark_triad",
+        "quark triad (r/g/b bag)"
+      ],
+      "live_properties": [
+        "coupling",
+        "g",
+        "tension"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/quark_triad_bag_renderer.js"
+    },
+    {
+      "id": "preset_hadron",
+      "class": "HadronCompositeRenderer",
+      "mode": "node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "hadron",
+        "hadron_composite",
+        "hadron (proton / pion)"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "nQuarks",
+        "quarkCount"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/hadron_composite_renderer.js"
+    },
+    {
+      "id": "preset_photon",
+      "class": "PhotonBosonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "photon",
+        "photon_boson",
+        "photon (gamma",
+        "u(1) wave)"
+      ],
+      "live_properties": [
+        "energy",
+        "frequency",
+        "omega"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/photon_boson_renderer.js"
+    },
+    {
+      "id": "preset_gluon",
+      "class": "GluonOctetRenderer",
+      "mode": "layer_or_node",
+      "layerType": "TENSION_FILAMENTS",
+      "aliases": [
+        "gluon",
+        "gluon_octet",
+        "gluon (su(3) octet)"
+      ],
+      "live_properties": [
+        "colorIndex",
+        "coupling",
+        "g",
+        "octetIndex",
+        "tension"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/gluon_octet_renderer.js"
+    },
+    {
+      "id": "preset_w_boson",
+      "class": "WBosonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "wboson",
+        "w_boson",
+        "w boson (charged weak)"
+      ],
+      "live_properties": [
+        "charge",
+        "em",
+        "mass"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/w_boson_renderer.js"
+    },
+    {
+      "id": "preset_z_boson",
+      "class": "Z0BosonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "PROBABILITY_CLOUD",
+      "aliases": [
+        "zboson",
+        "z_boson",
+        "z0 boson (neutral weak)"
+      ],
+      "live_properties": [
+        "mass"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/z0_boson_renderer.js"
+    },
+    {
+      "id": "preset_higgs_boson",
+      "class": "HiggsBosonRenderer",
+      "mode": "layer_or_node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "higgsboson",
+        "higgs_boson",
+        "higgs boson (h0)"
+      ],
+      "live_properties": [
+        "mass",
+        "phi",
+        "v",
+        "vev"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/higgs_boson_renderer.js"
+    },
+    {
+      "id": "preset_higgs_condensate",
+      "class": "HiggsCondensateRenderer",
+      "mode": "layer_or_node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "higgscondensate",
+        "higgs_condensate",
+        "higgs condensate (vev)"
+      ],
+      "live_properties": [
+        "phi",
+        "v",
+        "vev"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/higgs_condensate_renderer.js"
+    },
+    {
+      "id": "preset_graviton",
+      "class": "GravitonSpin2Renderer",
+      "mode": "layer_or_node",
+      "layerType": "CURVATURE_WELL",
+      "aliases": [
+        "graviton",
+        "graviton_tensor",
+        "graviton (spin-2)"
+      ],
+      "live_properties": [
+        "amplitude",
+        "curvature",
+        "h"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/graviton_spin2_renderer.js"
+    },
+    {
+      "id": "preset_vacuum",
+      "class": "VacuumFluctuationsRenderer",
+      "mode": "layer_or_node",
+      "layerType": "THERMAL_BATH",
+      "aliases": [
+        "vacuumfluctuations",
+        "vacuum_foam",
+        "vacuum fluctuations"
+      ],
+      "live_properties": [
+        "energy",
+        "vacuumEnergy",
+        "zpe"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/vacuum_fluctuations_renderer.js"
+    },
+    {
+      "id": "preset_entanglement",
+      "class": "EntanglementPairBellRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "entanglement",
+        "entanglement_pair",
+        "entanglement pair"
+      ],
+      "live_properties": [
+        "entanglement",
+        "qe",
+        "s_ee"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/entanglement_pair_bell_renderer.js"
+    },
+    {
+      "id": "preset_ads_duality",
+      "class": "AdsCftDualityNodeRenderer",
+      "mode": "layer_or_node",
+      "layerType": "ENTANGLEMENT_RINGS",
+      "aliases": [
+        "ads_duality",
+        "ads/cft bulk-boundary"
+      ],
+      "live_properties": [
+        "adsDepth",
+        "depth",
+        "z"
+      ],
+      "provenance_status": "illustrative",
+      "provenance_from": "fallback-default",
+      "truth_label": "Illustrative",
+      "truth_icon": "~",
+      "source_file": "/backend/physics/renderers/witiwyg/presets/ads_cft_duality_node_renderer.js"
+    }
+  ]
+}
