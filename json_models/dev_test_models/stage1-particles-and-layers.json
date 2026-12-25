@@ -1,183 +1,251 @@
 {
-  "fixtureId": "stage1-particles-and-layers",
-  "topologyMode": "hyperbolic",
-  "topologyScale": 1.0,
-  "layerPresets": {
-    "allOff": {
-      "surfaceMesh": false,
-      "subModels": false,
-      "ghostMesh": false,
-      "tensors": false
-    },
-    "surfaceOnly": {
-      "surfaceMesh": true,
-      "subModels": false,
-      "ghostMesh": false,
-      "tensors": false
-    },
-    "subModelsOnly": {
-      "surfaceMesh": false,
-      "subModels": true,
-      "ghostMesh": false,
-      "tensors": false
-    },
-    "ghostOnly": {
-      "surfaceMesh": false,
-      "subModels": false,
-      "ghostMesh": true,
-      "tensors": false
-    },
-    "tensorsOnly": {
-      "surfaceMesh": false,
-      "subModels": false,
-      "ghostMesh": false,
-      "tensors": true
-    }
+ "fixtureId": "stage1-particles-and-layers",
+ "topologyMode": "hyperbolic",
+ "topologyScale": 1.0,
+ "layerPresets": {
+  "allOff": {
+   "surfaceMesh": false,
+   "subModels": false,
+   "ghostMesh": false,
+   "tensors": false
   },
-  "nodes": [
-    {
-      "id": "H-001",
-      "species": "higgsCondensate",
-      "qftType": "HIGGS_CONDENSATE",
-      "position": [0, 0, 0],
-      "momentum": [0, 0, 0],
-      "phase": 0.4,
-      "nodeCol": "#ff33aa",
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": false,
-        "ghostMesh": true,
-        "tensors": false
-      }
-    },
-    {
-      "id": "E-001",
-      "species": "electron",
-      "qftType": "ELECTRON_DIRAC",
-      "charge": -1,
-      "position": [-45, 10, 20],
-      "momentum": [0.02, 0.01, -0.01],
-      "phase": 1.1,
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": true,
-        "ghostMesh": true,
-        "tensors": true
-      }
-    },
-    {
-      "id": "PH-001",
-      "species": "photon",
-      "qftType": "PHOTON_BOSON",
-      "charge": 0,
-      "position": [45, 5, -15],
-      "momentum": [0, 0, 1.0],
-      "phase": 0.0,
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": true,
-        "ghostMesh": false,
-        "tensors": false
-      }
-    },
-    {
-      "id": "QT-001",
-      "species": "quarkTriad",
-      "qftType": "QUARK_TRIAD",
-      "position": [0, 15, 65],
-      "momentum": [0.1, 0, 0],
-      "phase": 2.0,
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": true,
-        "ghostMesh": true,
-        "tensors": false
-      }
-    },
-    {
-      "id": "NU-001",
-      "species": "nu_mu",
-      "qftType": "NEUTRINO_FLAVOR",
-      "pdg_id": 14,
-      "energy": 0.6,
-      "position": [-60, -12, -30],
-      "phase": 0.75,
-      "extensions": {
-        "flavor": "muon",
-        "baselineKm": 295
-      },
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": false,
-        "ghostMesh": false,
-        "tensors": false
-      }
-    },
-    {
-      "id": "ENT-001",
-      "species": "entanglement",
-      "qftType": "ENTANGLEMENT_PAIR",
-      "position": [60, -10, 35],
-      "phase": 0.5,
-      "layerStates": {
-        "surfaceMesh": false,
-        "subModels": true,
-        "ghostMesh": false,
-        "tensors": false
-      }
-    },
-    {
-      "id": "VAC-001",
-      "species": "vacuumFluctuations",
-      "qftType": "VACUUM_FOAM",
-      "position": [25, 25, 25],
-      "phase": 1.7,
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": false,
-        "ghostMesh": false,
-        "tensors": false
-      }
-    },
-    {
-      "id": "GRV-001",
-      "species": "graviton",
-      "qftType": "GRAVITON_TENSOR",
-      "pdg_id": 39,
-      "position": [-25, -25, -25],
-      "phase": 0.2,
-      "layerStates": {
-        "surfaceMesh": true,
-        "subModels": false,
-        "ghostMesh": false,
-        "tensors": false
-      }
-    },
-    {
-      "id": "WB-001",
-      "species": "w-",
-      "qftType": "W_BOSON",
-      "charge": -1,
-      "position": [0.001, 0, 0.001],
-      "phase": 0.9
-    },
-    {
-      "id": "ZB-001",
-      "species": "z0",
-      "qftType": "Z_BOSON",
-      "charge": 0,
-      "position": [0.0015, 0.0005, 0],
-      "phase": 1.2
-    },
-    {
-      "id": "HAD-001",
-      "species": "proton",
-      "qftType": "HADRON_COMPOSITE",
-      "pdg_id": 2212,
-      "position": [15, 0, -40],
-      "extensions": {
-        "hadron": "proton"
-      }
-    }
-  ]
+  "surfaceOnly": {
+   "surfaceMesh": true,
+   "subModels": false,
+   "ghostMesh": false,
+   "tensors": false
+  },
+  "subModelsOnly": {
+   "surfaceMesh": false,
+   "subModels": true,
+   "ghostMesh": false,
+   "tensors": false
+  },
+  "ghostOnly": {
+   "surfaceMesh": false,
+   "subModels": false,
+   "ghostMesh": true,
+   "tensors": false
+  },
+  "tensorsOnly": {
+   "surfaceMesh": false,
+   "subModels": false,
+   "ghostMesh": false,
+   "tensors": true
+  }
+ },
+ "nodes": [
+  {
+   "id": "H-001",
+   "species": "higgsCondensate",
+   "qftType": "HIGGS_CONDENSATE",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "momentum": [
+    0,
+    0,
+    0
+   ],
+   "phase": 0.4,
+   "nodeCol": "#ff33aa",
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": false,
+    "ghostMesh": true,
+    "tensors": false
+   }
+  },
+  {
+   "id": "E-001",
+   "species": "electron",
+   "qftType": "ELECTRON_DIRAC",
+   "charge": -1,
+   "position": [
+    -45,
+    10,
+    20
+   ],
+   "momentum": [
+    0.02,
+    0.01,
+    -0.01
+   ],
+   "phase": 1.1,
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": true,
+    "ghostMesh": true,
+    "tensors": true
+   }
+  },
+  {
+   "id": "PH-001",
+   "species": "photon",
+   "qftType": "PHOTON_BOSON",
+   "charge": 0,
+   "position": [
+    45,
+    5,
+    -15
+   ],
+   "momentum": [
+    0,
+    0,
+    1.0
+   ],
+   "phase": 0.0,
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": true,
+    "ghostMesh": false,
+    "tensors": false
+   }
+  },
+  {
+   "id": "QT-001",
+   "species": "quarkTriad",
+   "qftType": "QUARK_TRIAD",
+   "position": [
+    0,
+    15,
+    65
+   ],
+   "momentum": [
+    0.1,
+    0,
+    0
+   ],
+   "phase": 2.0,
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": true,
+    "ghostMesh": true,
+    "tensors": false
+   }
+  },
+  {
+   "id": "NU-001",
+   "species": "nu_mu",
+   "qftType": "NEUTRINO_FLAVOR",
+   "pdg_id": 14,
+   "energy": 0.6,
+   "position": [
+    -60,
+    -12,
+    -30
+   ],
+   "phase": 0.75,
+   "extensions": {
+    "flavor": "muon",
+    "baselineKm": 295
+   },
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": false,
+    "ghostMesh": false,
+    "tensors": false
+   }
+  },
+  {
+   "id": "ENT-001",
+   "species": "entanglement",
+   "qftType": "ENTANGLEMENT_PAIR",
+   "position": [
+    60,
+    -10,
+    35
+   ],
+   "phase": 0.5,
+   "layerStates": {
+    "surfaceMesh": false,
+    "subModels": true,
+    "ghostMesh": false,
+    "tensors": false
+   }
+  },
+  {
+   "id": "VAC-001",
+   "species": "vacuumFluctuations",
+   "qftType": "VACUUM_FOAM",
+   "position": [
+    25,
+    25,
+    25
+   ],
+   "phase": 1.7,
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": false,
+    "ghostMesh": false,
+    "tensors": false
+   }
+  },
+  {
+   "id": "GRV-001",
+   "species": "graviton",
+   "qftType": "GRAVITON_TENSOR",
+   "pdg_id": 39,
+   "position": [
+    -25,
+    -25,
+    -25
+   ],
+   "phase": 0.2,
+   "layerStates": {
+    "surfaceMesh": true,
+    "subModels": false,
+    "ghostMesh": false,
+    "tensors": false
+   }
+  },
+  {
+   "id": "WB-001",
+   "species": "w-",
+   "qftType": "W_BOSON",
+   "charge": -1,
+   "position": [
+    0.001,
+    0,
+    0.001
+   ],
+   "phase": 0.9
+  },
+  {
+   "id": "ZB-001",
+   "species": "z0",
+   "qftType": "Z_BOSON",
+   "charge": 0,
+   "position": [
+    0.0015,
+    0.0005,
+    0
+   ],
+   "phase": 1.2
+  },
+  {
+   "id": "HAD-001",
+   "species": "proton",
+   "qftType": "HADRON_COMPOSITE",
+   "pdg_id": 2212,
+   "position": [
+    15,
+    0,
+    -40
+   ],
+   "extensions": {
+    "hadron": "proton"
+   }
+  }
+ ],
+ "provenance": {
+  "status": "illustrative",
+  "benchmark": null,
+  "tolerance": null,
+  "validated_by": null,
+  "claim_detail": "Development fixture \u2014 not part of the release demo contract. Retained for pipeline regression testing.",
+  "scope": "dev-only"
+ }
 }

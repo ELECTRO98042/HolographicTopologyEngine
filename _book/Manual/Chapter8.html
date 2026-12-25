@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>8&nbsp; Chapter 8 - Freestyle Build Workspace &amp; Scripting API – The Holographic Topology Bible</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../Manual/Chapter9.html" rel="next">
+<link href="../Manual/Chapter7.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-01a495efc5497ac6e3f5457e7ed18e65.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+</head>
+
+<body class="nav-sidebar floating quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../Manual/Chapter8.html"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 8 - Freestyle Build Workspace &amp; Scripting API</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">The Holographic Topology Bible</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Preface</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter1.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Chapter 1 - System Overview &amp; Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter2.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Chapter 2 - Boundary State Initialization &amp; Qubit Lattice Architecture</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter3.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Chapter 3 - Integrated Information Theory (IIT) &amp; Minimum Information Partitions (MIP)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter4.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Chapter 4 - Bulk Geometric Projection &amp; Holographic Dictionaries</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter5.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">Chapter 5 - Renormalization Group (RG) Flows &amp; Tensor Network Serialization</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter6.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Chapter 6 - JAX Backend &amp; CHI-04 Simulation Engine</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter7.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 7 - Scientific Testing Suite &amp; Experimental Workflows</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter8.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 8 - Freestyle Build Workspace &amp; Scripting API</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter9.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 9 — Provenance History, Audit Trails &amp; Reproducibility Workflows</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter10.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Chapter 10 — WITIWYG Renderer Catalog</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/Chapter11.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Chapter 11 — Demo Model Library</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/AppendixA.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">Appendix A - Technical Glossary &amp; Definitions</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../Manual/AppendixB.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">Appendix B - Command Reference &amp; CLI/DSL Syntax</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#section-1-purpose-scientific-rationale-the-why" id="toc-section-1-purpose-scientific-rationale-the-why" class="nav-link active" data-scroll-target="#section-1-purpose-scientific-rationale-the-why"><span class="header-section-number">8.1</span> Section 1: Purpose &amp; Scientific Rationale (The “Why”)</a>
+  <ul class="collapse">
+  <li><a href="#item-8.1.1-experimental-modeling-and-extensible-scripting" id="toc-item-8.1.1-experimental-modeling-and-extensible-scripting" class="nav-link" data-scroll-target="#item-8.1.1-experimental-modeling-and-extensible-scripting"><span class="header-section-number">8.1.1</span> Item 8.1.1: Experimental Modeling and Extensible Scripting</a></li>
+  <li><a href="#item-8.2.1-technical-boundaries-freestyle-subsystem-inclusions" id="toc-item-8.2.1-technical-boundaries-freestyle-subsystem-inclusions" class="nav-link" data-scroll-target="#item-8.2.1-technical-boundaries-freestyle-subsystem-inclusions"><span class="header-section-number">8.1.2</span> Item 8.2.1: Technical Boundaries &amp; Freestyle Subsystem Inclusions</a></li>
+  <li><a href="#item-8.3.1-pedagogical-and-analytical-goals" id="toc-item-8.3.1-pedagogical-and-analytical-goals" class="nav-link" data-scroll-target="#item-8.3.1-pedagogical-and-analytical-goals"><span class="header-section-number">8.1.3</span> Item 8.3.1: Pedagogical and Analytical Goals</a></li>
+  <li><a href="#item-8.4.1-scripting-console-features" id="toc-item-8.4.1-scripting-console-features" class="nav-link" data-scroll-target="#item-8.4.1-scripting-console-features"><span class="header-section-number">8.1.4</span> Item 8.4.1: Scripting Console Features</a></li>
+  <li><a href="#item-8.7.1-provenance-in-the-freestyle-workspace-expanded" id="toc-item-8.7.1-provenance-in-the-freestyle-workspace-expanded" class="nav-link" data-scroll-target="#item-8.7.1-provenance-in-the-freestyle-workspace-expanded"><span class="header-section-number">8.1.5</span> Item 8.7.1: Provenance in the Freestyle Workspace (Expanded)</a></li>
+  <li><a href="#item-8.8.1-advanced-features" id="toc-item-8.8.1-advanced-features" class="nav-link" data-scroll-target="#item-8.8.1-advanced-features"><span class="header-section-number">8.1.6</span> Item 8.8.1: Advanced Features</a></li>
+  </ul></li>
+  <li><a href="#section-2-appendices" id="toc-section-2-appendices" class="nav-link" data-scroll-target="#section-2-appendices"><span class="header-section-number">8.2</span> Section 2: Appendices</a>
+  <ul class="collapse">
+  <li><a href="#a.-hte-dsl-reference-guide" id="toc-a.-hte-dsl-reference-guide" class="nav-link" data-scroll-target="#a.-hte-dsl-reference-guide"><span class="header-section-number">8.2.1</span> A. HTE DSL Reference Guide</a></li>
+  <li><a href="#b.-python-api-reference" id="toc-b.-python-api-reference" class="nav-link" data-scroll-target="#b.-python-api-reference"><span class="header-section-number">8.2.2</span> B. Python API Reference</a></li>
+  <li><a href="#c.-provenance-history-format" id="toc-c.-provenance-history-format" class="nav-link" data-scroll-target="#c.-provenance-history-format"><span class="header-section-number">8.2.3</span> C. Provenance History Format</a></li>
+  <li><a href="#d.-provenance-driven-reproducibility-workflow" id="toc-d.-provenance-driven-reproducibility-workflow" class="nav-link" data-scroll-target="#d.-provenance-driven-reproducibility-workflow"><span class="header-section-number">8.2.4</span> D. Provenance-Driven Reproducibility Workflow</a></li>
+  </ul></li>
+  <li><a href="#section-3-appendices-continued-from-chapter-8" id="toc-section-3-appendices-continued-from-chapter-8" class="nav-link" data-scroll-target="#section-3-appendices-continued-from-chapter-8"><span class="header-section-number">8.3</span> Section 3: Appendices (Continued from Chapter 8)</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Chapter 8 - Freestyle Build Workspace &amp; Scripting API</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<section id="section-1-purpose-scientific-rationale-the-why" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="section-1-purpose-scientific-rationale-the-why"><span class="header-section-number">8.1</span> Section 1: Purpose &amp; Scientific Rationale (The “Why”)</h2>
+<section id="item-8.1.1-experimental-modeling-and-extensible-scripting" class="level3" data-number="8.1.1">
+<h3 data-number="8.1.1" class="anchored" data-anchor-id="item-8.1.1-experimental-modeling-and-extensible-scripting"><span class="header-section-number">8.1.1</span> Item 8.1.1: Experimental Modeling and Extensible Scripting</h3>
+<section id="introduction" class="level4" data-number="8.1.1.1">
+<h4 data-number="8.1.1.1" class="anchored" data-anchor-id="introduction"><span class="header-section-number">8.1.1.1</span> Introduction</h4>
+<p>While preceding chapters covered structured observation (Main HUD), rigid metric auditing (Testing Suite), and serialized exports, Chapter 8 explores the <strong>Freestyle Build Workspace</strong>. The fundamental purpose of this environment is to provide an unconstrained, highly extensible experimental sandbox. Researchers use this space to bypass rigid processing pipelines, inject custom boundary topologies, test extreme mathematical edge cases, and prototype raw algorithmic logic before formalizing them into standard testing workflows.</p>
+<ul>
+<li><strong>Empowering Speculative Physics:</strong> To remove algorithmic guardrails and preset pipeline structures, allowing physicists to model non-standard quantum interactions and theoretical edge cases.</li>
+<li><strong>Extensible Scripting Integration:</strong> To offer a dedicated Integrated Scripting Console supporting the HTE Domain Specific Language (DSL) and Python execution hooks directly against the core matrix processing layer.</li>
+</ul>
+</section>
+<section id="provenance-in-the-freestyle-workspace" class="level4" data-number="8.1.1.2">
+<h4 data-number="8.1.1.2" class="anchored" data-anchor-id="provenance-in-the-freestyle-workspace"><span class="header-section-number">8.1.1.2</span> Provenance in the Freestyle Workspace</h4>
+<p>All custom scripts and boundary topologies carry provenance status: - <strong>validated-reference</strong>: Scripts verified against established benchmark suites - <strong>derived</strong>: Scripts computed from first principles with proven algorithms - <strong>approximate</strong>: Scripts with known error bounds (qubit scaling limits) - <strong>illustrative</strong>: Scripts for conceptual exploration only; not for quantitative claims</p>
+<p>The Freestyle Workspace maintains provenance tracking throughout the scripting and boundary topology modification process.</p>
+</section>
+</section>
+<section id="item-8.2.1-technical-boundaries-freestyle-subsystem-inclusions" class="level3" data-number="8.1.2">
+<h3 data-number="8.1.2" class="anchored" data-anchor-id="item-8.2.1-technical-boundaries-freestyle-subsystem-inclusions"><span class="header-section-number">8.1.2</span> Item 8.2.1: Technical Boundaries &amp; Freestyle Subsystem Inclusions</h3>
+<section id="a.-functional-scope-in-scope" class="level4" data-number="8.1.2.1">
+<h4 data-number="8.1.2.1" class="anchored" data-anchor-id="a.-functional-scope-in-scope"><span class="header-section-number">8.1.2.1</span> A. Functional Scope (In-Scope)</h4>
+<ul>
+<li><strong>Unbounded Graph Manipulation:</strong> Interactive canvas allowing manual creation, deletion, and rewiring of boundary nodes and custom entanglement tethers, bypassing automated generation.</li>
+<li><strong>Custom Script Execution:</strong> Support for HTE Domain Specific Language (DSL) and Python execution hooks directly against the core matrix processing layer.</li>
+<li><strong>Extreme Edge Case Testing:</strong> Testing of boundary conditions, parameter space extremes, and mathematical edge cases not covered by standard testing workflows.</li>
+<li><strong>Provenance Tracking:</strong> All custom scripts and boundary topologies carry provenance status throughout the freestyle process.</li>
+</ul>
+</section>
+<section id="b.-out-of-scope-explicit-exclusions" class="level4" data-number="8.1.2.2">
+<h4 data-number="8.1.2.2" class="anchored" data-anchor-id="b.-out-of-scope-explicit-exclusions"><span class="header-section-number">8.1.2.2</span> B. Out-of-Scope (Explicit Exclusions)</h4>
+<ul>
+<li><strong>Formal Verification:</strong> The Freestyle Workspace does not provide formal mathematical verification of script correctness.</li>
+<li><strong>Performance Guarantees:</strong> No performance guarantees are provided for freestyle scripts; resource usage may vary significantly.</li>
+<li><strong>Formal Verification of Boundary Topologies:</strong> Boundary topologies modified in the Freestyle Workspace are not automatically verified for mathematical consistency.</li>
+</ul>
+</section>
+<section id="b.-provenance-tracking-in-the-freestyle-workspace" class="level4" data-number="8.1.2.3">
+<h4 data-number="8.1.2.3" class="anchored" data-anchor-id="b.-provenance-tracking-in-the-freestyle-workspace"><span class="header-section-number">8.1.2.3</span> B. Provenance Tracking in the Freestyle Workspace</h4>
+<ul>
+<li><strong>Script Provenance:</strong> All custom scripts carry provenance status indicating their computation method.</li>
+<li><strong>Boundary Topology Provenance:</strong> All boundary topology modifications carry provenance status indicating whether they were derived from first principles, validated reference data, or are illustrative.</li>
+<li><strong>Provenance Propagation:</strong> Provenance status propagates from modified boundary topologies through any subsequent analysis or visualization.</li>
+</ul>
+</section>
+</section>
+<section id="item-8.3.1-pedagogical-and-analytical-goals" class="level3" data-number="8.1.3">
+<h3 data-number="8.1.3" class="anchored" data-anchor-id="item-8.3.1-pedagogical-and-analytical-goals"><span class="header-section-number">8.1.3</span> Item 8.3.1: Pedagogical and Analytical Goals</h3>
+<section id="introduction-1" class="level4" data-number="8.1.3.1">
+<h4 data-number="8.1.3.1" class="anchored" data-anchor-id="introduction-1"><span class="header-section-number">8.1.3.1</span> Introduction</h4>
+<p>The intent behind the Freestyle Build Workspace module is to provide researchers with an unconstrained, highly extensible experimental sandbox.</p>
+<ul>
+<li><strong>Speculative Physics Prototyping:</strong> To allow physicists to model non-standard quantum interactions and theoretical edge cases.</li>
+<li><strong>Algorithmic Prototyping:</strong> To allow researchers to prototype raw algorithmic logic before formalizing them into standard testing workflows.</li>
+<li><strong>Educational Bridge:</strong> To provide a bridge between exploratory experimentation and formalized scientific workflows.</li>
+</ul>
+</section>
+</section>
+<section id="item-8.4.1-scripting-console-features" class="level3" data-number="8.1.4">
+<h3 data-number="8.1.4" class="anchored" data-anchor-id="item-8.4.1-scripting-console-features"><span class="header-section-number">8.1.4</span> Item 8.4.1: Scripting Console Features</h3>
+<section id="a.-hte-domain-specific-language-dsl" class="level4" data-number="8.1.4.1">
+<h4 data-number="8.1.4.1" class="anchored" data-anchor-id="a.-hte-domain-specific-language-dsl"><span class="header-section-number">8.1.4.1</span> A. HTE Domain Specific Language (DSL)</h4>
+<p>The HTE DSL supports the following constructs:</p>
+<ul>
+<li><strong>Lattice Manipulation:</strong> <code>create_lattice(N, dimensions)</code>, <code>delete_node(node_id)</code>, <code>rewire_tether(node_a, node_b)</code></li>
+<li><strong>State Initialization:</strong> <code>initialize_gaussian_packet(amplitude, sigma, center)</code>, <code>initialize_zero_lattice(n_qubits)</code></li>
+<li><strong>Query Functions:</strong> <code>get_provenance(node_id)</code>, <code>get_density_matrix()</code>, <code>get_entanglement_entropy()</code></li>
+<li><strong>Output Functions:</strong> <code>export_mps()</code>, <code>export_peps()</code>, <code>export_to_json(provenance_tracking=True)</code></li>
+</ul>
+</section>
+<section id="b.-python-execution-hooks" class="level4" data-number="8.1.4.2">
+<h4 data-number="8.1.4.2" class="anchored" data-anchor-id="b.-python-execution-hooks"><span class="header-section-number">8.1.4.2</span> B. Python Execution Hooks</h4>
+<p>Direct Python execution against the core matrix processing layer with provenance tracking:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hte</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Initialize with provenance tracking</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>rho, provenance <span class="op">=</span> hte.initialize_gaussian_packet(n_qubits<span class="op">=</span><span class="dv">10</span>, amplitude<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Provenance: </span><span class="sc">{</span>provenance<span class="sc">}</span><span class="ss">"</span>)  <span class="co"># derived (v3.3.3+)</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Custom boundary topology</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>hte.create_lattice(<span class="dv">10</span>, <span class="st">'1d_ring'</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Provenance after rewrite: </span><span class="sc">{</span>hte<span class="sc">.</span>get_provenance(<span class="dv">5</span>)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Export with provenance tracking</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>mpse <span class="op">=</span> hte.export_mps(provenance_tracking<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"MPS provenance: </span><span class="sc">{</span>mpse<span class="sc">.</span>provenance<span class="sc">}</span><span class="ss">"</span>)  <span class="co"># derived</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Full provenance history</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> hte.get_provenance_history()</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Provenance history length: </span><span class="sc">{</span><span class="bu">len</span>(history)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="co"># Export provenance history</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>history_json <span class="op">=</span> hte.export_provenance_history()</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(json.dumps(history_json, indent<span class="op">=</span><span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="b.-python-execution-hooks-expanded" class="level4" data-number="8.1.4.3">
+<h4 data-number="8.1.4.3" class="anchored" data-anchor-id="b.-python-execution-hooks-expanded"><span class="header-section-number">8.1.4.3</span> B. Python Execution Hooks (Expanded)</h4>
+<p>Direct Python execution against the core matrix processing layer with full provenance tracking:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hte</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Initialize with provenance tracking</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>rho, provenance <span class="op">=</span> hte.initialize_gaussian_packet(n_qubits<span class="op">=</span><span class="dv">10</span>, amplitude<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Provenance: </span><span class="sc">{</span>provenance<span class="sc">}</span><span class="ss">"</span>)  <span class="co"># derived (v3.3.3+)</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Custom boundary topology with provenance</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>hte.create_lattice(<span class="dv">10</span>, <span class="st">'1d_ring'</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>provenance_after_rewire <span class="op">=</span> hte.get_provenance(<span class="dv">5</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Export with provenance tracking</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>mpse <span class="op">=</span> hte.export_mps(provenance_tracking<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"MPS provenance: </span><span class="sc">{</span>mpse<span class="sc">.</span>provenance<span class="sc">}</span><span class="ss">"</span>)  <span class="co"># derived</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Full provenance history</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> hte.get_provenance_history()</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Provenance history length: </span><span class="sc">{</span><span class="bu">len</span>(history)<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="co"># Export provenance history</span></span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>history_json <span class="op">=</span> hte.export_provenance_history()</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(json.dumps(history_json, indent<span class="op">=</span><span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="b.-python-execution-hooks-expanded-1" class="level4" data-number="8.1.4.4">
+<h4 data-number="8.1.4.4" class="anchored" data-anchor-id="b.-python-execution-hooks-expanded-1"><span class="header-section-number">8.1.4.4</span> B. Python Execution Hooks (Expanded)</h4>
+<p>Direct Python execution against the core matrix processing layer with full provenance tracking:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hte</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json, numpy <span class="im">as</span> np</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Example: Complete workflow with provenance tracking</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>rho, prov <span class="op">=</span> hte.initialize_gaussian_packet(n_qubits<span class="op">=</span><span class="dv">8</span>, amplitude<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>phi <span class="op">=</span> hte.compute_phi(rho)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>mip <span class="op">=</span> hte.find_mip(rho)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>mpse <span class="op">=</span> hte.export_mps(provenance_tracking<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Phi: </span><span class="sc">{</span>phi<span class="sc">}</span><span class="ss"> (provenance: </span><span class="sc">{</span>prov<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"MIP found with provenance: </span><span class="sc">{</span>hte<span class="sc">.</span>get_provenance_mip()<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Export provenance history</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> hte.get_provenance_history()</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>history_json <span class="op">=</span> hte.export_provenance_history()</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> <span class="bu">open</span>(<span class="st">'provenance_history.json'</span>, <span class="st">'w'</span>) <span class="im">as</span> f:</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    json.dump(history_json, f, indent<span class="op">=</span><span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+</section>
+<section id="item-8.7.1-provenance-in-the-freestyle-workspace-expanded" class="level3" data-number="8.1.5">
+<h3 data-number="8.1.5" class="anchored" data-anchor-id="item-8.7.1-provenance-in-the-freestyle-workspace-expanded"><span class="header-section-number">8.1.5</span> Item 8.7.1: Provenance in the Freestyle Workspace (Expanded)</h3>
+<ul>
+<li><strong>Script Provenance:</strong> All custom scripts carry provenance status indicating their computation method, tracked from the moment the script is loaded.</li>
+<li><strong>Boundary Topology Provenance:</strong> All boundary topology modifications carry provenance status indicating whether they were derived from first principles (validated-reference), computed from first principles (derived), or are illustrative (illustrative).</li>
+<li><strong>Provenance Propagation:</strong> Provenance status propagates from modified boundary topologies through any subsequent analysis or visualization.</li>
+</ul>
+<p>The provenance pipeline is: 1. Modified boundary topology 2. Provenance status assignment 3. Subsequent analysis (with provenance preservation) 4. Visualization (with provenance badges) 5. Export (with provenance annotations)</p>
+</section>
+<section id="item-8.8.1-advanced-features" class="level3" data-number="8.1.6">
+<h3 data-number="8.1.6" class="anchored" data-anchor-id="item-8.8.1-advanced-features"><span class="header-section-number">8.1.6</span> Item 8.8.1: Advanced Features</h3>
+<section id="a.-provenance-history-tracking" class="level4" data-number="8.1.6.1">
+<h4 data-number="8.1.6.1" class="anchored" data-anchor-id="a.-provenance-history-tracking"><span class="header-section-number">8.1.6.1</span> A. Provenance History Tracking</h4>
+<p>The Freestyle Workspace maintains a full provenance history of all modifications:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Get full provenance history</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> hte.get_provenance_history()</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Export provenance history</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>history_json <span class="op">=</span> hte.export_provenance_history()</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># {</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co">#   "script_loads": [...],</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="co">#   "topology_modifications": [...],</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   "parameter_changes": [...],</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co">#   "visualization_changes": [...]</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># }</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<ul>
+<li><p><strong>Script Loads:</strong> Every script load event with timestamp, script ID, and provenance status.</p></li>
+<li><p><strong>Topology Modifications:</strong> Every boundary topology modification event with timestamp, modification type, and provenance status.</p></li>
+<li><p><strong>Parameter Changes:</strong> Every parameter change event with timestamp, parameter name, new value, and provenance status.</p></li>
+<li><p><strong>Visualization Changes:</strong> Every visualization change event with timestamp, visualization ID, and provenance status.</p></li>
+<li><p><strong>Parameter Changes:</strong> Every parameter change event with timestamp, parameter name, new value, and provenance status.</p></li>
+<li><p><strong>Visualization Changes:</strong> Every visualization change event with timestamp, visualization ID, and provenance status.</p></li>
+</ul>
+</section>
+<section id="b.-provenance-driven-reproducibility" class="level4" data-number="8.1.6.2">
+<h4 data-number="8.1.6.2" class="anchored" data-anchor-id="b.-provenance-driven-reproducibility"><span class="header-section-number">8.1.6.2</span> B. Provenance-Driven Reproducibility</h4>
+<p>The Freestyle Workspace supports reproducibility through provenance tracking:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Get full provenance history</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>history <span class="op">=</span> hte.get_provenance_history()</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Reproduce from a specific point</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co"># The provenance history can be used to:</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># - Re-run from a specific modification point</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># - Document the complete history of a research project</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co"># - Share the complete history with collaborators</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co"># - Archive the complete history for long-term preservation</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Example: Reproduce from modification point 5</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>history_point_5 <span class="op">=</span> history[<span class="st">'topology_modifications'</span>][<span class="dv">5</span>]</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Re-run from this point with the same parameters and boundary topology</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="b.-provenance-driven-reproducibility-expanded" class="level4" data-number="8.1.6.3">
+<h4 data-number="8.1.6.3" class="anchored" data-anchor-id="b.-provenance-driven-reproducibility-expanded"><span class="header-section-number">8.1.6.3</span> B. Provenance-Driven Reproducibility (Expanded)</h4>
+<p>The provenance history supports several use cases:</p>
+<ul>
+<li><strong>Research Documentation:</strong> Complete documentation of the research project’s evolution.</li>
+<li><strong>Collaboration Sharing:</strong> Share the complete history with collaborators.</li>
+<li><strong>Long-term Archival:</strong> Archive the complete history for long-term preservation.</li>
+<li><strong>Reproducibility Replication:</strong> Reproduce research results from specific modification points.</li>
+</ul>
+<hr>
+</section>
+</section>
+</section>
+<section id="section-2-appendices" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="section-2-appendices"><span class="header-section-number">8.2</span> Section 2: Appendices</h2>
+<section id="a.-hte-dsl-reference-guide" class="level3" data-number="8.2.1">
+<h3 data-number="8.2.1" class="anchored" data-anchor-id="a.-hte-dsl-reference-guide"><span class="header-section-number">8.2.1</span> A. HTE DSL Reference Guide</h3>
+<p><em>Full reference guide for the HTE Domain Specific Language with all constructs, parameters, and provenance tracking.</em></p>
+</section>
+<section id="b.-python-api-reference" class="level3" data-number="8.2.2">
+<h3 data-number="8.2.2" class="anchored" data-anchor-id="b.-python-api-reference"><span class="header-section-number">8.2.2</span> B. Python API Reference</h3>
+<p><em>Full reference guide for the Python API with all constructs, parameters, and provenance tracking.</em></p>
+</section>
+<section id="c.-provenance-history-format" class="level3" data-number="8.2.3">
+<h3 data-number="8.2.3" class="anchored" data-anchor-id="c.-provenance-history-format"><span class="header-section-number">8.2.3</span> C. Provenance History Format</h3>
+<p><em>JSON format for provenance history export, as described in the main text.</em></p>
+</section>
+<section id="d.-provenance-driven-reproducibility-workflow" class="level3" data-number="8.2.4">
+<h3 data-number="8.2.4" class="anchored" data-anchor-id="d.-provenance-driven-reproducibility-workflow"><span class="header-section-number">8.2.4</span> D. Provenance-Driven Reproducibility Workflow</h3>
+<p><em>Step-by-step workflow for using provenance tracking to ensure reproducibility in research projects.</em></p>
+<hr>
+</section>
+</section>
+<section id="section-3-appendices-continued-from-chapter-8" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="section-3-appendices-continued-from-chapter-8"><span class="header-section-number">8.3</span> Section 3: Appendices (Continued from Chapter 8)</h2>
+<p><em>Content continues from existing manual appendices, expanded with provenance annotations and scripting features.</em></p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="../Manual/Chapter7.html" class="pagination-link" aria-label="Chapter 7 - Scientific Testing Suite &amp; Experimental Workflows">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">Chapter 7 - Scientific Testing Suite &amp; Experimental Workflows</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../Manual/Chapter9.html" class="pagination-link" aria-label="Chapter 9 — Provenance History, Audit Trails &amp; Reproducibility Workflows">
+        <span class="nav-page-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Chapter 9 — Provenance History, Audit Trails &amp; Reproducibility Workflows</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

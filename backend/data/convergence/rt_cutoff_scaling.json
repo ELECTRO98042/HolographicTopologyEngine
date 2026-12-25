@@ -21,6 +21,6 @@
     "criterion": "slope == -1 +- 0.01 and finite correction exact",
     "passed": true
   },
-  "timestamp_utc": "2026-12-25T04:45:54.768082+00:00",
+  "timestamp_utc": "2026-12-25T19:57:13.396877+00:00",
   "duration_seconds": 0.0
 }

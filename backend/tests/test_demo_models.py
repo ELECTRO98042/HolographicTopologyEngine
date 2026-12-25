@@ -23,6 +23,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[2]
 LIB = ROOT / "json_models" / "demo_library"
+ALL_JSON = ROOT / "json_models"
 
 REQUIRED_NODE_KEYS = {"id", "name", "type", "category", "tier", "x", "y", "z", "color", "attrs"}
 VALID_PROV = {"exact", "derived", "approximate", "illustrative", "speculative",
@@ -70,6 +71,18 @@ def test_models_centered_on_origin():
             f"{f.name}: centroid ({cx:.2f},{cy:.2f},{cz:.2f}) exceeds tolerance {CENTERING_TOL}"
 
 
+def test_all_json_models_parse_and_have_provenance():
+    """v3.4.6 pre-tag finding: 24 files outside demo_library lacked provenance.
+    Now every JSON under json_models/ must parse and declare a provenance block."""
+    files = sorted(ALL_JSON.rglob("*.json"))
+    assert len(files) >= 30, f"expected >= 30 json models total, found {len(files)}"
+    for f in files:
+        d = json.loads(f.read_text())  # parse check
+        prov = d.get("provenance")
+        assert isinstance(prov, dict) and prov.get("status"), \
+            f"{f.relative_to(ROOT)}: missing top-level provenance block"
+
+
 if __name__ == "__main__":
     print("Running demo model library validation...")
     test_library_exists()
@@ -78,4 +91,6 @@ if __name__ == "__main__":
     print("  ✓ schema + provenance + edge integrity")
     test_models_centered_on_origin()
     print("  ✓ all models centered on origin")
+    test_all_json_models_parse_and_have_provenance()
+    print("  ✓ all json_models parse + carry provenance")
     print("\nAll demo model tests passed.")

@@ -1,19 +1,29 @@
 {
-  "nodes": [
-    {
-      "id": "TEST-001",
-      "name": "Renderer Isolation Test",
-      "type": "TOPOLOGY_NODE",
-      "tier": "BOUNDARY",
-      "x": 0,
-      "y": 0,
-      "z": 0,
-      "isPinned": true,
-      "rendererKey": "preset_electron",
-      "presetId": "preset_electron",
-      "templateId": "preset_electron",
-      "scaleBoost": 6.0
-    }
-  ],
-  "edges": []
+ "nodes": [
+  {
+   "id": "TEST-001",
+   "name": "Renderer Isolation Test",
+   "type": "TOPOLOGY_NODE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "isPinned": true,
+   "rendererKey": "preset_electron",
+   "presetId": "preset_electron",
+   "templateId": "preset_electron",
+   "scaleBoost": 6.0
+  }
+ ],
+ "edges": [],
+ "provenance": {
+  "status": "illustrative",
+  "benchmark": null,
+  "tolerance": null,
+  "validated_by": null,
+  "claim_detail": "Development fixture \u2014 not part of the release demo contract. Retained for pipeline regression testing.",
+  "scope": "dev-only",
+  "fixture_note": "Single-node fixture anchor: 1 boundary node pinned to test pinned-node rendering path. Fixture exception, recorded 2026-12-25.",
+  "pinned_nodes": "intentional fixture exception"
+ }
 }

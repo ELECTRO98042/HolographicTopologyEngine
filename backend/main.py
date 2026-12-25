@@ -39,6 +39,7 @@ from backend.oscilloscope_engine import (
     build_oscilloscope_sample,
 )
 
+RELEASE_VERSION = "v3.4.6"  # engine release marker; keep in sync with git tags and _quarto.yml
 SCHEMA_VERSION = "1.0.0"
 FRAME_CONTRACT_VERSION = "3.0.0"
 

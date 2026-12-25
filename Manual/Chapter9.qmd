@@ -1,4 +1,4 @@
-# Chapter 9 - Freestyle Build Workspace & Scripting API (continued)
+# Chapter 9 — Provenance History, Audit Trails & Reproducibility Workflows
 
 ## Section 1: Advanced Provenance & Workflow Features
 

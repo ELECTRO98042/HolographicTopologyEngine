@@ -5,7 +5,7 @@
 ### Item B.1.1: Standardized Operator Commands and Scripting Reference
 
 #### Introduction
-While graphical user interfaces (such as the Main HUD Workspace and Testing Suite) govern standard interactive monitoring, advanced research, batch processing, and custom prototyping require precise command-line control and programmatic scripting. Appendix B provides the definitive reference for the Holographic Topology Engine (HTE v2.8.2) command-line interface (CLI) execution flags, the Domain Specific Language (DSL) used within the Freestyle Build Workspace, and file management commands.
+While graphical user interfaces (such as the Main HUD Workspace and Testing Suite) govern standard interactive monitoring, advanced research, batch processing, and custom prototyping require precise command-line control and programmatic scripting. Appendix B provides the definitive reference for the Holographic Topology Engine (HTE v3.4.6) command-line interface (CLI) execution flags, the Domain Specific Language (DSL) used within the Freestyle Build Workspace, and file management commands.
 
 * **Ensuring Reproducible Batch Runs:** To provide standardized terminal arguments that lock in seeds, tier overrides, and export formats for automated experimental pipelines.
 * **Empowering Advanced Prototyping:** To document the syntax required for writing custom matrix transformations and boundary node manipulations via the Integrated Scripting Console.

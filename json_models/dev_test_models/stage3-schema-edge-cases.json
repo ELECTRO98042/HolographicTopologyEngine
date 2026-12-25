@@ -1,44 +1,68 @@
 {
-  "fixtureId": "stage3-schema-edge-cases",
-  "adsParams": {
-    "radius": 200.0,
-    "throatDepth": 120.0,
-    "u": 0.5,
-    "theta": 1.04719755,
-    "angularSeparation": 1.57079633
+ "fixtureId": "stage3-schema-edge-cases",
+ "adsParams": {
+  "radius": 200.0,
+  "throatDepth": 120.0,
+  "u": 0.5,
+  "theta": 1.04719755,
+  "angularSeparation": 1.57079633
+ },
+ "nodes": [
+  {
+   "id": "W-ZERO-CHARGE",
+   "species": "wBoson",
+   "charge": 0,
+   "position": [
+    0.001,
+    0,
+    0
+   ],
+   "phase": 0.25
   },
-  "nodes": [
-    {
-      "id": "W-ZERO-CHARGE",
-      "species": "wBoson",
-      "charge": 0,
-      "position": [0.001, 0, 0],
-      "phase": 0.25
-    },
-    {
-      "id": "Q-INVALID-COLOR",
-      "species": "quark",
-      "position": [0.4, -0.2, 0.1],
-      "phase": 0.8,
-      "quantum": {
-        "color_charge": "magenta"
-      },
-      "extensions": {
-        "flavor": "strange",
-        "confinementRadiusFm": 1.0
-      }
-    },
-    {
-      "id": "Z-SCENE-SCALE",
-      "species": "zBoson",
-      "position": [25.0, 0, 0],
-      "phase": 0.5
-    },
-    {
-      "id": "Z-FM-SCALE",
-      "species": "zBoson",
-      "position": [0.001, 0, 0],
-      "phase": 0.5
-    }
-  ]
+  {
+   "id": "Q-INVALID-COLOR",
+   "species": "quark",
+   "position": [
+    0.4,
+    -0.2,
+    0.1
+   ],
+   "phase": 0.8,
+   "quantum": {
+    "color_charge": "magenta"
+   },
+   "extensions": {
+    "flavor": "strange",
+    "confinementRadiusFm": 1.0
+   }
+  },
+  {
+   "id": "Z-SCENE-SCALE",
+   "species": "zBoson",
+   "position": [
+    25.0,
+    0,
+    0
+   ],
+   "phase": 0.5
+  },
+  {
+   "id": "Z-FM-SCALE",
+   "species": "zBoson",
+   "position": [
+    0.001,
+    0,
+    0
+   ],
+   "phase": 0.5
+  }
+ ],
+ "provenance": {
+  "status": "illustrative",
+  "benchmark": null,
+  "tolerance": null,
+  "validated_by": null,
+  "claim_detail": "Development fixture \u2014 not part of the release demo contract. Retained for pipeline regression testing.",
+  "scope": "dev-only"
+ }
 }

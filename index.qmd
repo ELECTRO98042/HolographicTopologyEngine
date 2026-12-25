@@ -1,6 +1,6 @@
 # Preface {.unnumbered}
 
-Welcome to **The Holographic Topology Bible**, the publication-grade technical manual and operational reference for the **Holographic Topology Engine (HTE v2.8.2)**. 
+Welcome to **The Holographic Topology Bible**, the publication-grade technical manual and operational reference for the **Holographic Topology Engine (HTE v3.4.6)**. 
 
 This manual is engineered for physicists, researchers, and advanced system operators seeking a rigorous bridge between microscopic quantum information substrates (such as boundary qubit lattices and Integrated Information Theory) and macroscopic emergent spacetime geometry (AdS/CFT bulk projections).
 

@@ -1,33 +1,41 @@
 {
-  "schemaVersion": "1.0",
-  "source": "freestyle_deck",
-  "nodes": [
-    {
-      "id": "HIGGS-01",
-      "name": "Higgs Boson",
-      "type": "HIGGS_BOSON",
-      "kind": "scalar_boson",
-      "role": "field_excitation",
-      "rendererKey": "gauge_potentials",
-      "rendererGroup": "gauge_potentials",
-      "hardwired": true,
-      "isPinned": false,
-      "x": 0.0,
-      "y": 0.0,
-      "z": 0.0,
-      "vx": 0.0,
-      "vy": 0.0,
-      "vz": 0.0,
-      "massGeV": 125.25,
-      "spin": 0,
-      "charge": 0,
-      "vevGeV": 246.22,
-      "metadata": {
-        "particleId": "higgs_boson",
-        "rendererKey": "gauge_potentials",
-        "rendererGroup": "gauge_potentials"
-      }
-    }
-  ],
-  "links": []
+ "schemaVersion": "1.0",
+ "source": "freestyle_deck",
+ "nodes": [
+  {
+   "id": "HIGGS-01",
+   "name": "Higgs Boson",
+   "type": "HIGGS_BOSON",
+   "kind": "scalar_boson",
+   "role": "field_excitation",
+   "rendererKey": "gauge_potentials",
+   "rendererGroup": "gauge_potentials",
+   "hardwired": true,
+   "isPinned": false,
+   "x": 0.0,
+   "y": 0.0,
+   "z": 0.0,
+   "vx": 0.0,
+   "vy": 0.0,
+   "vz": 0.0,
+   "massGeV": 125.25,
+   "spin": 0,
+   "charge": 0,
+   "vevGeV": 246.22,
+   "metadata": {
+    "particleId": "higgs_boson",
+    "rendererKey": "gauge_potentials",
+    "rendererGroup": "gauge_potentials"
+   }
+  }
+ ],
+ "links": [],
+ "provenance": {
+  "status": "illustrative",
+  "benchmark": null,
+  "tolerance": null,
+  "validated_by": null,
+  "claim_detail": "Development fixture \u2014 not part of the release demo contract. Retained for pipeline regression testing.",
+  "scope": "dev-only"
+ }
 }

@@ -1,6 +1,6 @@
 # Appendix A - Technical Glossary & Definitions
 
-This appendix provides a centralized reference of mathematical symbols, theoretical concepts, and architectural terms utilized across "The Holographic Topology Bible" (HTE v2.8.2).
+This appendix provides a centralized reference of mathematical symbols, theoretical concepts, and architectural terms utilized across "The Holographic Topology Bible" (HTE v3.4.6).
 
 ## Mathematical & Physical Terminology
 
