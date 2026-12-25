@@ -1,0 +1,104 @@
+# Chapter 10 — WITIWYG Renderer Catalog
+
+> **This chapter is GENERATED.** It is produced from
+> `backend/physics/data/renderer_manifest.json`, which is itself generated from
+> the live `WITIWYG_RENDERER_CATALOG` by `generate_renderer_manifest.mjs`.
+> Do not edit this chapter by hand — regenerate:
+>
+> ```bash
+> node backend/physics/renderers/generate_renderer_manifest.mjs
+> python3 backend/tools/render_catalog_chapter.py
+> ```
+
+The catalog is the engine's complete visualization surface: 40 WITIWYG renderers
+across four families. Every entry lists the physics it visualizes, the entity
+properties it binds to live (via `readLiveNumber`), and its provenance status
+resolved through the registry — the same single source the disclosure cards use.
+
+**Provenance reading guide:** ✓ Validated-Reference · → Derived · ≈ Approximate · ~ Illustrative
+`From` column: where the status came from — `source-declaration` (the renderer
+declares it), `rendermath-evaluator` (the physics evaluator self-declares),
+`registry-cross-walk` (declared in CROSS_WALKS), or `fallback-default`
+(**audit item**: nothing has declared it yet).
+
+
+## Spacetime Metrics (8)
+
+| Catalog ID | Class | Governing physics | Live properties | Provenance | From |
+|---|---|---|---|---|---|
+| `pantry-minkowski` | MinkowskiMetricRenderer | $ds^2 = -dt^2 + d\vec{x}^2$ (flat metric) | `currentScale`, `extent`, `radius`, `worldScale` | ~ Illustrative | fallback-default |
+| `pantry-schwarzschild` | SchwarzschildGeometryRenderer | $ds^2 = -(1-2GM/r)dt^2 + (1-2GM/r)^{-1}dr^2 + r^2 d\Omega^2$ | `mass` | ~ Illustrative | fallback-default |
+| `pantry-kerr` | KerrRotatingBHRenderer | Kerr metric; spin parameter $a = a_{\rm overM} \in [-1,1]$ | `a`, `aOverM`, `mass`, `spin` | ~ Illustrative | fallback-default |
+| `pantry-flrw` | FlrwCosmologicalRenderer | $ds^2 = -dt^2 + a(t)^2[dr^2/(1-kr^2) + r^2d\Omega^2]$ | `H`, `a`, `curvature`, `extent`, `hubble`, `hubbleConstant`, `k`, `radius`, `scale`, `scaleFactor` | ~ Illustrative | fallback-default |
+| `pantry-btz` | BtzRotatingBHRenderer | BTZ$_{2+1}$ black hole; mass $M$, spin $J$ | `angularMomentum`, `j`, `mass`, `spin` | ~ Illustrative | fallback-default |
+| `pantry-ads-bulk` | AdsBulkRenderer | $ds^2 = (L^2/z^2)(-dt^2 + d\vec{x}^2 + dz^2)$ | `adsRadius`, `depth`, `l`, `radius`, `z` | ~ Illustrative | fallback-default |
+| `pantry-ds-space` | DeSitterSpaceRenderer | $ds^2 = -dt^2 + e^{2\sqrt{\Lambda}t}d\vec{x}^2$ | `cosmologicalConstant`, `extent`, `lambda`, `radius` | ~ Illustrative | fallback-default |
+| `pantry-reissner-nordstrom` | ReissnerNordstromBHRenderer | $f(r) = 1 - 2GM/r + Q^2/r^2$ | `charge`, `em`, `mass`, `q` | ~ Illustrative | fallback-default |
+
+## Gauge & Potentials (13)
+
+| Catalog ID | Class | Governing physics | Live properties | Provenance | From |
+|---|---|---|---|---|---|
+| `pantry-abelian-u1` | AbelianU1PotentialRenderer | $F_{\mu\nu} = \partial_\mu A_\nu - \partial_\nu A_\mu$ | `charge`, `em`, `potential` | ~ Illustrative | fallback-default |
+| `pantry-non-abelian-su2` | NonAbelianSU2Renderer | $F_{\mu\nu}^a = \partial_\mu A_\nu^a - \partial_\nu A_\mu^a + g\epsilon^{abc}A_\mu^b A_\nu^c$ | `coupling`, `g`, `tension` | ~ Illustrative | fallback-default |
+| `pantry-yang-mills-su3` | YangMillsSU3GaugeRenderer | SU(3) color triplet + adjoint flux network; coupling $g$ | `coupling`, `g`, `tension` | ~ Illustrative | fallback-default |
+| `pantry-higgs-scalar-field` | HiggsScalarFieldRenderer | $V(\phi) = -\mu^2\phi^2 + \lambda\phi^4$ (Mexican hat) | `fieldStrength`, `phi`, `vev` | ~ Illustrative | fallback-default |
+| `pantry-correlator` | BulkBoundaryCorrelatorGaugeRenderer | $\langle \mathcal{O}(x)\mathcal{O}(y)\rangle_{\rm gauge}$ bulk-boundary | `delta`, `dimension`, `extent`, `qe`, `radius`, `separation` | ~ Illustrative | fallback-default |
+| `pantry-chern-simons` | ChernSimonsTopologicalRenderer | $S_{CS} = \frac{k}{4\pi}\int \text{Tr}(A\wedge dA + \frac{2}{3}A\wedge A\wedge A)$ | `k`, `level`, `winding` | ~ Illustrative | fallback-default |
+| `pantry-yang-mills` | YangMillsInstantonRenderer | Instanton action $S = \frac{1}{4g^2}\int F\wedge F$; size $\rho$ | `charge`, `instantonNumber`, `instantonSize`, `radius`, `rho`, `winding` | ~ Illustrative | fallback-default |
+| `pantry-maxwell-cs` | MaxwellChernSimonsRenderer | Maxwell-Chern-Simons: topologically massive photon | `extent`, `k`, `mass`, `radius`, `topologicalMass` | ~ Illustrative | fallback-default |
+| `pantry-higgs-potential` | ScalarHiggsPotentialRenderer | $V(\phi) = \lambda(\phi^2 - v^2)^2$, vev $v$ | `phi`, `v`, `vev` | ~ Illustrative | fallback-default |
+| `pantry-chern-simons-boundary` | ChernSimonsBoundaryTermRenderer | Boundary CS term at level $k$ | `extent`, `k`, `level`, `radius`, `winding` | ~ Illustrative | fallback-default |
+| `pantry-correlator-span` | BulkBoundaryCorrelatorSpanRenderer | $\langle\mathcal{O}(x)\mathcal{O}(y)\rangle \sim |x-y|^{-2\Delta}$ | `delta`, `dimension`, `extent`, `qe`, `radius` | ~ Illustrative | fallback-default |
+
+## Boundary & Span (6)
+
+| Catalog ID | Class | Governing physics | Live properties | Provenance | From |
+|---|---|---|---|---|---|
+| `pantry-ads-cft-boundary` | AdsCftBoundaryShellRenderer | AdS boundary cylinder; CFT lives at $z\to 0$ | `currentScale`, `extent`, `radius`, `worldScale` | ~ Illustrative | fallback-default |
+| `pantry-chern-simons-boundary` | ChernSimonsBoundaryTermRenderer | Boundary CS term at level $k$ | `extent`, `k`, `level`, `radius`, `winding` | ~ Illustrative | fallback-default |
+| `pantry-correlator-span` | BulkBoundaryCorrelatorSpanRenderer | $\langle\mathcal{O}(x)\mathcal{O}(y)\rangle \sim |x-y|^{-2\Delta}$ | `delta`, `dimension`, `extent`, `qe`, `radius` | ~ Illustrative | fallback-default |
+| `pantry-ryu-takayanagi` | RyuTakayanagiSurfaceRenderer | $S_A = \text{Area}(\gamma_A)/(4G_N)$ | `area`, `entropy`, `qe` | ~ Illustrative | fallback-default |
+| `pantry-entanglement-wedge` | EntanglementWedgeRenderer | EWCS: bulk region dual to boundary subregion | `crossSection`, `ew`, `extent`, `qe`, `radius` | ~ Illustrative | fallback-default |
+| `pantry-modular-hamiltonian` | ModularHamiltonianShellRenderer | $K_A = -\log \rho_A$; modular flow $\beta$ | `beta`, `extent`, `modularWeight`, `radius`, `temperature` | ~ Illustrative | fallback-default |
+
+## Particle & Field Presets (17)
+
+| Catalog ID | Class | Governing physics | Live properties | Provenance | From |
+|---|---|---|---|---|---|
+| `preset_electron` | ElectronDiracRenderer | Dirac equation; Zitterbewegung; Larmor precession; $a_e$ anomaly | `charge`, `em`, `mass`, `spin` | ~ Illustrative | fallback-default |
+| `preset_muon` | MuonLeptonRenderer | Gen-2 lepton; $m_\mu = 105.66$ MeV | `charge`, `em`, `lifetime`, `mass`, `tau` | ~ Illustrative | fallback-default |
+| `preset_tau` | TauLeptonRenderer | Gen-3 lepton; $m_\tau = 1.77686$ GeV, $\tau_\tau = 2.9\times10^{-13}$ s | `charge`, `em`, `lifetime`, `mass`, `tau` | ~ Illustrative | fallback-default |
+| `preset_neutrino` | NeutrinoPmnsRenderer | PMNS oscillation: $\theta_{12},\theta_{23},\theta_{13}$, $\Delta m^2_{21,32}$ | `E`, `L`, `baseline`, `deltaM2`, `deltaMSquared`, `distance`, `dm2`, `energy`, `flavor`, `flavorIndex`, `generation`, `mixingAngle`, `theta` | ≈ Approximate | rendermath-evaluator:reduced_order |
+| `preset_quark` | QuarkConfinementRenderer | QCD confinement flux tubes between color charges | `colorCharge`, `colorIndex`, `stringTension`, `tension` | ~ Illustrative | rendermath-evaluator:visual_amplitude |
+| `preset_quark_triad` | QuarkTriadBagRenderer | RGB bag model: three-valence quark configuration | `coupling`, `g`, `tension` | ~ Illustrative | fallback-default |
+| `preset_hadron` | HadronCompositeRenderer | Composite $qqq$ / $q\bar{q}$ states (proton, pion, antiproton...) | `charge`, `em`, `nQuarks`, `quarkCount` | ~ Illustrative | fallback-default |
+| `preset_photon` | PhotonBosonRenderer | $U(1)$ gauge wave; $m_\gamma = 0$ | `energy`, `frequency`, `omega` | ~ Illustrative | fallback-default |
+| `preset_gluon` | GluonOctetRenderer | SU(3) octet: 8 basis states ($r\bar{b}$, $diag_3$, $diag_8$, ...) | `colorIndex`, `coupling`, `g`, `octetIndex`, `tension` | ~ Illustrative | rendermath-evaluator:visual_amplitude |
+| `preset_w_boson` | WBosonRenderer | Charged weak current; $m_W \approx 80.4$ GeV | `charge`, `em`, `mass` | ~ Illustrative | rendermath-evaluator:visual_amplitude |
+| `preset_z_boson` | Z0BosonRenderer | Neutral current; $m_Z = 91.1876$ GeV, $\Gamma_Z = 2.4952$ GeV | `mass` | ~ Illustrative | rendermath-evaluator:visual_amplitude |
+| `preset_higgs_boson` | HiggsBosonRenderer | $m_H = 125.25$ GeV; scalar excitation above vev | `mass`, `phi`, `v`, `vev` | ~ Illustrative | rendermath-evaluator:visual_amplitude |
+| `preset_higgs_condensate` | HiggsCondensateRenderer | $\langle\phi\rangle = v = 246.22$ GeV condensate background | `phi`, `v`, `vev` | ~ Illustrative | fallback-default |
+| `preset_graviton` | GravitonSpin2Renderer | Spin-2 tensor perturbation $h_{\mu\nu}$; $m_G = 0$ | `amplitude`, `curvature`, `h` | ~ Illustrative | fallback-default |
+| `preset_vacuum` | VacuumFluctuationsRenderer | Zero-point fluctuations; $\langle 0|\phi^2|0\rangle \neq 0$ | `energy`, `vacuumEnergy`, `zpe` | ~ Illustrative | fallback-default |
+| `preset_entanglement` | EntanglementPairBellRenderer | Bell pair: $|\Phi^+\rangle = (|00\rangle + |11\rangle)/\sqrt{2}$ | `entanglement`, `qe`, `s_ee` | ~ Illustrative | fallback-default |
+| `preset_ads_duality` | AdsCftDualityNodeRenderer | Bulk-boundary duality node: encoder/decoder visual | `adsDepth`, `depth`, `z` | ~ Illustrative | fallback-default |
+
+## Provenance Audit Summary
+
+Generated 40 entries. **34 lack any
+declared provenance** (fallback-default). These are the audit items for the
+catalog overhaul: each needs either a `provenanceConfidence` self-declaration
+in its renderer, an evaluator in `rendermath/`, or a CROSS_WALKS entry.
+
+**Live-property coverage: 40/40** — every renderer binds at least one
+entity property, so no renderer is purely time-animated.
+
+### Why "Illustrative" is the correct default
+
+A renderer without a declared provenance is, by the engine's own epistemology,
+a visual metaphor: it may look like the physics but nothing has verified that
+it *is* the physics. The red ~ badge is the system telling the truth about
+itself. Upgrading a renderer means adding one of the three declaration paths
+above — at which point the manifest, this chapter, and the disclosure cards all
+update together.

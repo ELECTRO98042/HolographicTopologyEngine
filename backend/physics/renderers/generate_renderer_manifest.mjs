@@ -17,6 +17,10 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+function readDirSafe(dir) {
+    try { return readdirSync(dir); } catch { return []; }
+}
 const REGISTRY_PATH = join(__dirname, 'renderer_registry.js');
 const RENDERER_DIRS = [
     join(__dirname, 'witiwyg', 'spacetime'),
@@ -67,6 +71,35 @@ while ((m = entryRe.exec(registrySrc)) !== null) {
         .filter(Boolean);
     const layerType = layerTypeRaw === 'null' ? null : layerTypeRaw.split('.').pop();
     entries.push({ key, rendererClass, mode, layerType, aliases });
+}
+
+// ---- Rendermath evaluator cross-reference ------------------------------------
+// Particle presets have evaluators in ../rendermath/ that SELF-DECLARE
+// provenance (e.g. "visual_amplitude", "reduced_order"). Inherit it, mapped
+// onto the canonical truth ladder, before falling back to illustrative.
+const RENDERMATH_PROV = (() => {
+    const out = {};
+    const rmDir = join(__dirname, '..', 'rendermath');
+    for (const f of readDirSafe(rmDir)) {
+        if (!f.endsWith('.js')) continue;
+        const src = readFileSync(join(rmDir, f), 'utf8');
+        const hit = src.match(/provenance\s*:\s*[\'"]([a-z_]+)[\'"]/);
+        if (hit) out[f.replace(/\.js$/, '').toLowerCase()] = hit[1];
+    }
+    return out;
+})();
+
+// Map evaluator self-declared provenance onto the truth ladder.
+const EVALUATOR_PROV_MAP = {
+    visual_amplitude: 'illustrative',   // amplitude is a visual envelope, not a computed observable
+    reduced_order: 'approximate',       // declared reduced-order model -> approximate with bounds
+    exact: 'validated_reference',
+    derived: 'derived',
+};
+
+// preset_ id -> rendermath stem (preset_electron -> electron)
+function rendermathKeyFor(presetId) {
+    return presetId.replace(/^preset_/, '').replace(/_/g, '').toLowerCase();
 }
 
 // ---- Scan renderer source files for live properties + provenance ------------
@@ -129,6 +162,19 @@ for (const e of entries) {
         if (walked && valid.includes(walked)) {
             provenance_status = walked;
             provenance_from = 'registry-cross-walk';
+        } else if (e.key.startsWith('preset_')) {
+            // Particle presets: inherit evaluator self-declaration if present.
+            const rmKey = rendermathKeyFor(e.key);
+            const declared = RENDERMATH_PROV[rmKey];
+            const mapped = EVALUATOR_PROV_MAP[declared];
+            if (mapped && valid.includes(mapped)) {
+                provenance_status = mapped;
+                provenance_from = 'rendermath-evaluator:' + declared;
+            } else {
+                provenance_status = 'illustrative';
+                provenance_from = 'fallback-default';
+                audit.missing_provenance.push(e.key);
+            }
         } else {
             provenance_status = 'illustrative';
             provenance_from = 'fallback-default';
