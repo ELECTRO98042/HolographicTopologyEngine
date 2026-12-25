@@ -1,0 +1,43 @@
+name: Nightly Convergence & Physics Validation
+
+on:
+  schedule:
+    - cron: '0 8 * * *'   # 08:00 UTC daily
+  workflow_dispatch:        # manual trigger allowed
+
+jobs:
+  convergence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies (NumPy only — KG twin is CI-safe)
+        run: pip install numpy pytest
+
+      - name: Falsifiable QFT gate (KG HMC propagator + sign regression)
+        run: python backend/tests/test_kg_hmc.py
+
+      - name: True Physics shader guard (uTime contract)
+        run: python backend/tests/check_time_driven_shaders.py
+
+      - name: Convergence studies with artifact emission (gate mode)
+        run: python backend/tools/convergence_harness.py --gate
+
+      - name: Upload convergence artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: convergence-artifacts
+          path: backend/data/convergence/*.json
+          retention-days: 90
+
+      - name: Fail job on any gate failure
+        if: failure()
+        run: |
+          echo "::error::Physics validation gate failed — see artifact JSONs for measurements."
+          exit 1

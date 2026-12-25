@@ -1,0 +1,26 @@
+{
+  "study": "wave_fdtd_order",
+  "description": "2D FDTD wave scheme grid-refinement self-convergence",
+  "parameters": {
+    "grids": [
+      32,
+      64,
+      128
+    ],
+    "T": 0.125,
+    "cfl_dt_fac": 0.2,
+    "c2": 0.25
+  },
+  "measurements": {
+    "Linf_32_vs_128": 0.06257593074818205,
+    "Linf_64_vs_128": 0.012320359728294698,
+    "observed_order_p": 2.3446,
+    "expected_order": 2.0
+  },
+  "gate": {
+    "criterion": "observed_order_p >= 1.5",
+    "passed": true
+  },
+  "timestamp_utc": "2026-12-25T04:49:29.427557+00:00",
+  "duration_seconds": 0.37
+}

@@ -50,3 +50,17 @@ Manual Rewrite Roadmap:
 - **Chapters 1–4**: ✅ Completed (provenance, telemetry channels, RG, shader audit)
 - **Chapters 5–9**: In progress (RG flows, telemetry control, testing suite, freestyle workspace, provenance history)
 - **Final Goal**: 14-chapter restructured manual with provenance tracking, 5 telemetry channels documented, and all P0–P4 improvements integrated. Target: comprehensive research documentation.
+
+---
+
+## Improvement Campaign (v3.4.0 – v3.4.4) — COMPLETE
+
+| # | Improvement | Status | Key artifacts |
+|---|-------------|--------|---------------|
+| 1 | Provenance disclosure cards | ✅ v3.4.0 | provenance_disclosure.js; registry sigma_model fix; invariant #7 sync test |
+| 2 | State-driven uniforms adapter | ✅ v3.4.1 | state_driven_uniforms.js; QE pulse speed from pair tension; shader guard |
+| 3 | KG φ⁴ HMC (Rung 1) | ✅ v3.4.2 | lattice_qft/ package; exact-propagator gate p95 < 0.09; 2 bugs caught by validation |
+| 4 | Renderer catalog by generation | ✅ v3.4.3 | manifest mjs + Chapter10.qmd (generated, regenerable) |
+| 5 | Convergence harness + nightly CI | ✅ v3.4.4 | convergence_harness.py (3 studies, gate mode); nightly workflow; JSON artifacts |
+
+**Next rungs (research program):** U(1) lattice gauge (Wilson loops, area law) → staggered fermions → SU(2) Yang-Mills. All build on the Rung-1 HMC machinery.

@@ -1,0 +1,41 @@
+{
+  "study": "kg_propagator",
+  "description": "Free-field HMC two-point function vs exact lattice propagator",
+  "parameters": {
+    "n_samples": 1000,
+    "thinning": 4,
+    "burn_in": 400,
+    "seed": 777
+  },
+  "measurements": {
+    "cases": [
+      {
+        "grid": 16,
+        "mass": 1.0,
+        "p95_rel_err": 0.0807,
+        "acceptance": 0.984,
+        "passed": true
+      },
+      {
+        "grid": 16,
+        "mass": 0.5,
+        "p95_rel_err": 0.0793,
+        "acceptance": 0.984,
+        "passed": true
+      },
+      {
+        "grid": 24,
+        "mass": 1.0,
+        "p95_rel_err": 0.0899,
+        "acceptance": 0.977,
+        "passed": true
+      }
+    ]
+  },
+  "gate": {
+    "criterion": "all cases: p95 < 0.12 and acceptance > 0.7",
+    "passed": true
+  },
+  "timestamp_utc": "2026-12-25T04:45:54.764366+00:00",
+  "duration_seconds": 14.6
+}
