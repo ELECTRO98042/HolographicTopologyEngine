@@ -1,0 +1,80 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Standard Model \u2014 Charged Lepton Generations",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "derived",
+  "benchmark": "PDG 2024 mass values",
+  "tolerance": "exact spec values",
+  "validated_by": "rendermath specs (electron.js, muon.js, tau.js)",
+  "expected_observables": {
+   "mass_hierarchy": "m_e < m_mu < m_tau",
+   "generation_structure": "3 generations, same quantum numbers"
+  }
+ },
+ "notes": "Three charged lepton generations at correct PDG masses. Renders via the particle preset catalog; visual scale follows mass.",
+ "nodes": [
+  {
+   "id": "SM-E",
+   "name": "Electron (e-)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": -60,
+   "y": 0,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "pdg_id": 11,
+    "mass_gev": 0.00051099895,
+    "spin": 0.5,
+    "charge_e": -1,
+    "generation": 1,
+    "renderer": "preset_electron",
+    "compton_wavelength_fm": 2426.31023867
+   }
+  },
+  {
+   "id": "SM-MU",
+   "name": "Muon (mu-)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "pdg_id": 13,
+    "mass_gev": 0.1056583755,
+    "spin": 0.5,
+    "charge_e": -1,
+    "generation": 2,
+    "renderer": "preset_muon"
+   }
+  },
+  {
+   "id": "SM-TAU",
+   "name": "Tau (tau-)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": 60,
+   "y": 0,
+   "z": 0,
+   "color": "#ef4444",
+   "attrs": {
+    "pdg_id": 15,
+    "mass_gev": 1.77686,
+    "spin": 0.5,
+    "charge_e": -1,
+    "generation": 3,
+    "renderer": "preset_tau",
+    "mean_lifetime_s": 2.903e-13
+   }
+  }
+ ],
+ "edges": []
+}

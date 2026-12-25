@@ -1,0 +1,238 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "IIT \u2014 Phi-Maximizing Bipartite Network (Exploratory)",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "speculative",
+  "claim": "Dense intra-cluster + weak inter-cluster coupling maximizes integration with a defined MIP",
+  "validated_by": "IntegratedInformationCalculator (declared provenance: reduced_order)",
+  "expected_observables": {
+   "mip": "the 4 inter-cluster bottleneck links",
+   "phi_behavior": "high but partitionable"
+  },
+  "claim_detail": "exploratory \u2014 engine's reduced-order Phi metric, not full IIT 3.0"
+ },
+ "notes": "A network engineered to probe the Phi metric at its extreme: two densely-integrated clusters joined by weak bottleneck links. The MIP should identify the bottleneck cut. Tests whether the calculator's reduced-order Phi behaves sensibly near maximality.",
+ "nodes": [
+  {
+   "id": "PM-A0",
+   "name": "Cluster A-0",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -30,
+   "y": 40,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-A1",
+   "name": "Cluster A-1",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -15,
+   "y": 40,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-A2",
+   "name": "Cluster A-2",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": 40,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-A3",
+   "name": "Cluster A-3",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 15,
+   "y": 40,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-B0",
+   "name": "Cluster B-0",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -30,
+   "y": -40,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-B1",
+   "name": "Cluster B-1",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -15,
+   "y": -40,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-B2",
+   "name": "Cluster B-2",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": -40,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  },
+  {
+   "id": "PM-B3",
+   "name": "Cluster B-3",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 15,
+   "y": -40,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "activeBonds": 4,
+    "role": "phi_maximizer"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "PM-A0",
+   "target": "PM-A1",
+   "label": "Intra-A",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-A1",
+   "target": "PM-A2",
+   "label": "Intra-A",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-A2",
+   "target": "PM-A3",
+   "label": "Intra-A",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-A3",
+   "target": "PM-A0",
+   "label": "Intra-A",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-B0",
+   "target": "PM-B1",
+   "label": "Intra-B",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-B1",
+   "target": "PM-B2",
+   "label": "Intra-B",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-B2",
+   "target": "PM-B3",
+   "label": "Intra-B",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-B3",
+   "target": "PM-B0",
+   "label": "Intra-B",
+   "attrs": {
+    "coupling": 1.5
+   }
+  },
+  {
+   "source": "PM-A0",
+   "target": "PM-B0",
+   "label": "Inter-Coupling (bottleneck)",
+   "attrs": {
+    "coupling": 0.15
+   }
+  },
+  {
+   "source": "PM-A1",
+   "target": "PM-B1",
+   "label": "Inter-Coupling (bottleneck)",
+   "attrs": {
+    "coupling": 0.15
+   }
+  },
+  {
+   "source": "PM-A2",
+   "target": "PM-B2",
+   "label": "Inter-Coupling (bottleneck)",
+   "attrs": {
+    "coupling": 0.15
+   }
+  },
+  {
+   "source": "PM-A3",
+   "target": "PM-B3",
+   "label": "Inter-Coupling (bottleneck)",
+   "attrs": {
+    "coupling": 0.15
+   }
+  }
+ ]
+}

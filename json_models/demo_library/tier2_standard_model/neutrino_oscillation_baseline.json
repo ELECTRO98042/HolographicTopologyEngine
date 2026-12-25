@@ -1,0 +1,89 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Neutrino PMNS Oscillation \u2014 295 km Baseline",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "approximate",
+  "benchmark": "PMNS mixing angles and mass-squared splittings (PDG)",
+  "tolerance": "reduced-order two-flavor approximation; three-flavor visual",
+  "validated_by": "rendermath neutrino.js (declared provenance: reduced_order)",
+  "expected_observables": {
+   "survival_prob": "P(nu_e->nu_e) = 1 - sin^2(2theta)*sin^2(1.27*dm2*L/E)"
+  }
+ },
+ "notes": "Daya Bay-style configuration: 0.6 GeV neutrinos over 295 km. The source starts as pure nu_e; the detector receives a mixture \u2014 oscillation made visible.",
+ "nodes": [
+  {
+   "id": "NU-SRC",
+   "name": "Neutrino Source (nu_e)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": -80,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "flavor": "electron",
+    "pdg_id": 12,
+    "energy_gev": 0.6,
+    "renderer": "preset_neutrino"
+   }
+  },
+  {
+   "id": "NU-MID",
+   "name": "Oscillation Path (295 km)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "color": "#94a3b8",
+   "attrs": {
+    "baseline_km": 295,
+    "dm2_21": 7.53e-05,
+    "dm2_32": 0.002453,
+    "theta12": 0.587,
+    "theta23": 0.785,
+    "theta13": 0.149
+   }
+  },
+  {
+   "id": "NU-DET",
+   "name": "Detector (mixed flavors)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": 80,
+   "y": 0,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "flavors_detected": [
+     "electron",
+     "muon",
+     "tau"
+    ],
+    "renderer": "preset_neutrino"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "NU-SRC",
+   "target": "NU-MID",
+   "label": "Flight Path",
+   "attrs": {
+    "L_km": 295
+   }
+  },
+  {
+   "source": "NU-MID",
+   "target": "NU-DET",
+   "label": "Flavor Detection"
+  }
+ ]
+}

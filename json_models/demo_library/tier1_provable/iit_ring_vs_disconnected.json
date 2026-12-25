@@ -1,0 +1,190 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "IIT \u2014 Integrated Ring vs. Disconnected Control",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "derived",
+  "benchmark": "IIT canonical result: integrated ring high Phi; disconnected halves Phi ~ 0",
+  "tolerance": "qualitative (Phi_ring >> Phi_disconnected)",
+  "validated_by": "manual Phi comparison via IntegratedInformationCalculator",
+  "expected_observables": {
+   "phi_ring": ">> phi_disconnected",
+   "mip_ring": "none (fully integrated)"
+  }
+ },
+ "notes": "Makes Phi visible as topology changes. 6-node ring is integrated (high Phi); two isolated nodes are the control (Phi ~ 0).",
+ "nodes": [
+  {
+   "id": "IIT-R00",
+   "name": "Ring Node 0",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 40.0,
+   "y": 30,
+   "z": 0.0,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 2,
+    "role": "integrated_ring"
+   }
+  },
+  {
+   "id": "IIT-R01",
+   "name": "Ring Node 1",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 20.000000000000004,
+   "y": 30,
+   "z": 34.64101615137754,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 2,
+    "role": "integrated_ring"
+   }
+  },
+  {
+   "id": "IIT-R02",
+   "name": "Ring Node 2",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -19.999999999999993,
+   "y": 30,
+   "z": 34.64101615137755,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 2,
+    "role": "integrated_ring"
+   }
+  },
+  {
+   "id": "IIT-R03",
+   "name": "Ring Node 3",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -40.0,
+   "y": 30,
+   "z": 4.898587196589413e-15,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 2,
+    "role": "integrated_ring"
+   }
+  },
+  {
+   "id": "IIT-R04",
+   "name": "Ring Node 4",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -20.000000000000018,
+   "y": 30,
+   "z": -34.641016151377535,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 2,
+    "role": "integrated_ring"
+   }
+  },
+  {
+   "id": "IIT-R05",
+   "name": "Ring Node 5",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 20.000000000000004,
+   "y": 30,
+   "z": -34.64101615137754,
+   "color": "#22c55e",
+   "attrs": {
+    "activeBonds": 2,
+    "role": "integrated_ring"
+   }
+  },
+  {
+   "id": "IIT-D00",
+   "name": "Disconnected 0",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -90,
+   "y": -30,
+   "z": -60,
+   "color": "#ef4444",
+   "attrs": {
+    "activeBonds": 0,
+    "role": "disconnected_control"
+   }
+  },
+  {
+   "id": "IIT-D01",
+   "name": "Disconnected 1",
+   "type": "POTENTIAL",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -70,
+   "y": -30,
+   "z": -60,
+   "color": "#ef4444",
+   "attrs": {
+    "activeBonds": 0,
+    "role": "disconnected_control"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "IIT-R00",
+   "target": "IIT-R01",
+   "label": "Integrated Coupling",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "IIT-R01",
+   "target": "IIT-R02",
+   "label": "Integrated Coupling",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "IIT-R02",
+   "target": "IIT-R03",
+   "label": "Integrated Coupling",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "IIT-R03",
+   "target": "IIT-R04",
+   "label": "Integrated Coupling",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "IIT-R04",
+   "target": "IIT-R05",
+   "label": "Integrated Coupling",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "IIT-R05",
+   "target": "IIT-R00",
+   "label": "Integrated Coupling",
+   "attrs": {
+    "coupling": 1.0
+   }
+  }
+ ]
+}

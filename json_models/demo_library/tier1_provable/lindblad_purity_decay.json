@@ -1,0 +1,63 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Lindblad Pure Dephasing \u2014 Purity Decay Demo",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "validated_reference",
+  "benchmark": "Lindblad purity decay, exact analytic",
+  "tolerance": "1e-6",
+  "validated_by": "test_properties.py::test_lindblad_purity_monotonic_decay",
+  "expected_observables": {
+   "purity_t": "1 + 2*(rho01_0*exp(-gamma*t))^2",
+   "monotonic_decay": "true"
+  }
+ },
+ "notes": "Open quantum system demo. Purity decays monotonically from 1.5 toward 1.0. Exact analytic agreement to 1e-6.",
+ "nodes": [
+  {
+   "id": "LIN-SYS",
+   "name": "System Qubit (rho)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "rho00": 1.0,
+    "rho11": 0.0,
+    "rho01_real": 0.5,
+    "rho01_imag": 0.0,
+    "formula": "Tr(rho^2) = 1 + 2|r01(0)|^2 exp(-2 gamma t)"
+   }
+  },
+  {
+   "id": "LIN-BATH",
+   "name": "Thermal Sink",
+   "type": "BOUNDARY",
+   "category": "BOUNDARY",
+   "tier": "BOUNDARY",
+   "x": 80,
+   "y": 0,
+   "z": 0,
+   "color": "#94a3b8",
+   "attrs": {
+    "gamma": 0.5,
+    "channel": "pure_dephasing_2x2"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "LIN-SYS",
+   "target": "LIN-BATH",
+   "label": "Dephasing Channel",
+   "attrs": {
+    "gamma": 0.5
+   }
+  }
+ ]
+}

@@ -1,0 +1,310 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "FDTD Wave Equation \u2014 Standing Modes & Dispersion",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "derived",
+  "benchmark": "lattice dispersion omega_k = 2c sin(k/2)",
+  "tolerance": "observed convergence order p >= 1.5 (harness study 1)",
+  "validated_by": "convergence_harness.py::study_wave_fdtd_order",
+  "expected_observables": {
+   "dispersion": "omega_k = 2c sin(k/2)",
+   "convergence_order": "2.0 (second-order FDTD)"
+  }
+ },
+ "notes": "Standing-wave eigenmodes on a periodic 12-site chain. Demonstrates the CFL-guarded WaveEquationSolver; measured order 2.34 vs ideal 2.0.",
+ "nodes": [
+  {
+   "id": "SW-00",
+   "name": "Wave Site 0",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 20,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-01",
+   "name": "Wave Site 1",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 32,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-02",
+   "name": "Wave Site 2",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 44,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-03",
+   "name": "Wave Site 3",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 56,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-04",
+   "name": "Wave Site 4",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 68,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-05",
+   "name": "Wave Site 5",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 80,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-06",
+   "name": "Wave Site 6",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 92,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-07",
+   "name": "Wave Site 7",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 104,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-08",
+   "name": "Wave Site 8",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 116,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-09",
+   "name": "Wave Site 9",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 128,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-10",
+   "name": "Wave Site 10",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 140,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  },
+  {
+   "id": "SW-11",
+   "name": "Wave Site 11",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 152,
+   "y": 0,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "waveSpeed": 0.5,
+    "damping": 0.99,
+    "dispersion": "omega_k = 2c sin(k/2)"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "SW-00",
+   "target": "SW-01",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-01",
+   "target": "SW-02",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-02",
+   "target": "SW-03",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-03",
+   "target": "SW-04",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-04",
+   "target": "SW-05",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-05",
+   "target": "SW-06",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-06",
+   "target": "SW-07",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-07",
+   "target": "SW-08",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-08",
+   "target": "SW-09",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-09",
+   "target": "SW-10",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-10",
+   "target": "SW-11",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  },
+  {
+   "source": "SW-11",
+   "target": "SW-00",
+   "label": "Wave Coupling",
+   "attrs": {
+    "c2": 0.25
+   }
+  }
+ ]
+}

@@ -1,0 +1,89 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "phi^4 Double-Well \u2014 Spontaneous Symmetry Breaking",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "approximate",
+  "benchmark": "double-well potential; two degenerate vacua at phi = +/- v",
+  "tolerance": "qualitative; interacting phi^4 has no closed-form exact solution on lattice",
+  "validated_by": "boundedness check in test_kg_hmc.py::test_interacting_lambda_stays_bounded",
+  "expected_observables": {
+   "vacua": "+/- v",
+   "z2_symmetry": "broken on sampling"
+  }
+ },
+ "notes": "Spontaneous Z2 symmetry breaking: two degenerate vacua separated by an unstable barrier. HMC samples one vacuum or the other; the display shows the broken-symmetry choice.",
+ "nodes": [
+  {
+   "id": "PHI4-L",
+   "name": "Left Vacuum (<phi> = -v)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": -60,
+   "y": 0,
+   "z": 0,
+   "color": "#8b5cf6",
+   "attrs": {
+    "mass_sq": -1.0,
+    "lambda_quartic": 0.5,
+    "vev": 1.0,
+    "state": "left_vacuum",
+    "formula": "V(phi) = lambda(phi^2 - v^2)^2"
+   }
+  },
+  {
+   "id": "PHI4-BARRIER",
+   "name": "Potential Barrier (phi = 0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 0,
+   "y": 20,
+   "z": 0,
+   "color": "#eab308",
+   "attrs": {
+    "mass_sq": -1.0,
+    "lambda_quartic": 0.5,
+    "unstable": true
+   }
+  },
+  {
+   "id": "PHI4-R",
+   "name": "Right Vacuum (<phi> = +v)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": 60,
+   "y": 0,
+   "z": 0,
+   "color": "#8b5cf6",
+   "attrs": {
+    "mass_sq": -1.0,
+    "lambda_quartic": 0.5,
+    "vev": 1.0,
+    "state": "right_vacuum"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "PHI4-L",
+   "target": "PHI4-BARRIER",
+   "label": "Tunneling Path",
+   "attrs": {
+    "barrier": true
+   }
+  },
+  {
+   "source": "PHI4-BARRIER",
+   "target": "PHI4-R",
+   "label": "Tunneling Path",
+   "attrs": {
+    "barrier": true
+   }
+  }
+ ]
+}

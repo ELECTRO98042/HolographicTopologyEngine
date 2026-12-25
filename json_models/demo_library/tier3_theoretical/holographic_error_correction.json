@@ -1,0 +1,73 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Holographic Quantum Error Correction (Speculative)",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "speculative",
+  "claim": "Bulk operators are recoverable from boundary subregions (code-subspace structure)",
+  "reference": "Almheiri, Dong, Harlow, 'Bulk Locality and Quantum Error Correction in AdS/CFT' (2015)",
+  "expected_observables": "visual only \u2014 wedge reconstruction as a diagram",
+  "claim_detail": "theoretical framework (Almheiri-Dong-Harlow); engine shows structure, not computation"
+ },
+ "notes": "SPECULATIVE \u2014 AdS/CFT as quantum error correction. The bulk qubit is 'encoded' non-locally in the boundary codespace; the entanglement wedge marks the reconstruction region. Loaded with explicit speculative badge.",
+ "nodes": [
+  {
+   "id": "HE-BULK-Q",
+   "name": "Bulk Qubit (logical)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": -50,
+   "z": 0,
+   "color": "#a855f7",
+   "attrs": {
+    "role": "logical_qubit",
+    "recoverable": true
+   }
+  },
+  {
+   "id": "HE-BOUNDARY",
+   "name": "Boundary CFT (physical codespace)",
+   "type": "BOUNDARY",
+   "category": "BOUNDARY",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": 60,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "code_type": "quantum_error_correcting",
+    "haegeman_conjecture": "AdS/CFT as QEC (Almheiri-Dong-Harlow 2015)"
+   }
+  },
+  {
+   "id": "HE-WEDGE",
+   "name": "Entanglement Wedge (reconstruction region)",
+   "type": "BOUNDARY",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": 10,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "renderer": "pantry-entanglement-wedge"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "HE-BULK-Q",
+   "target": "HE-WEDGE",
+   "label": "Bulk Operator Encoding"
+  },
+  {
+   "source": "HE-WEDGE",
+   "target": "HE-BOUNDARY",
+   "label": "Boundary Codespace Reconstruction"
+  }
+ ]
+}

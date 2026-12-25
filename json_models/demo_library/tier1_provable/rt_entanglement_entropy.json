@@ -1,0 +1,81 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Ryu-Takayanagi Holographic Entanglement Entropy",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "validated_reference",
+  "benchmark": "RT area formula + UV-cutoff epsilon scaling",
+  "tolerance": "finite correction exact; divergent slope -1.000000",
+  "validated_by": "convergence_harness.py::study_rt_cutoff_scaling",
+  "expected_observables": {
+   "entropy_S": "Area/(4G_N)",
+   "divergent_term": "2*pi*L^2/epsilon",
+   "finite_correction": "-2*pi*L^2/R"
+  }
+ },
+ "notes": "Holographic flagship. Minimal surface area computes entanglement entropy; UV-cutoff scaling verified against the analytic 1/eps law.",
+ "nodes": [
+  {
+   "id": "RT-BULK",
+   "name": "Bulk Minimal Surface",
+   "type": "BOUNDARY",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": 0,
+   "y": -40,
+   "z": 0,
+   "color": "#a855f7",
+   "attrs": {
+    "AdSRadius": 1.0,
+    "newtonConstant": 1.0,
+    "subregionRadius": 2.5,
+    "cutoffEpsilon": 0.01,
+    "formula": "S_A = Area(gamma_A)/(4 G_N)"
+   }
+  },
+  {
+   "id": "RT-BOUND-A",
+   "name": "Boundary Subregion A",
+   "type": "BOUNDARY",
+   "category": "BOUNDARY",
+   "tier": "BOUNDARY",
+   "x": -60,
+   "y": 60,
+   "z": 0,
+   "color": "#06b6d4",
+   "attrs": {
+    "subregion": "A",
+    "angularSpan": 2.0
+   }
+  },
+  {
+   "id": "RT-BOUND-B",
+   "name": "Boundary Subregion B",
+   "type": "BOUNDARY",
+   "category": "BOUNDARY",
+   "tier": "BOUNDARY",
+   "x": 60,
+   "y": 60,
+   "z": 0,
+   "color": "#f43f5e",
+   "attrs": {
+    "subregion": "B",
+    "angularSpan": 2.0
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "RT-BOUND-A",
+   "target": "RT-BULK",
+   "label": "Minimal Surface Anchoring"
+  },
+  {
+   "source": "RT-BOUND-B",
+   "target": "RT-BULK",
+   "label": "Minimal Surface Anchoring"
+  }
+ ]
+}

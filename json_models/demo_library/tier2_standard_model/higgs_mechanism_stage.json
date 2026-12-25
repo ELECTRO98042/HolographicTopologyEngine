@@ -1,0 +1,80 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Electroweak Symmetry Breaking \u2014 Higgs Mechanism Stage",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "approximate",
+  "benchmark": "measured vev and Higgs mass",
+  "tolerance": "PDG central values (v = 246.22 GeV, m_H = 125.25 GeV)",
+  "validated_by": "rendermath higgsBoson.js spec",
+  "expected_observables": {
+   "vev": 246.22,
+   "higgs_mass_gev": 125.25
+  }
+ },
+ "notes": "The mass-generation mechanism as a stage: condensate background, boson excitation, and Yukawa coupling to fermions. Visual scale shows the vev's enormity relative to fermion masses.",
+ "nodes": [
+  {
+   "id": "H-VEV",
+   "name": "Higgs Condensate (vev)",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BULK",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "color": "#f59e0b",
+   "attrs": {
+    "vev_gev": 246.22,
+    "renderer": "preset_higgs_condensate",
+    "formula": "<phi> = v = 246.22 GeV"
+   }
+  },
+  {
+   "id": "H-EXCIT",
+   "name": "Higgs Boson Excitation",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 40,
+   "y": 30,
+   "z": 0,
+   "color": "#eab308",
+   "attrs": {
+    "pdg_id": 25,
+    "mass_gev": 125.25,
+    "renderer": "preset_higgs_boson"
+   }
+  },
+  {
+   "id": "H-FERMION",
+   "name": "Fermion Mass Coupling (y_f)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": -40,
+   "y": 30,
+   "z": 0,
+   "color": "#3b82f6",
+   "attrs": {
+    "yukawa_e": 2.94e-06,
+    "yukawa_tau": 0.0102,
+    "formula": "m_f = y_f * v / sqrt(2)"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "H-VEV",
+   "target": "H-EXCIT",
+   "label": "Scalar Excitation Above Vev"
+  },
+  {
+   "source": "H-VEV",
+   "target": "H-FERMION",
+   "label": "Yukawa Coupling (Mass Generation)"
+  }
+ ]
+}

@@ -1,0 +1,2390 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Klein-Gordon Free Field \u2014 Exact Propagator Demo",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "derived",
+  "benchmark": "free-field lattice propagator",
+  "tolerance": "p95 relative error < 0.12",
+  "validated_by": "backend/tests/test_kg_hmc.py",
+  "expected_observables": {
+   "G_tilde_p": "1/(4sin^2(px/2)+4sin^2(py/2)+m^2)",
+   "acceptance_rate": "> 0.7"
+  }
+ },
+ "notes": "Flagship falsifiable-QFT demo. HMC-sampled two-point function must reproduce the exact lattice propagator. 64 sites, periodic NN couplings.",
+ "nodes": [
+  {
+   "id": "KG-0000",
+   "name": "KG Site (0,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0001",
+   "name": "KG Site (0,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0002",
+   "name": "KG Site (0,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0003",
+   "name": "KG Site (0,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0004",
+   "name": "KG Site (0,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0005",
+   "name": "KG Site (0,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0006",
+   "name": "KG Site (0,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0007",
+   "name": "KG Site (0,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 30.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     0,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0100",
+   "name": "KG Site (1,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0101",
+   "name": "KG Site (1,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0102",
+   "name": "KG Site (1,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0103",
+   "name": "KG Site (1,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0104",
+   "name": "KG Site (1,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0105",
+   "name": "KG Site (1,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0106",
+   "name": "KG Site (1,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0107",
+   "name": "KG Site (1,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 42.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     1,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0200",
+   "name": "KG Site (2,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0201",
+   "name": "KG Site (2,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0202",
+   "name": "KG Site (2,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0203",
+   "name": "KG Site (2,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0204",
+   "name": "KG Site (2,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0205",
+   "name": "KG Site (2,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0206",
+   "name": "KG Site (2,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0207",
+   "name": "KG Site (2,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 54.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     2,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0300",
+   "name": "KG Site (3,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0301",
+   "name": "KG Site (3,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0302",
+   "name": "KG Site (3,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0303",
+   "name": "KG Site (3,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0304",
+   "name": "KG Site (3,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0305",
+   "name": "KG Site (3,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0306",
+   "name": "KG Site (3,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0307",
+   "name": "KG Site (3,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 66.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     3,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0400",
+   "name": "KG Site (4,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0401",
+   "name": "KG Site (4,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0402",
+   "name": "KG Site (4,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0403",
+   "name": "KG Site (4,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0404",
+   "name": "KG Site (4,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0405",
+   "name": "KG Site (4,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0406",
+   "name": "KG Site (4,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0407",
+   "name": "KG Site (4,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 78.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     4,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0500",
+   "name": "KG Site (5,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0501",
+   "name": "KG Site (5,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0502",
+   "name": "KG Site (5,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0503",
+   "name": "KG Site (5,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0504",
+   "name": "KG Site (5,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0505",
+   "name": "KG Site (5,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0506",
+   "name": "KG Site (5,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0507",
+   "name": "KG Site (5,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 90.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     5,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0600",
+   "name": "KG Site (6,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0601",
+   "name": "KG Site (6,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0602",
+   "name": "KG Site (6,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0603",
+   "name": "KG Site (6,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0604",
+   "name": "KG Site (6,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0605",
+   "name": "KG Site (6,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0606",
+   "name": "KG Site (6,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0607",
+   "name": "KG Site (6,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 102.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     6,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0700",
+   "name": "KG Site (7,0)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 30.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     0
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0701",
+   "name": "KG Site (7,1)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 42.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     1
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0702",
+   "name": "KG Site (7,2)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 54.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     2
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0703",
+   "name": "KG Site (7,3)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 66.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     3
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0704",
+   "name": "KG Site (7,4)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 78.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     4
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0705",
+   "name": "KG Site (7,5)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 90.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     5
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0706",
+   "name": "KG Site (7,6)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 102.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     6
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  },
+  {
+   "id": "KG-0707",
+   "name": "KG Site (7,7)",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 114.0,
+   "y": 0.0,
+   "z": 114.0,
+   "color": "#10b981",
+   "attrs": {
+    "mass": 1.0,
+    "lambda": 0.0,
+    "latticeSite": [
+     7,
+     7
+    ],
+    "formula": "(Box + m^2) phi = 0",
+    "exact_solution": "G_tilde(p) = 1/(4sin^2(px/2)+4sin^2(py/2)+m^2)"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "KG-0000",
+   "target": "KG-0001",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0000",
+   "target": "KG-0100",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0001",
+   "target": "KG-0002",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0001",
+   "target": "KG-0101",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0002",
+   "target": "KG-0003",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0002",
+   "target": "KG-0102",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0003",
+   "target": "KG-0004",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0003",
+   "target": "KG-0103",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0004",
+   "target": "KG-0005",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0004",
+   "target": "KG-0104",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0005",
+   "target": "KG-0006",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0005",
+   "target": "KG-0105",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0006",
+   "target": "KG-0007",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0006",
+   "target": "KG-0106",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0007",
+   "target": "KG-0000",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0007",
+   "target": "KG-0107",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0100",
+   "target": "KG-0101",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0100",
+   "target": "KG-0200",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0101",
+   "target": "KG-0102",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0101",
+   "target": "KG-0201",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0102",
+   "target": "KG-0103",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0102",
+   "target": "KG-0202",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0103",
+   "target": "KG-0104",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0103",
+   "target": "KG-0203",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0104",
+   "target": "KG-0105",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0104",
+   "target": "KG-0204",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0105",
+   "target": "KG-0106",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0105",
+   "target": "KG-0205",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0106",
+   "target": "KG-0107",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0106",
+   "target": "KG-0206",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0107",
+   "target": "KG-0100",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0107",
+   "target": "KG-0207",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0200",
+   "target": "KG-0201",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0200",
+   "target": "KG-0300",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0201",
+   "target": "KG-0202",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0201",
+   "target": "KG-0301",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0202",
+   "target": "KG-0203",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0202",
+   "target": "KG-0302",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0203",
+   "target": "KG-0204",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0203",
+   "target": "KG-0303",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0204",
+   "target": "KG-0205",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0204",
+   "target": "KG-0304",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0205",
+   "target": "KG-0206",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0205",
+   "target": "KG-0305",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0206",
+   "target": "KG-0207",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0206",
+   "target": "KG-0306",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0207",
+   "target": "KG-0200",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0207",
+   "target": "KG-0307",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0300",
+   "target": "KG-0301",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0300",
+   "target": "KG-0400",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0301",
+   "target": "KG-0302",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0301",
+   "target": "KG-0401",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0302",
+   "target": "KG-0303",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0302",
+   "target": "KG-0402",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0303",
+   "target": "KG-0304",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0303",
+   "target": "KG-0403",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0304",
+   "target": "KG-0305",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0304",
+   "target": "KG-0404",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0305",
+   "target": "KG-0306",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0305",
+   "target": "KG-0405",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0306",
+   "target": "KG-0307",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0306",
+   "target": "KG-0406",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0307",
+   "target": "KG-0300",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0307",
+   "target": "KG-0407",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0400",
+   "target": "KG-0401",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0400",
+   "target": "KG-0500",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0401",
+   "target": "KG-0402",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0401",
+   "target": "KG-0501",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0402",
+   "target": "KG-0403",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0402",
+   "target": "KG-0502",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0403",
+   "target": "KG-0404",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0403",
+   "target": "KG-0503",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0404",
+   "target": "KG-0405",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0404",
+   "target": "KG-0504",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0405",
+   "target": "KG-0406",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0405",
+   "target": "KG-0505",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0406",
+   "target": "KG-0407",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0406",
+   "target": "KG-0506",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0407",
+   "target": "KG-0400",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0407",
+   "target": "KG-0507",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0500",
+   "target": "KG-0501",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0500",
+   "target": "KG-0600",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0501",
+   "target": "KG-0502",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0501",
+   "target": "KG-0601",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0502",
+   "target": "KG-0503",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0502",
+   "target": "KG-0602",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0503",
+   "target": "KG-0504",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0503",
+   "target": "KG-0603",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0504",
+   "target": "KG-0505",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0504",
+   "target": "KG-0604",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0505",
+   "target": "KG-0506",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0505",
+   "target": "KG-0605",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0506",
+   "target": "KG-0507",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0506",
+   "target": "KG-0606",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0507",
+   "target": "KG-0500",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0507",
+   "target": "KG-0607",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0600",
+   "target": "KG-0601",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0600",
+   "target": "KG-0700",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0601",
+   "target": "KG-0602",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0601",
+   "target": "KG-0701",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0602",
+   "target": "KG-0603",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0602",
+   "target": "KG-0702",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0603",
+   "target": "KG-0604",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0603",
+   "target": "KG-0703",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0604",
+   "target": "KG-0605",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0604",
+   "target": "KG-0704",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0605",
+   "target": "KG-0606",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0605",
+   "target": "KG-0705",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0606",
+   "target": "KG-0607",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0606",
+   "target": "KG-0706",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0607",
+   "target": "KG-0600",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0607",
+   "target": "KG-0707",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0700",
+   "target": "KG-0701",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0700",
+   "target": "KG-0000",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0701",
+   "target": "KG-0702",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0701",
+   "target": "KG-0001",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0702",
+   "target": "KG-0703",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0702",
+   "target": "KG-0002",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0703",
+   "target": "KG-0704",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0703",
+   "target": "KG-0003",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0704",
+   "target": "KG-0705",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0704",
+   "target": "KG-0004",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0705",
+   "target": "KG-0706",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0705",
+   "target": "KG-0005",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0706",
+   "target": "KG-0707",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0706",
+   "target": "KG-0006",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0707",
+   "target": "KG-0700",
+   "label": "NN Coupling (+y)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  },
+  {
+   "source": "KG-0707",
+   "target": "KG-0007",
+   "label": "NN Coupling (+x)",
+   "attrs": {
+    "coupling": 1.0
+   }
+  }
+ ]
+}

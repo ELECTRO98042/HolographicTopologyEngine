@@ -1,0 +1,79 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Floquet Time Crystal \u2014 Period-Doubled Response (Speculative)",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "speculative",
+  "claim": "Period-doubled response under periodic many-body driving (discrete time crystal)",
+  "reference": "Wilczek (2012); Else, Foss-Feig, Nayak et al., discrete time crystals (2016)",
+  "validated_by": "test_suite_configs/test_10_floquettopologicaldrive.json (config exists; engine implementation pending)",
+  "expected_observables": "none quantitative in engine yet \u2014 config drives the testing suite",
+  "claim_detail": "proposed phase; stability in thermodynamic limit under debate"
+ },
+ "notes": "SPECULATIVE \u2014 Floquet time-crystal proposal. The 32x32 driven lattice should show stroboscopic period-doubling in its edge states. NOTE: test config exists in the testing suite but the engine's Floquet drive is implemented as config-only \u2014 loading this shows the intended structure, not a computed phase.",
+ "nodes": [
+  {
+   "id": "FC-DRIVE",
+   "name": "Periodic Drive Source",
+   "type": "FIELD",
+   "category": "BULK_CORE",
+   "tier": "BOUNDARY",
+   "x": -60,
+   "y": 0,
+   "z": 0,
+   "color": "#eab308",
+   "attrs": {
+    "drive_frequency": 6.283185,
+    "drive_amplitude": 2.5,
+    "test_config": "test_10_floquettopologicaldrive.json"
+   }
+  },
+  {
+   "id": "FC-LATTICE",
+   "name": "Driven Lattice",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "color": "#8b5cf6",
+   "attrs": {
+    "lattice_dims": [
+     32,
+     32
+    ],
+    "hopping_J": 1.0
+   }
+  },
+  {
+   "id": "FC-EDGE",
+   "name": "Edge States",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 60,
+   "y": 0,
+   "z": 0,
+   "color": "#22c55e",
+   "attrs": {
+    "quasienergy_paired": true,
+    "period_doubling": true
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "FC-DRIVE",
+   "target": "FC-LATTICE",
+   "label": "Periodic Drive"
+  },
+  {
+   "source": "FC-LATTICE",
+   "target": "FC-EDGE",
+   "label": "Edge State Emergence"
+  }
+ ]
+}

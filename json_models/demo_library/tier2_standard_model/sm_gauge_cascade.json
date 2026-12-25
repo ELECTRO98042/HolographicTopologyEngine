@@ -1,0 +1,85 @@
+{
+ "type": "hte-model",
+ "version": "3.4.4",
+ "title": "Standard Model \u2014 Gauge Group Cascade U(1) / SU(2) / SU(3)",
+ "timestamp": "2026-12-25T00:00:00Z",
+ "coordinate_system": "world",
+ "provenance": {
+  "status": "approximate",
+  "benchmark": "measured coupling constants at the Z pole",
+  "tolerance": "PDG central values",
+  "validated_by": "yang_mills_registry (SU(3) Lean M4Y+3 cross-walk, Oct 2026)",
+  "expected_observables": {
+   "couplings": "alpha < alpha_2 < alpha_s (running not modeled)"
+  }
+ },
+ "notes": "The three gauge sectors with their physical coupling strengths. U(1) dim 1, SU(2) dim 3, SU(3) dim 8 \u2014 the dimension ladder is visible as field complexity.",
+ "nodes": [
+  {
+   "id": "G-U1",
+   "name": "U(1) Electromagnetic",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": -70,
+   "y": 0,
+   "z": 0,
+   "color": "#eab308",
+   "attrs": {
+    "group": "U(1)",
+    "dim": 1,
+    "coupling_alpha": 0.0072973525693,
+    "renderer": "pantry-abelian-u1"
+   }
+  },
+  {
+   "id": "G-SU2",
+   "name": "SU(2) Weak Isospin",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "color": "#8b5cf6",
+   "attrs": {
+    "group": "SU(2)",
+    "dim": 3,
+    "coupling_alpha2": 0.0338,
+    "renderer": "pantry-non-abelian-su2"
+   }
+  },
+  {
+   "id": "G-SU3",
+   "name": "SU(3) Color Strong",
+   "type": "FIELD",
+   "category": "INTERMEDIATE",
+   "tier": "BULK",
+   "x": 70,
+   "y": 0,
+   "z": 0,
+   "color": "#ef4444",
+   "attrs": {
+    "group": "SU(3)",
+    "dim": 8,
+    "coupling_alpha_s": 0.118,
+    "renderer": "pantry-yang-mills-su3"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "G-U1",
+   "target": "G-SU2",
+   "label": "Electroweak Mixing",
+   "attrs": {
+    "theta_w": 0.2312
+   }
+  },
+  {
+   "source": "G-SU2",
+   "target": "G-SU3",
+   "label": "Unification Scale Boundary"
+  }
+ ]
+}
