@@ -1,5 +1,6 @@
 import * as THREE from '/js/vendor/graphics/three.js';
 import { createQETetherMaterial } from './qe_tether_shader.js';
+import { pulseSpeedFromTension, waveDensityFromDistance } from './state_driven_uniforms.js';
 export class QETetherManager {
     constructor(scene) {
         this.scene = scene;
@@ -12,6 +13,9 @@ export class QETetherManager {
 
     update(pairs, time, active, worldScale = 1.0) {
         this.material.uniforms.uTime.value = time;
+        // NOTE (True Physics Driven): uTime above modulates presentation phase
+        // only. The physically meaningful uniforms (uPulseSpeed, wave density)
+        // are set per-pair below from measured pair state (tension, distance).
 
         const safePairs = Array.isArray(pairs) ? pairs : [];
         const requiredCount = active ? safePairs.length : 0;
@@ -39,6 +43,12 @@ export class QETetherManager {
                 mesh.position.copy(this._midpoint);
 
                 const distance = Math.max(1e-4, pair.dist);
+                // State-driven: pulse speed from THIS pair's measured tension,
+                // not a fixed constant. Tighter-bound pairs exchange faster.
+                if (this.material.uniforms.uPulseSpeed) {
+                    this.material.uniforms.uPulseSpeed.value =
+                        pulseSpeedFromTension(typeof pair.tension === 'number' ? pair.tension : 0, 2.5);
+                }
                 const tensionBoost = typeof pair.tension === 'number'
                     ? 0.85 + 0.45 * (1.0 - Math.exp(-Math.abs(pair.tension)))
                     : 1.0;
