@@ -12,7 +12,8 @@
   "expected_observables": {
    "vacua": "+/- v",
    "z2_symmetry": "broken on sampling"
-  }
+  },
+  "layout_note": "centroid re-centered to origin (was 0.0,6.7,0.0); internal geometry preserved"
  },
  "notes": "Spontaneous Z2 symmetry breaking: two degenerate vacua separated by an unstable barrier. HMC samples one vacuum or the other; the display shows the broken-symmetry choice.",
  "nodes": [
@@ -22,9 +23,9 @@
    "type": "FIELD",
    "category": "BULK_CORE",
    "tier": "BULK",
-   "x": -60,
-   "y": 0,
-   "z": 0,
+   "x": -60.0,
+   "y": -6.6667,
+   "z": 0.0,
    "color": "#8b5cf6",
    "attrs": {
     "mass_sq": -1.0,
@@ -40,9 +41,9 @@
    "type": "FIELD",
    "category": "INTERMEDIATE",
    "tier": "BULK",
-   "x": 0,
-   "y": 20,
-   "z": 0,
+   "x": 0.0,
+   "y": 13.3333,
+   "z": 0.0,
    "color": "#eab308",
    "attrs": {
     "mass_sq": -1.0,
@@ -56,9 +57,9 @@
    "type": "FIELD",
    "category": "BULK_CORE",
    "tier": "BULK",
-   "x": 60,
-   "y": 0,
-   "z": 0,
+   "x": 60.0,
+   "y": -6.6667,
+   "z": 0.0,
    "color": "#8b5cf6",
    "attrs": {
     "mass_sq": -1.0,

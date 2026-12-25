@@ -52,3 +52,12 @@ manual all reflect the model's declared epistemic status on load.
 Models are hand-authored (they encode physics intent, not derivable state) but
 validated by the same CI philosophy as the code: schema conformance, provenance
 ladder membership, and edge-reference integrity.
+
+## Layout Convention
+
+All models are **centroid-centered at the origin** — every node set is
+normalized so the mean position is (0, 0, 0). This guarantees imports center
+on the canvas reference frames. The v3.4.5 release caught a batch of models
+authored with layout convenience offsets; a regression test
+(`backend/tests/test_demo_models.py::test_models_centered_on_origin`)
+now enforces the convention.

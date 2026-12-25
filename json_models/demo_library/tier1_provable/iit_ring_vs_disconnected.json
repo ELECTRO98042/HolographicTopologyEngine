@@ -12,7 +12,8 @@
   "expected_observables": {
    "phi_ring": ">> phi_disconnected",
    "mip_ring": "none (fully integrated)"
-  }
+  },
+  "layout_note": "centroid re-centered to origin (was -20.0,15.0,-15.0); internal geometry preserved"
  },
  "notes": "Makes Phi visible as topology changes. 6-node ring is integrated (high Phi); two isolated nodes are the control (Phi ~ 0).",
  "nodes": [
@@ -22,9 +23,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 40.0,
-   "y": 30,
-   "z": 0.0,
+   "x": 60.0,
+   "y": 15.0,
+   "z": 15.0,
    "color": "#22c55e",
    "attrs": {
     "activeBonds": 2,
@@ -37,9 +38,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 20.000000000000004,
-   "y": 30,
-   "z": 34.64101615137754,
+   "x": 40.0,
+   "y": 15.0,
+   "z": 49.641,
    "color": "#22c55e",
    "attrs": {
     "activeBonds": 2,
@@ -52,9 +53,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": -19.999999999999993,
-   "y": 30,
-   "z": 34.64101615137755,
+   "x": 0.0,
+   "y": 15.0,
+   "z": 49.641,
    "color": "#22c55e",
    "attrs": {
     "activeBonds": 2,
@@ -67,9 +68,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": -40.0,
-   "y": 30,
-   "z": 4.898587196589413e-15,
+   "x": -20.0,
+   "y": 15.0,
+   "z": 15.0,
    "color": "#22c55e",
    "attrs": {
     "activeBonds": 2,
@@ -82,9 +83,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": -20.000000000000018,
-   "y": 30,
-   "z": -34.641016151377535,
+   "x": -0.0,
+   "y": 15.0,
+   "z": -19.641,
    "color": "#22c55e",
    "attrs": {
     "activeBonds": 2,
@@ -97,9 +98,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 20.000000000000004,
-   "y": 30,
-   "z": -34.64101615137754,
+   "x": 40.0,
+   "y": 15.0,
+   "z": -19.641,
    "color": "#22c55e",
    "attrs": {
     "activeBonds": 2,
@@ -112,9 +113,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": -90,
-   "y": -30,
-   "z": -60,
+   "x": -70.0,
+   "y": -45.0,
+   "z": -45.0,
    "color": "#ef4444",
    "attrs": {
     "activeBonds": 0,
@@ -127,9 +128,9 @@
    "type": "POTENTIAL",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": -70,
-   "y": -30,
-   "z": -60,
+   "x": -50.0,
+   "y": -45.0,
+   "z": -45.0,
    "color": "#ef4444",
    "attrs": {
     "activeBonds": 0,

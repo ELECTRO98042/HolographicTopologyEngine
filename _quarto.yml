@@ -3,7 +3,7 @@ project:
 
 book:
   title: "The Holographic Topology Bible"
-  subtitle: "Operator & Technical Manual for Holographic Topology Engine v3.3.9"
+  subtitle: "Operator & Technical Manual for Holographic Topology Engine v3.4.5"
   author: "Steven Edward Jones"
   chapters:
     - index.qmd
@@ -16,6 +16,8 @@ book:
     - Manual/Chapter7.qmd
     - Manual/Chapter8.qmd
     - Manual/Chapter9.qmd
+    - Manual/Chapter10.qmd
+    - Manual/Chapter11.qmd
     - Manual/AppendixA.qmd
     - Manual/AppendixB.qmd
 

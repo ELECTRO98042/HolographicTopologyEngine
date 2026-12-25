@@ -1,0 +1,183 @@
+# Chapter 11 — Demo Model Library
+
+The engine ships with a curated library of import-ready JSON models at
+`json_models/demo_library/`. The library is organized by **epistemic tier** —
+what a model can prove, not what it looks like — and every model carries a
+`provenance` block that names its benchmark, tolerance, validation path, and
+expected observables. On import, that block drives the disclosure cards,
+telemetry annotations, and this manual's claims: the model and its evidence
+load together.
+
+## 11.1 Library Structure
+
+```
+json_models/demo_library/
+├── README.md                  — index table (mirrors this chapter)
+├── tier1_provable/            — exact or validated-reference results
+├── tier2_standard_model/      — PDG-spec demonstrations
+└── tier3_theoretical/         — explicit speculative badges
+```
+
+**Provenance distribution across the library:**
+3 validated-reference · 7 derived · 4 approximate · 4 speculative.
+Nothing in the library claims more certainty than it can defend.
+
+## 11.2 Tier 1 — Provable Models
+
+Each of these demonstrates a quantity with an exact analytic result or a
+validation run in the repository's test suite. Loading one and opening the
+indicated observable should reproduce the stated benchmark; if it does not,
+that is a bug in the engine, not in the model.
+
+| Model | Provenance | Nodes/Edges | Title | Tolerance |
+|---|---|---|---|---|
+| `iit_ring_vs_disconnected.json` | **derived** | 8 / 6 | IIT — Integrated Ring vs. Disconnected Control | qualitative (Phi_ring >> Phi_disconnected) |
+| `lindblad_purity_decay.json` | **validated_reference** | 2 / 1 | Lindblad Pure Dephasing — Purity Decay Demo | 1e-6 |
+| `qft_kg_free_field_propagator.json` | **derived** | 64 / 128 | Klein-Gordon Free Field — Exact Propagator Demo | p95 relative error < 0.12 |
+| `qft_phi4_symmetry_breaking.json` | **approximate** | 3 / 2 | phi^4 Double-Well — Spontaneous Symmetry Breaking | qualitative; interacting phi^4 has no closed-form exact solution on lattice |
+| `rt_entanglement_entropy.json` | **validated_reference** | 3 / 2 | Ryu-Takayanagi Holographic Entanglement Entropy | finite correction exact; divergent slope -1.000000 |
+| `wave_fdtd_standing_modes.json` | **derived** | 12 / 12 | FDTD Wave Equation — Standing Modes & Dispersion | observed convergence order p >= 1.5 (harness study 1) |
+
+
+### 11.2.1 `qft_kg_free_field_propagator.json` — the flagship
+
+A 64-site (8×8) Klein-Gordon lattice with periodic nearest-neighbor couplings
+(128 edges). The two-point function measured by the HMC sampler must reproduce
+the exact lattice propagator,
+
+$$\tilde{G}(p) = \frac{1}{4\sin^2(p_x/2) + 4\sin^2(p_y/2) + m^2}$$
+
+with p95 relative error below 0.12 and HMC acceptance above 0.7. This is the
+engine's central falsifiable-QFT demonstration: the validation command is
+embedded in the model's provenance block
+(`backend/tests/test_kg_hmc.py`), so any researcher can re-verify the claim
+in one command.
+
+### 11.2.2 `lindblad_purity_decay.json`
+
+A single system qubit (initial coherence $\rho_{01}(0) = 0.5$) coupled to a
+pure-dephasing thermal sink ($\gamma = 0.5$). Purity follows
+$\mathrm{Tr}\,\rho^2(t) = 1 + 2\|\rho_{01}(0)\|^2 e^{-2\gamma t}$ exactly —
+verified to 1e-6 in the property test suite. Best viewed on CH-01
+(Oscilloscope): the decay is monotonic and analytically smooth.
+
+### 11.2.3 `rt_entanglement_entropy.json`
+
+The holographic flagship: bulk minimal surface anchored between two boundary
+subregions. Entanglement entropy follows $S_A = \mathrm{Area}(\gamma_A)/4G_N$;
+the UV-cutoff structure is verified against the analytic ε-dependence
+(divergent slope −1.000000, finite correction $-2\pi L^2/R$ exact to machine
+precision) by convergence-harness study 3. Best viewed on CH-05.
+
+### 11.2.4 `iit_ring_vs_disconnected.json`
+
+IIT's canonical contrast made loadable: a 6-node fully-connected ring
+(integrated, high Φ) beside two isolated control nodes (Φ ≈ 0). Load it and
+compare the Φ readouts across the two sub-networks — the difference *is* the
+theory's core claim about integration.
+
+### 11.2.5 `wave_fdtd_standing_modes.json`
+
+A periodic 12-site wave chain demonstrating the CFL-guarded solver. The
+lattice dispersion relation $\omega_k = 2c\sin(k/2)$ is exact in lattice
+units; the scheme's measured convergence order is 2.34 against the ideal 2.0
+(harness study 1, gate ≥ 1.5).
+
+### 11.2.6 `qft_phi4_symmetry_breaking.json`
+
+The double-well potential $V(\phi) = \lambda(\phi^2 - v^2)^2$ with two
+degenerate vacua at $\phi = \pm v$ separated by an unstable barrier. Honest
+labeling note: interacting φ⁴ has no closed-form exact solution on the
+lattice, so this model is **approximate** — validated for boundedness, not
+against an exact curve. HMC sampling picks one vacuum; the display shows the
+broken-symmetry choice.
+
+
+## 11.3 Tier 2 — Standard Model Demonstrations
+
+Pedagogically exact: all quantities are PDG spec values delivered through the
+rendermath registry. These demonstrate the particle catalog, not new physics.
+
+| Model | Provenance | Nodes/Edges | Title | Tolerance |
+|---|---|---|---|---|
+| `higgs_mechanism_stage.json` | **approximate** | 3 / 2 | Electroweak Symmetry Breaking — Higgs Mechanism Stage | PDG central values (v = 246.22 GeV, m_H = 125.25 GeV) |
+| `neutrino_oscillation_baseline.json` | **approximate** | 3 / 2 | Neutrino PMNS Oscillation — 295 km Baseline | reduced-order two-flavor approximation; three-flavor visual |
+| `sm_gauge_cascade.json` | **approximate** | 3 / 2 | Standard Model — Gauge Group Cascade U(1) / SU(2) / SU(3) | PDG central values |
+| `sm_lepton_generations.json` | **derived** | 3 / 0 | Standard Model — Charged Lepton Generations | exact spec values |
+
+
+- **`sm_lepton_generations.json`** — the three charged leptons at PDG masses
+  (0.511 MeV / 105.7 MeV / 1.777 GeV). Visual scale tracks mass; renders via
+  the particle preset catalog.
+- **`sm_gauge_cascade.json`** — U(1), SU(2), SU(3) side by side with physical
+  coupling strengths (α, α₂, α_s). The dimension ladder (1 → 3 → 8) is visible
+  as increasing field complexity.
+- **`higgs_mechanism_stage.json`** — the mass-generation mechanism as a stage:
+  condensate background (v = 246.22 GeV), boson excitation (125.25 GeV), and
+  the Yukawa coupling $m_f = y_f v/\sqrt{2}$.
+- **`neutrino_oscillation_baseline.json`** — a Daya Bay-style configuration:
+  0.6 GeV neutrinos across 295 km with the PMNS parameters. Source starts as
+  pure $\nu_e$; detector receives the mixed flavor state. Declared
+  **approximate** (reduced-order two-flavor approximation inside a three-flavor
+  visual).
+
+## 11.4 Tier 3 — Theoretical / Speculative Models
+
+**Every model in this tier loads with an explicit `speculative` badge.** These
+are visual theses and exploratory structures — they demonstrate what the
+engine *could* represent, with references to the primary literature, and they
+make no quantitative claim.
+
+| Model | Provenance | Nodes/Edges | Title | Status detail |
+|---|---|---|---|---|
+| `ads_cft_wormhole_pair.json` | **speculative** | 4 / 4 | ER=EPR — Wormhole-Entanglement Duality (Speculative) | conjecture, not established physics |
+| `holographic_error_correction.json` | **speculative** | 3 / 2 | Holographic Quantum Error Correction (Speculative) | theoretical framework (Almheiri-Dong-Harlow); engine shows structure, not computation |
+| `iit_phi_maximizing_network.json` | **speculative** | 8 / 12 | IIT — Phi-Maximizing Bipartite Network (Exploratory) | exploratory — engine's reduced-order Phi metric, not full IIT 3.0 |
+| `qft_floquet_time_crystal.json` | **speculative** | 3 / 2 | Floquet Time Crystal — Period-Doubled Response (Speculative) | proposed phase; stability in thermodynamic limit under debate |
+
+
+- **`ads_cft_wormhole_pair.json`** — the ER=EPR conjecture
+  (Maldacena-Susskind 2013) as a visual thesis: two boundary CFTs sharing an
+  entangled pair through a bulk wormhole throat.
+- **`iit_phi_maximizing_network.json`** — a stress test for the Φ metric: two
+  densely-integrated clusters joined by weak bottleneck links. The MIP should
+  identify the bottleneck cut. Tests the reduced-order calculator near
+  maximality.
+- **`qft_floquet_time_crystal.json`** — the discrete time-crystal proposal
+  (Wilczek 2012; Else et al. 2016). **Honesty note carried in the model
+  itself:** the test configuration exists in the testing suite, but the
+  engine's Floquet drive is config-only — loading shows intended structure,
+  not a computed phase.
+- **`holographic_error_correction.json`** — AdS/CFT as quantum error
+  correction (Almheiri-Dong-Harlow 2015): a bulk logical qubit encoded
+  non-locally in the boundary codespace, with the entanglement wedge as the
+  reconstruction region.
+
+## 11.5 Loading Models
+
+Import through the **Freestyle Build Workspace** (Chapter 8) or the preset
+ingestion endpoint. On load, the `provenance` block flows to the disclosure
+system: the context-menu card shows the model's declared status with its
+icon and color; telemetry annotations carry the benchmark reference.
+
+## 11.6 Adding to the Library
+
+Models are hand-authored (they encode physics intent, not derivable state)
+but validated by the same CI philosophy as the code. A new model must:
+
+1. Conform to the node schema (`id, name, type, category, tier, x, y, z,
+   color, attrs`).
+2. Carry a `provenance.status` from the truth ladder
+   (`validated_reference, derived, approximate, illustrative, speculative`).
+3. Name its benchmark and `validated_by` path — or, for speculative models,
+   a primary-literature reference.
+4. Pass edge-reference integrity: every `source`/`target` must resolve to a
+   node id.
+5. Update the README index table.
+6. **Centroid at origin**: the model's node centroid must be (0, 0, 0)
+   within 0.5 world units, so imports center on the canvas reference
+   frames. Enforced by `test_demo_models.py::test_models_centered_on_origin`.
+
+Tier assignment rule: a model belongs in Tier 1 only if a command in this
+repository reproduces its benchmark; otherwise Tier 2 (spec-quoted) or
+Tier 3 (speculative).

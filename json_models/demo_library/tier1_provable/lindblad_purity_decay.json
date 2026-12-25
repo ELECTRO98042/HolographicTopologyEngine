@@ -12,7 +12,8 @@
   "expected_observables": {
    "purity_t": "1 + 2*(rho01_0*exp(-gamma*t))^2",
    "monotonic_decay": "true"
-  }
+  },
+  "layout_note": "centroid re-centered to origin (was 40.0,0.0,0.0); internal geometry preserved"
  },
  "notes": "Open quantum system demo. Purity decays monotonically from 1.5 toward 1.0. Exact analytic agreement to 1e-6.",
  "nodes": [
@@ -22,9 +23,9 @@
    "type": "FIELD",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 0,
-   "y": 0,
-   "z": 0,
+   "x": -40.0,
+   "y": 0.0,
+   "z": 0.0,
    "color": "#3b82f6",
    "attrs": {
     "rho00": 1.0,
@@ -40,9 +41,9 @@
    "type": "BOUNDARY",
    "category": "BOUNDARY",
    "tier": "BOUNDARY",
-   "x": 80,
-   "y": 0,
-   "z": 0,
+   "x": 40.0,
+   "y": 0.0,
+   "z": 0.0,
    "color": "#94a3b8",
    "attrs": {
     "gamma": 0.5,

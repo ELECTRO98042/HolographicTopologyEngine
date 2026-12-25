@@ -13,7 +13,8 @@
    "entropy_S": "Area/(4G_N)",
    "divergent_term": "2*pi*L^2/epsilon",
    "finite_correction": "-2*pi*L^2/R"
-  }
+  },
+  "layout_note": "centroid re-centered to origin (was 0.0,26.7,0.0); internal geometry preserved"
  },
  "notes": "Holographic flagship. Minimal surface area computes entanglement entropy; UV-cutoff scaling verified against the analytic 1/eps law.",
  "nodes": [
@@ -23,9 +24,9 @@
    "type": "BOUNDARY",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 0,
-   "y": -40,
-   "z": 0,
+   "x": 0.0,
+   "y": -66.6667,
+   "z": 0.0,
    "color": "#a855f7",
    "attrs": {
     "AdSRadius": 1.0,
@@ -41,9 +42,9 @@
    "type": "BOUNDARY",
    "category": "BOUNDARY",
    "tier": "BOUNDARY",
-   "x": -60,
-   "y": 60,
-   "z": 0,
+   "x": -60.0,
+   "y": 33.3333,
+   "z": 0.0,
    "color": "#06b6d4",
    "attrs": {
     "subregion": "A",
@@ -56,9 +57,9 @@
    "type": "BOUNDARY",
    "category": "BOUNDARY",
    "tier": "BOUNDARY",
-   "x": 60,
-   "y": 60,
-   "z": 0,
+   "x": 60.0,
+   "y": 33.3333,
+   "z": 0.0,
    "color": "#f43f5e",
    "attrs": {
     "subregion": "B",

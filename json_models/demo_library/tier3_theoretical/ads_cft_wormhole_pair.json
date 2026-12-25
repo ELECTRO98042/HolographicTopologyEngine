@@ -9,7 +9,8 @@
   "claim": "Entangled boundary pairs are connected by non-traversable wormholes",
   "reference": "Maldacena & Susskind, 'Cool horizons for entangled black holes' (2013)",
   "expected_observables": "none quantitative \u2014 visual thesis only",
-  "claim_detail": "conjecture, not established physics"
+  "claim_detail": "conjecture, not established physics",
+  "layout_note": "centroid re-centered to origin (was 0.0,12.5,0.0); internal geometry preserved"
  },
  "notes": "SPECULATIVE \u2014 the ER=EPR conjecture as a visual thesis. Two boundary CFTs share an entangled pair connected through a bulk wormhole throat. Loaded with an explicit 'speculative' provenance badge; nothing here is quantitative.",
  "nodes": [
@@ -19,9 +20,9 @@
    "type": "BOUNDARY",
    "category": "BOUNDARY",
    "tier": "BOUNDARY",
-   "x": -80,
-   "y": 40,
-   "z": 0,
+   "x": -80.0,
+   "y": 27.5,
+   "z": 0.0,
    "color": "#06b6d4",
    "attrs": {
     "cft_region": "left",
@@ -34,9 +35,9 @@
    "type": "BOUNDARY",
    "category": "BOUNDARY",
    "tier": "BOUNDARY",
-   "x": 80,
-   "y": 40,
-   "z": 0,
+   "x": 80.0,
+   "y": 27.5,
+   "z": 0.0,
    "color": "#f43f5e",
    "attrs": {
     "cft_region": "right",
@@ -49,9 +50,9 @@
    "type": "BOUNDARY",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 0,
-   "y": -40,
-   "z": 0,
+   "x": 0.0,
+   "y": -52.5,
+   "z": 0.0,
    "color": "#a855f7",
    "attrs": {
     "throat_type": "wormhole",
@@ -65,9 +66,9 @@
    "type": "FIELD",
    "category": "BULK_CORE",
    "tier": "BOUNDARY",
-   "x": 0,
-   "y": 10,
-   "z": 0,
+   "x": 0.0,
+   "y": -2.5,
+   "z": 0.0,
    "color": "#9d4edd",
    "attrs": {
     "bell_state": "Phi+",
